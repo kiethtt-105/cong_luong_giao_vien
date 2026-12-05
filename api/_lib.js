@@ -177,8 +177,6 @@ const sessions = (() => {
   const cache = new Map();
   const seen = new Map();
   const gone = () => new HttpError(401, 'SESSION_EXPIRED', 'Phiên đăng nhập đã bị thu hồi');
-  const needMigrate = () => new HttpError(400, 'BAD_REQUEST', 'Chưa tạo bảng phiên: hãy chạy migrate_features.sql trên Supabase');
-  const soft = async fn => { try { return await fn(); } catch (e) { if (missing(e)) return null; throw e; } };
 
   const meta = req => {
     const h = (req && req.headers) || {};
@@ -199,7 +197,7 @@ const sessions = (() => {
   async function add(req, p) {
     seen.set(p.sid, Date.now());
     try { await insert(req, p, Date.now()); }
-    catch (e) { if (!missing(e)) console.error('[user_sessions]', e.detail || e.message); }
+    catch (e) { console.error('[user_sessions]', e.detail || e.message); }
   }
 
   async function touch(req, p, exists) {
@@ -212,35 +210,34 @@ const sessions = (() => {
       else await sb('PATCH', 'user_sessions?sid=eq.' + q(p.sid) + '&revoked_at=is.null', {
         body: { last_seen_at: new Date(now).toISOString(), expires_at: new Date(now + sessionMs()).toISOString() }, prefer: 'return=minimal'
       });
-    } catch (e) { if (!missing(e)) console.error('[user_sessions]', e.detail || e.message); }
+    } catch (e) { console.error('[user_sessions]', e.detail || e.message); }
   }
 
   async function check(req, p) {
     const hit = cache.get(p.sid);
     if (hit && Date.now() - hit.at < CACHE_MS) return;
     const [acc, ses] = await Promise.all([
-      soft(() => sb('GET', 'accounts?select=sessions_valid_after,sessions_keep_sid&user_id=eq.' + q(p.uid))),
-      soft(() => sb('GET', 'user_sessions?select=revoked_at&sid=eq.' + q(p.sid)))
+      sb('GET', 'accounts?select=sessions_valid_after,sessions_keep_sid&user_id=eq.' + q(p.uid)),
+      sb('GET', 'user_sessions?select=revoked_at&sid=eq.' + q(p.sid))
     ]);
-    if (acc) {
-      const a = acc[0];
-      if (!a) throw gone();
-      const cut = a.sessions_valid_after ? Date.parse(a.sessions_valid_after) : 0;
-      if (cut && (p.iat || 0) < cut && a.sessions_keep_sid !== p.sid) throw gone();
-    }
-    if (ses && ses[0] && ses[0].revoked_at) throw gone();
+    const a = acc[0];
+    if (!a) throw gone();
+    const cut = a.sessions_valid_after ? Date.parse(a.sessions_valid_after) : 0;
+    if (cut && (p.iat || 0) < cut && a.sessions_keep_sid !== p.sid) throw gone();
+    if (ses[0] && ses[0].revoked_at) throw gone();
     if (cache.size > 1000) cache.clear();
     cache.set(p.sid, { at: Date.now(), uid: p.uid });
-    if (ses) await touch(req, p, !!ses[0]);
+    await touch(req, p, !!ses[0]);
   }
 
   const forget = uid => { for (const [sid, v] of cache) if (v.uid === uid) cache.delete(sid); };
 
   async function list(uid, currentSid) {
-    const acc = await soft(() => sb('GET', 'accounts?select=sessions_valid_after,sessions_keep_sid&user_id=eq.' + q(uid)));
-    const rows = await soft(() => sb('GET', 'user_sessions?select=sid,ua,geo,started_at,last_seen_at&user_id=eq.' + q(uid) +
-      '&revoked_at=is.null&expires_at=gt.' + q(new Date().toISOString()) + '&order=last_seen_at.desc&limit=100'));
-    if (!acc || !rows) throw needMigrate();
+    const [acc, rows] = await Promise.all([
+      sb('GET', 'accounts?select=sessions_valid_after,sessions_keep_sid&user_id=eq.' + q(uid)),
+      sb('GET', 'user_sessions?select=sid,ua,geo,started_at,last_seen_at&user_id=eq.' + q(uid) +
+        '&revoked_at=is.null&expires_at=gt.' + q(new Date().toISOString()) + '&order=last_seen_at.desc&limit=100')
+    ]);
     const a = acc[0] || {};
     const cut = a.sessions_valid_after ? Date.parse(a.sessions_valid_after) : 0;
     return rows.filter(r => !cut || Date.parse(r.started_at) >= cut || r.sid === a.sessions_keep_sid)
@@ -248,21 +245,19 @@ const sessions = (() => {
   }
 
   async function revokeOne(uid, sid) {
-    const got = await soft(() => sb('PATCH', 'user_sessions?select=sid&user_id=eq.' + q(uid) + '&sid=eq.' + q(sid) + '&revoked_at=is.null',
-      { body: { revoked_at: new Date().toISOString() }, prefer: 'return=representation' }));
-    if (!got) throw needMigrate();
+    const got = await sb('PATCH', 'user_sessions?select=sid&user_id=eq.' + q(uid) + '&sid=eq.' + q(sid) + '&revoked_at=is.null',
+      { body: { revoked_at: new Date().toISOString() }, prefer: 'return=representation' });
     cache.delete(sid);
     return got.length;
   }
 
   async function revokeAll(uid, keepSid = '') {
     const at = new Date().toISOString();
-    const got = await soft(() => sb('PATCH', 'accounts?select=user_id&user_id=eq.' + q(uid),
-      { body: { sessions_valid_after: at, sessions_keep_sid: keepSid || null }, prefer: 'return=representation' }));
-    if (!got) throw needMigrate();
+    const got = await sb('PATCH', 'accounts?select=user_id&user_id=eq.' + q(uid),
+      { body: { sessions_valid_after: at, sessions_keep_sid: keepSid || null }, prefer: 'return=representation' });
     if (!got.length) throw new HttpError(400, 'BAD_REQUEST', 'Tài khoản không tồn tại');
-    await soft(() => sb('PATCH', 'user_sessions?user_id=eq.' + q(uid) + '&revoked_at=is.null' + (keepSid ? '&sid=neq.' + q(keepSid) : ''),
-      { body: { revoked_at: at }, prefer: 'return=minimal' }));
+    await sb('PATCH', 'user_sessions?user_id=eq.' + q(uid) + '&revoked_at=is.null' + (keepSid ? '&sid=neq.' + q(keepSid) : ''),
+      { body: { revoked_at: at }, prefer: 'return=minimal' });
     forget(uid);
     return true;
   }
@@ -272,7 +267,7 @@ const sessions = (() => {
     try {
       await insert(req, p, Date.now());
       await sb('PATCH', 'user_sessions?sid=eq.' + q(p.sid) + '&user_id=eq.' + q(p.uid), { body: { revoked_at: new Date().toISOString() }, prefer: 'return=minimal' });
-    } catch (e) { if (!missing(e)) console.error('[user_sessions]', e.detail || e.message); }
+    } catch (e) { console.error('[user_sessions]', e.detail || e.message); }
   }
 
   return { add, check, list, revokeOne, revokeAll, close, forget };
@@ -401,10 +396,8 @@ function logVisit(req, uid, result) {
 }
 
 const seenAt = new Map();
-let seenOffUntil = 0;
 async function touchSeen(uid) {
   const now = Date.now();
-  if (now < seenOffUntil) return;
   const last = seenAt.get(uid);
   if (last && now - last < 600000) return;
   if (seenAt.size > 500) seenAt.clear();
@@ -412,7 +405,6 @@ async function touchSeen(uid) {
   try {
     await sb('PATCH', 'accounts?user_id=eq.' + encodeURIComponent(uid), { body: { last_seen_at: new Date(now).toISOString() }, prefer: 'return=minimal' });
   } catch (e) {
-    seenOffUntil = now + 3600000;
     console.error('[last_seen_at]', e.detail || e.message);
   }
 }
@@ -794,9 +786,8 @@ async function catalog(force) {
     getAll('catalog_ranks?select=rank,type,rate,use_pct,flat&order=rank,type'),
     getAll('catalog_bus?select=bu,name,lane&order=sort,bu'),
     getAll('catalog_shifts?select=shift,time,hours&order=sort,shift'),
-    getAll('catalog_types?select=type,need_link,need_students,need_class&order=sort,type').catch(e => { if (missing(e)) return []; throw e; }),
+    getAll('catalog_types?select=type,need_link,need_students,need_class&order=sort,type'),
     getAll('catalog_rank_versions?select=effective_from,ranks,note,created_by,created_at&order=effective_from')
-      .catch(e => { if (missing(e)) return []; throw e; })
   ]);
   const v = {
     ranks: ranks.map(rankOut),
@@ -868,11 +859,11 @@ async function tryPassword(uid, pw) {
 }
 
 async function accCreate(uid, hash) {
-  const body = { user_id: uid, hash, role: 'user', status: 'ACTIVE' };
-  const post = b => sb('POST', 'accounts', { body: b, prefer: 'return=minimal' });
   try {
-    try { await post({ ...body, sessions_valid_after: new Date().toISOString() }); }
-    catch (e) { if (!missing(e)) throw e; await post(body); }
+    await sb('POST', 'accounts', {
+      body: { user_id: uid, hash, role: 'user', status: 'ACTIVE', sessions_valid_after: new Date().toISOString() },
+      prefer: 'return=minimal'
+    });
   } catch (e) {
     if (e.pg === '23505') throw new HttpError(409, 'EXISTS', 'Mã giáo viên đã được đăng ký');
     throw e;

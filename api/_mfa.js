@@ -118,7 +118,6 @@ async function failCheck(uid) {
   }
 }
 const failHit = uid => sbq('POST', 'rpc/mfa_fail_hit', { body: { p_uid: uid, p_win_sec: Math.round(failWin() / 1000) } });
-// Giữ một lượt thử trước khi kiểm tra mã (chống gửi song song). Mã đúng thì gọi failClear.
 async function attempt(uid) {
   await failCheck(uid);
   await failHit(uid);
@@ -173,12 +172,7 @@ async function makeRecovery(uid) {
     try { enc = seal(Buffer.from(c), uid); } catch {}
     return { user_id: uid, code_hash: recHash(uid, c), code_enc: enc };
   });
-  try {
-    await sbq('POST', 'mfa_recovery', { body: rows, prefer: 'return=minimal' });
-  } catch (e) {
-    // chưa chạy migrate_recovery_enc.sql (chưa có cột code_enc): vẫn lưu bản băm để 2 lớp chạy bình thường
-    await sbq('POST', 'mfa_recovery', { body: rows.map(({ code_enc, ...r }) => r), prefer: 'return=minimal' });
-  }
+  await sbq('POST', 'mfa_recovery', { body: rows, prefer: 'return=minimal' });
   return codes;
 }
 async function useRecovery(uid, code) {
@@ -381,7 +375,6 @@ async function loginVerify(req, { ctoken, credential }) {
   }
 }
 
-// Mã hóa lại dữ liệu 2 lớp từ mã cũ sang mã mới (AAD / HMAC đều gắn với uid)
 async function rekey(oldId, newId) {
   const t = await totpRow(oldId);
   const rec = await sbq('GET', 'mfa_recovery?select=code_hash,code_enc,used_at&user_id=eq.' + q(oldId));
