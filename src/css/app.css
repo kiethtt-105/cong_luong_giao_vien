@@ -1611,3 +1611,5 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .cv-sh-g dd{margin:1px 0 0;font-size:calc(13.5px*var(--fs,1));font-weight:600;overflow-wrap:anywhere}
 .cv-sh-g dd a{color:var(--pri)}
 .cv-sh-n{margin-top:10px;padding:7px 10px;border-radius:9px;background:var(--seg);font-size:calc(13px*var(--fs,1));overflow-wrap:anywhere}
+
+.appbar .sync{margin-left:16px;margin-right:4px}

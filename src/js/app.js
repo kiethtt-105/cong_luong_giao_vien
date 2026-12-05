@@ -1406,9 +1406,6 @@ function renderChrome() {
   const up = rows.filter(r => r.date > today()).length;
   $('upN').hidden = !up;
   $('upN').textContent = up > 99 ? '99+' : up;
-  $('salEye').setAttribute('aria-pressed', showSal);
-  $('salEye').setAttribute('aria-label', showSal ? 'Ẩn lương' : 'Xem lương');
-  $('salEye').innerHTML = ico(showSal ? 'eye' : 'eyeOff');
   const canSel = ['home', 'cal', 'up'].includes(cur);
   const selOn = selMode && canSel;
   $('selBar').hidden = !selOn;
@@ -2380,7 +2377,6 @@ window.addEventListener('popstate', e => {
   if (t && SPA_TABS.includes(t) && t !== cur) go(t, { pop: true });
   else if (SUB[cur]) go(SUB[cur], { pop: true });
 });
-$('salEye').onclick = toggleSal;
 $('sync').onclick = () => { if (queue.length) { const t = pendingText(); if (t) toast(t, { ms: 7000 }); } loadAll(true); };
 
 $('mdPrev').onclick = () => { mdYear--; renderMd(); };
