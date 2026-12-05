@@ -2430,11 +2430,6 @@ $('coList').addEventListener('input', e => {
   if (id) a.href = coUrl(id);
 });
 $('coList').addEventListener('change', e => { if (e.target.classList.contains('co-st')) e.target.className = 'co-st st-' + e.target.value.toLowerCase(); });
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !openedId) return;
-  const el = document.querySelector('#view [data-id="' + CSS.escape(openedId) + '"]');
-  if (el && !$('dlg').open) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-});
 $('fMinus').onclick = () => stepStudents(-1);
 $('fPlus').onclick = () => stepStudents(1);
 $('fCancelled').addEventListener('change', () => { syncStepper(); updateSalaryPreview(); });
@@ -2521,14 +2516,17 @@ document.addEventListener('visibilitychange', () => {
     if (showSal && GVUI.get('gv_hide') !== '0') { showSal = false; saveSal(); renderAll(); }
     return;
   }
+  if (openedId) {
+    const el = document.querySelector('#view [data-id="' + CSS.escape(openedId) + '"]');
+    if (el && !$('dlg').open) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
   if (!$('app').hidden && lockDue()) { gotoLogin('lock'); return; }
   markSeen();
   ping();
   if (!$('app').hidden && Date.now() - lastPullAt > 120000) loadAll();
 });
-setInterval(ping, 5 * 60 * 1000);
+setInterval(() => { if (!document.hidden) ping(); }, 5 * 60 * 1000);
 setInterval(() => { if (!document.hidden && !$('app').hidden) markSeen(); }, 20000);
-window.addEventListener('pagehide', markSeen);
 setInterval(() => { if (!document.hidden && cur === 'home') fillNext(); }, 60000);
 let leaving = false;
 async function leaveTo(url) {
@@ -2566,6 +2564,7 @@ window.addEventListener('beforeunload', e => {
   }
 });
 window.addEventListener('pagehide', () => {
+  markSeen();
   if (tPend) {
     const p = tPend;
     tPend = null;
