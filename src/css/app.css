@@ -1557,3 +1557,13 @@ dialog.sheet .sh-body{overflow-x:hidden}
   .up-date b{font-size:calc(24px*var(--fs,1))}
   .up-date span{margin:0 0 0 auto}
 }
+
+/* Nhóm Hôm nay / Sắp tới / Đã qua trong bảng Tổng quan */
+.tps-tbl tr.grp td{padding:14px 12px 6px;border:0;background:none;display:flex;align-items:center;gap:10px}
+.tps-tbl tr.grp td b{font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:var(--pri)}
+.tps-tbl tr.grp td span{font-size:12px;color:var(--mut,#888)}
+.tps-tbl tr.grp td .btn{margin-left:auto}
+@media (max-width:700px){
+  .tps-tbl tr.grp{display:block;padding:2px 2px;margin:8px 0 6px;border:0;background:none;box-shadow:none}
+  .tps-tbl tr.grp td{display:flex;padding:0}
+}

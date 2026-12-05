@@ -777,7 +777,6 @@ function tRow(r) {
     + `<td class="tm">${esc(r.start) || '—'} ${fmtFull(r.date)}${rsHtml(r.id)}</td>`
     + `<td>${kindOf(r)}</td><td>${esc(roleOf(r))}</td>`
     + `<td>${esc(ohOf(r))}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : ''}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}</td>`
-    + `<td class="c info-c"><button type="button" class="eye-b" data-act="rowInfo" aria-label="Xem đầy đủ thông tin ca" title="Xem đầy đủ thông tin ca">${ico('eye')}</button></td>`
     + `<td>${esc(r.bu) || '—'}</td><td class="c">${r.cancel ? 0 : Number(r.students) || 0}</td><td class="c">${congOf(r)}</td>`
     + `<td class="sal">${mny(r.salary)}${warn}</td>`
     + `<td class="c"><button type="button" class="st-pill ${r.check ? 'ok' : 'no'}" data-act="chk" aria-pressed="${r.check ? 'true' : 'false'}">${r.check ? 'Checked' : 'Unchecked'}</button>${r.cancel ? ' <span class="tag cancel">Cancel</span>' : ''}</td></tr>`;
@@ -793,7 +792,7 @@ function showRowInfo(id) {
     d.id = 'infoDlg';
     d.className = 'sheet';
     d.setAttribute('aria-labelledby', 'infoTitle');
-    d.innerHTML = '<div class="sh-head"><h2 id="infoTitle">Thông tin ca</h2><button type="button" class="icon-btn" id="infoClose" aria-label="Đóng"></button></div><div class="sh-body" id="infoBody"></div><div class="sh-foot end"><button type="button" class="btn" id="infoEdit">Sửa ca</button><button type="button" class="btn primary" id="infoOk">Đóng</button></div>';
+    d.innerHTML = '<div class="sh-head"><h2 id="infoTitle">Thông tin ca</h2><button type="button" class="icon-btn" id="infoClose" aria-label="Đóng"></button></div><div class="sh-body" id="infoBody"></div><div class="sh-foot end"><button type="button" class="btn" id="infoOk">Đóng</button><button type="button" class="btn primary" id="infoEdit">Cập nhật</button></div>';
     document.body.appendChild(d);
     $('infoClose').innerHTML = ico('close');
   }
@@ -834,11 +833,24 @@ function showRowInfo(id) {
   d.showModal();
 }
 
+let upOpen = false;
+const UP_LIM = 5;
 function tableHtml(list) {
-  const LIM = 300;
-  return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th class="info-c"></th><th>Cơ sở</th><th class="c">Students</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
-    + list.slice(0, LIM).map(tRow).join('') + '</tbody></table>'
-    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
+  const LIM = 300, t = today();
+  const up = list.filter(r => r.date >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.start || '').localeCompare(b.start || ''));
+  const past = list.filter(r => r.date < t);
+  const grp = (label, n, extra) => `<tr class="grp"><td colspan="10"><b>${label}</b><span>${n} ca</span>${extra || ''}</td></tr>`;
+  const todayL = up.filter(r => r.date === t), later = up.filter(r => r.date > t);
+  const shown = upOpen ? later : later.slice(0, UP_LIM);
+  const moreBtn = later.length > UP_LIM
+    ? `<button type="button" class="btn sm" data-act="upMore">${upOpen ? 'Thu gọn' : 'Xem thêm ' + (later.length - UP_LIM) + ' ca sắp tới'}</button>` : '';
+  let body = '';
+  if (todayL.length) body += grp('Hôm nay', todayL.length) + todayL.map(tRow).join('');
+  if (later.length) body += grp('Sắp tới', later.length, moreBtn) + shown.map(tRow).join('');
+  if (past.length) body += grp('Đã qua', past.length) + past.slice(0, LIM).map(tRow).join('');
+  return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Students</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
+    + body + '</tbody></table>'
+    + (past.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${past.length} ca đã qua mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
 }
 
 function statsHtml(list) {
@@ -2070,6 +2082,7 @@ const ACT = {
   add: () => openForm(),
   addDate: () => openForm(null, { date: calSel }),
   copyPrev: copyPrevMonth,
+  upMore: () => { upOpen = !upOpen; fillList(); },
   fst: b => { flt.st = b.dataset.v; renderAll(); },
   alr: b => {
     const k = b.dataset.v;
@@ -2262,7 +2275,7 @@ document.addEventListener('click', e => {
   const it = e.target.closest('#view .it, #view .rw');
   if (it) {
     if (selMode) toggleSel(it.dataset.id);
-    else openForm(it.dataset.id);
+    else showRowInfo(it.dataset.id);
   }
 });
 
