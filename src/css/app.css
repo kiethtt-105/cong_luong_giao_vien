@@ -1558,12 +1558,14 @@ dialog.sheet .sh-body{overflow-x:hidden}
   .up-date span{margin:0 0 0 auto}
 }
 
-/* Nhóm Hôm nay / Sắp tới / Đã qua trong bảng Tổng quan */
-.tps-tbl tr.grp td{padding:14px 12px 6px;border:0;background:none;display:flex;align-items:center;gap:10px}
-.tps-tbl tr.grp td b{font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:var(--pri)}
-.tps-tbl tr.grp td span{font-size:12px;color:var(--mut,#888)}
-.tps-tbl tr.grp td .btn{margin-left:auto}
-@media (max-width:700px){
-  .tps-tbl tr.grp{display:block;padding:2px 2px;margin:8px 0 6px;border:0;background:none;box-shadow:none}
-  .tps-tbl tr.grp td{display:flex;padding:0}
-}
+/* Thẻ Ca sắp tới (mở rộng) */
+.up-card{margin:0 0 14px;border:1px solid var(--line);border-left:4px solid var(--pri);border-radius:14px;background:var(--card);overflow:hidden}
+.up-h{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.up-t{font-weight:800;color:var(--pri);text-transform:uppercase;letter-spacing:.03em;font-size:13px}
+.up-n{padding:2px 10px;border:1px solid var(--line);border-radius:99px;font-size:12.5px;font-weight:600}
+.up-s{color:var(--mut);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-m{margin-left:auto;font-size:14px}
+.up-chev{width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-3px 4px 0 2px;transition:transform .2s}
+.up-card.open .up-chev{transform:rotate(-135deg);margin-top:3px}
+.up-body{border-top:1px solid var(--line)}
+@media (max-width:700px){.up-s{display:none}.up-body{padding:10px}}

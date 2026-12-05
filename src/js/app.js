@@ -834,23 +834,20 @@ function showRowInfo(id) {
 }
 
 let upOpen = false;
-const UP_LIM = 5;
 function tableHtml(list) {
-  const LIM = 300, t = today();
-  const up = list.filter(r => r.date >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.start || '').localeCompare(b.start || ''));
-  const past = list.filter(r => r.date < t);
-  const grp = (label, n, extra) => `<tr class="grp"><td colspan="10"><b>${label}</b><span>${n} ca</span>${extra || ''}</td></tr>`;
-  const todayL = up.filter(r => r.date === t), later = up.filter(r => r.date > t);
-  const shown = upOpen ? later : later.slice(0, UP_LIM);
-  const moreBtn = later.length > UP_LIM
-    ? `<button type="button" class="btn sm" data-act="upMore">${upOpen ? 'Thu gọn' : 'Xem thêm ' + (later.length - UP_LIM) + ' ca sắp tới'}</button>` : '';
-  let body = '';
-  if (todayL.length) body += grp('Hôm nay', todayL.length) + todayL.map(tRow).join('');
-  if (later.length) body += grp('Sắp tới', later.length, moreBtn) + shown.map(tRow).join('');
-  if (past.length) body += grp('Đã qua', past.length) + past.slice(0, LIM).map(tRow).join('');
+  const LIM = 300;
   return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Students</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
-    + body + '</tbody></table>'
-    + (past.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${past.length} ca đã qua mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
+    + list.slice(0, LIM).map(tRow).join('') + '</tbody></table>'
+    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
+}
+
+function upHtml(up) {
+  if (!up.length) return '';
+  const f = up[0], live = up.filter(r => !r.cancel);
+  return `<div class="up-card${upOpen ? ' open' : ''}"><button type="button" class="up-h" data-act="upMore" aria-expanded="${upOpen}">`
+    + `<span class="up-t">Ca sắp tới</span><span class="up-n">${up.length} ca</span>`
+    + `<span class="up-s">Gần nhất: ${esc(f.start || '')} ${esc(fmtDate(f.date))}</span><b class="up-m">${mny(sumSal(live))}</b><i class="up-chev" aria-hidden="true"></i></button>`
+    + (upOpen ? `<div class="tps-scroll up-body">${tableHtml(up)}</div>` : '') + '</div>';
 }
 
 function statsHtml(list) {
@@ -869,9 +866,13 @@ function fillList() {
   const el = $('hList');
   if (!el) return;
   const scope = (flt.all ? rows : monthRows()).filter(r => basicOk(r, true));
-  const list = scope.filter(r => !flt.st || stKey(r) === flt.st).sort(byTps);
+  const all = scope.filter(r => !flt.st || stKey(r) === flt.st);
+  const t = today();
+  const list = all.filter(r => r.date <= t).sort(byTps);
+  const up = all.filter(r => r.date > t).sort((x, y) => x.date.localeCompare(y.date) || (x.start || '').localeCompare(y.start || ''));
   $('hStats').innerHTML = statsHtml(scope);
-  el.innerHTML = list.length ? tableHtml(list) : emptyHtml();
+  if ($('hUp')) $('hUp').innerHTML = upHtml(up);
+  el.innerHTML = list.length ? tableHtml(list) : (up.length ? '<div class="empty"><b>Chưa có ca đã diễn ra</b></div>' : emptyHtml());
 }
 
 function typeCard(list) {
@@ -954,7 +955,7 @@ function vHome() {
     + '<div id="hStats"></div>'
     + `<div class="tools"><label class="search">${ico('search')}<input type="search" id="q" placeholder="Tìm ca" value="${esc(flt.q)}" autocomplete="off" /></label><button type="button" class="btn sm${fltCount() ? ' primary' : ''}" data-act="openFlt">${ico('filter')}Lọc${fltCount() ? ' · ' + fltCount() : ''}</button><button type="button" class="btn sm${selMode ? ' primary' : ''}" data-act="selMode">Chọn</button></div>`
     + (flt.diff ? fixBtn() : '')
-    + '<div class="tps-scroll" id="hList"></div></section>'
+    + '<div id="hUp"></div><div class="tps-scroll" id="hList"></div></section>'
     + typeCard(monthRows()) + '</div>';
 }
 
