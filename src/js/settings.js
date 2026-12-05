@@ -196,8 +196,8 @@ function overviewCard() {
   const mfaSub = mfa ? [mfa.totp ? 'Ứng dụng xác thực' : '', nPk ? nPk + ' passkey' : ''].filter(Boolean).join(' · ') || 'Nên bật để an toàn hơn' : 'Đang kiểm tra…';
   const tile = (tag, attrs, lb, val, sub, cls = '') => `<${tag} class="ov-t ${cls}" ${attrs}><span>${lb}</span><b>${val}</b><em>${sub}</em></${tag}>`;
   return '<section class="set-ov">'
-    + tile('a', 'href="profile.html"', 'Rank hiện tại', rk ? esc(rk) : 'Chưa chọn', rk ? 'Xem đơn giá' : 'Chọn trong Hồ sơ', rk ? '' : 'warn')
-    + tile('button', 'type="button" data-act="go" data-v="mfa"', 'Bảo mật 2 lớp', on === null ? '…' : on ? 'Đang bảo vệ' : 'Chưa bật', mfaSub, on === false ? 'warn' : on ? 'ok' : '')
+    + tile('a', 'href="profile.html"', 'Rank hiện tại', rk ? esc(rk) : 'Chưa chọn', rk ? 'Xem đơn giá' : 'Chọn trong Hồ sơ', rk ? '' : 'is-warn')
+    + tile('button', 'type="button" data-act="go" data-v="mfa"', 'Bảo mật 2 lớp', on === null ? '…' : on ? 'Đang bảo vệ' : 'Chưa bật', mfaSub, on === false ? 'is-warn' : on ? 'ok' : '')
     + tile('button', 'type="button" data-act="go" data-v="dev"', 'Thiết bị đăng nhập', devList ? devList.length : '…', devList ? 'Xem và đăng xuất' : 'Đang tải…')
     + '</section>';
 }
@@ -207,8 +207,8 @@ function menuHtml(active) {
   const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
   return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
-    + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[0], ok: st[1] }) + row('go', 'dev', 'key', 'Thiết bị đăng nhập'))
-    + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác'))
+    + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập'))
+    + grp('Hỗ trợ', row('go', 'keys', 'kbd', 'Phím tắt') + row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
 }
 
@@ -312,7 +312,7 @@ function render(top = false) {
   Dd.close();
   if (isWide() && cur === 'set') cur = 'mfa';
   renderChrome();
-  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, dev: vDev, keys: vSet })[cur]()) + '</div>';
+  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, dev: vDev, keys: vKeys })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
   if (cur === 'mfa') afterMfa();
   if ((cur === 'dev' || cur === 'set' || isWide()) && devList === null && !devBusy && !devErr) loadDev();

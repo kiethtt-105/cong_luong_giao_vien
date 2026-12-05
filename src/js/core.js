@@ -244,6 +244,8 @@ const IC = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.01"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  kbd: '<rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
+  screen: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>'
 };
 const ico = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>';
@@ -504,11 +506,11 @@ function keyHints() {
     b.title = (b.textContent.replace(k, '').trim() || id) + ' (' + k + ')';
   });
 }
-const keysBody = () => {
-  const e = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-  return '<p class="hint">Bấm phím khi không đang gõ vào ô nhập. Phím 1–6 cũng hiện sẵn trên thanh tab.</p>'
-    + '<div class="keys-grid">' + DEFAULT_KEYS.map(([, name, k]) => '<div class="keys-it"><kbd class="kh on">' + e(k) + '</kbd><span>' + e(name) + '</span></div>').join('') + '</div>';
-};
+const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'up', 'profile', 'recon', 'set']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
+const keysBody = () => '<p class="hint">Bấm phím khi không đang gõ vào ô nhập. Bấm <kbd class="kh on">?</kbd> ở bất kỳ trang nào để mở bảng này.</p>'
+  + KEY_GROUPS.map(([title, ids]) => '<div class="keys-sec"><h4>' + title + '</h4><div class="keys-grid">'
+    + DEFAULT_KEYS.filter(x => ids.includes(x[0])).map(([, name, k]) => '<div class="keys-it"><span>' + esc(name) + '</span><kbd class="kh on">' + esc(k) + '</kbd></div>').join('')
+    + '</div></div>').join('');
 function keysCard() {
   return '<div class="card keys-card" style="grid-column:1/-1"><div class="head"><h3>Phím tắt</h3><span class="rk">Bàn phím</span></div>' + keysBody() + '</div>';
 }
@@ -536,18 +538,19 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (k && k.open) k.close(); else showKeys();
 });
-/* Nút bàn phím nổi ở góc dưới phải (màn rộng, có chuột) + nhắc 1 lần để giáo viên biết có phím tắt */
+/* Nút "Phím tắt" trên thanh điều hướng (màn rộng, có chuột) + nhắc 1 lần để giáo viên biết có phím tắt */
 function kbButton() {
-  if (!document.getElementById('app') || document.getElementById('kbBtn')) return;
+  const bar = document.querySelector('#app .appbar');
+  if (!bar || document.getElementById('kbBtn')) return;
   const b = document.createElement('button');
   b.type = 'button';
   b.id = 'kbBtn';
   b.className = 'kb-btn';
   b.title = 'Phím tắt (?)';
   b.setAttribute('aria-label', 'Xem phím tắt');
-  b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg>';
+  b.innerHTML = ico('kbd') + '<span>Phím tắt</span><kbd class="kh on">?</kbd>';
   b.onclick = showKeys;
-  document.body.appendChild(b);
+  bar.appendChild(b);
   if (!matchMedia('(hover:hover) and (min-width:1024px)').matches) return;
   let seen = '1';
   try { seen = localStorage.getItem('gv_kbhint'); } catch {}
@@ -556,7 +559,7 @@ function kbButton() {
     const app = document.getElementById('app');
     if (!app || app.hidden) return;
     try { localStorage.setItem('gv_kbhint', '1'); } catch {}
-    toast('Mẹo: bấm ? hoặc nút bàn phím ở góc dưới bên phải để xem phím tắt', { ms: 7000 });
+    toast('Mẹo: bấm ? hoặc nút Phím tắt ở thanh trên cùng', { ms: 7000 });
   }, 3000);
 }
 function keyFootHint() {
