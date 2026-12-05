@@ -980,6 +980,7 @@ function calCell(iso, a, t, wk, wi) {
   const late = iso < t && live.some(r => !r.check);
   const evs = a.map(r => {
     const l2 = [r.classCode, r.students ? r.students + ' HV' : '', r.bu].filter(Boolean).join(' · ');
+    if (!wk) return `<span class="cv-ev cv-chip${r.cancel ? ' x' : ''}${r.check ? ' is-ck' : ''}" style="--th:${hue(r.type)}" title="${esc(calEvTip(r))}"><em class="l1"><b>${esc(r.start)}</b><u>${esc(r.type)}</u></em></span>`;
     return `<span class="cv-ev${r.cancel ? ' x' : ''}${r.check ? ' is-ck' : ''}" style="--th:${hue(r.type)}" title="${esc(calEvTip(r))}"><em class="l1"><b>${esc(r.start)}<s>${r.end ? '–' + esc(r.end) : ''}</s></b><u>${esc(r.type)}</u>${r.check ? '<i class="cv-ck">✓</i>' : ''}</em>${l2 ? `<em class="l2"><strong>${esc(r.type)}</strong>${l2 ? ' · ' + esc(l2) : ''}</em>` : `<em class="l2"><strong>${esc(r.type)}</strong></em>`}</span>`;
   }).join('') + '<span class="cv-more" hidden></span>';
   const dots = a.slice(0, 3).map(r => `<i style="--th:${hue(r.type)}"></i>`).join('');
