@@ -1631,3 +1631,19 @@ dialog.sheet .sh-body{overflow-x:hidden}
 /* Hiệu suất: bỏ qua layout/paint của thẻ ca nằm ngoài màn hình */
 .it{content-visibility:auto;contain-intrinsic-size:auto 76px}
 .it.picked,.it:focus-within{content-visibility:visible}
+
+/* Cài đặt (màn rộng): banner + 3 ô tổng quan trải ngang, dưới là menu trái / nội dung phải.
+   Đặt cột rõ ràng để ô tổng quan không đẩy nội dung xuống cột 300px bên trái. */
+@media(min-width:1024px){
+  .tps.narrow:has(.set-nav)>.set-ov{grid-column:1/-1}
+  .tps.narrow:has(.set-nav)>.set-nav{grid-column:1}
+  .tps.narrow:has(.set-nav)>.set-pane{grid-column:2}
+}
+
+/* Cài đặt (màn rộng): dùng rộng hơn, các thẻ trong khung phải xếp 2 cột để bớt trống */
+@media(min-width:1024px){
+  .tps.narrow:has(.set-nav){max-width:1320px;grid-template-columns:320px minmax(0,1fr);justify-content:stretch}
+  .set-pane{max-width:none;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));align-items:start}
+  .set-pane>.empty,.set-pane>.hint{grid-column:1/-1}
+}
+.kb-hint{color:var(--mut)}

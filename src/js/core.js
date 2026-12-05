@@ -502,13 +502,43 @@ function keyHints() {
     b.title = (b.textContent.replace(k, '').trim() || id) + ' (' + k + ')';
   });
 }
-function keysCard() {
+const keysBody = () => {
   const e = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-  return '<div class="card keys-card" style="grid-column:1/-1"><div class="head"><h3>Phím tắt</h3><span class="rk">Bàn phím</span></div>'
-    + '<p class="hint">Bấm phím khi không đang gõ vào ô nhập. Phím 1–6 cũng hiện sẵn trên thanh tab.</p>'
-    + '<div class="keys-grid">' + DEFAULT_KEYS.map(([, name, k]) => '<div class="keys-it"><kbd class="kh on">' + e(k) + '</kbd><span>' + e(name) + '</span></div>').join('') + '</div></div>';
+  return '<p class="hint">Bấm phím khi không đang gõ vào ô nhập. Phím 1–6 cũng hiện sẵn trên thanh tab.</p>'
+    + '<div class="keys-grid">' + DEFAULT_KEYS.map(([, name, k]) => '<div class="keys-it"><kbd class="kh on">' + e(k) + '</kbd><span>' + e(name) + '</span></div>').join('') + '</div>';
+};
+function keysCard() {
+  return '<div class="card keys-card" style="grid-column:1/-1"><div class="head"><h3>Phím tắt</h3><span class="rk">Bàn phím</span></div>' + keysBody() + '</div>';
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', keyHints); else keyHints();
+/* Bảng phím tắt: bấm ? ở mọi trang trong app (phím tắt chỉ là tra cứu, không phải mục cài đặt) */
+function showKeys() {
+  let d = document.getElementById('keysDlg');
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'keysDlg';
+    d.className = 'sheet';
+    d.setAttribute('aria-label', 'Phím tắt');
+    d.innerHTML = '<div class="sh-head"><h2>Phím tắt</h2></div><div class="sh-body">' + keysBody() + '</div><div class="sh-foot end"><button type="button" class="btn primary">Đóng</button></div>';
+    d.querySelector('.sh-foot .btn').onclick = () => d.close();
+    d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+    document.body.appendChild(d);
+  }
+  if (!d.open) d.showModal();
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const t = e.target, app = document.getElementById('app');
+  if (!app || app.hidden || (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) return;
+  const k = document.getElementById('keysDlg');
+  if (document.querySelector('dialog[open]') && !(k && k.open)) return;
+  e.preventDefault();
+  if (k && k.open) k.close(); else showKeys();
+});
+function keyFootHint() {
+  if (!matchMedia('(hover:hover) and (min-width:1024px)').matches) return;
+  document.querySelectorAll('.pg-by').forEach(p => { if (!p.querySelector('.kb-hint')) p.insertAdjacentHTML('beforeend', '<br /><span class="kb-hint">Nhấn <kbd class="kh on">?</kbd> để xem phím tắt</span>'); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { keyHints(); keyFootHint(); }); else { keyHints(); keyFootHint(); }
 const normKey = e => {
   if (e.key === 'ArrowLeft') return '←';
   if (e.key === 'ArrowRight') return '→';

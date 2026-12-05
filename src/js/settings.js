@@ -205,11 +205,10 @@ function overviewCard() {
 function menuHtml(active) {
   const row = (act, v, ic, label, o = {}) => `<button type="button" class="${o.cls || ''}${active === v && v ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="mi">${ico(ic)}</span>${label}${o.badge ? `<em class="mfa-b${o.ok ? ' on' : ''}" style="margin-left:auto">${o.badge}</em>` : ''}<span class="chev"${o.badge ? ' style="margin-left:8px"' : ''}>${ico('chev')}</span></button>`;
   const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
-  const wide = isWide();
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
   return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[0], ok: st[1] }) + row('go', 'dev', 'key', 'Thiết bị đăng nhập'))
-    + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác') + (wide ? row('go', 'keys', 'set', 'Phím tắt') : ''))
+    + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
 }
 
@@ -225,7 +224,7 @@ function vWide() {
 }
 
 function vPass() {
-  return `<div class="card"><div class="head"><h3>Đổi mật khẩu</h3></div>`
+  return `<div class="card" style="max-width:560px"><div class="head"><h3>Đổi mật khẩu</h3></div>`
     + `<label class="f"><span>Mật khẩu hiện tại</span><input type="password" id="pwOld" autocomplete="current-password" /></label>`
     + `<label class="f"><span>Mật khẩu mới</span><input type="password" id="pwNew" autocomplete="new-password" /></label>`
     + `<label class="f"><span>Nhập lại mật khẩu mới</span><input type="password" id="pwNew2" autocomplete="new-password" /></label>`
