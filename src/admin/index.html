@@ -240,7 +240,7 @@
     ['db', 'Cơ sở dữ liệu', 'key'], ['catalog', 'Danh mục', 'cal'], ['settings', 'Cài đặt', 'set']
   ];
   let tab = 'home', data = null, filter = '', ufilter = '', usort = 'id', openUid = '', shifts = [], cat = null;
-  let sessUid = '', sess = [], findOn = false, fres = null, fq = { uid: '', q: '', from: '', to: '', type: '', status: 'active', page: 0 }, editCtx = null;
+  let sessUid = '', sess = [], findOn = false, fres = null, fq = { uid: '', q: '', from: '', to: '', type: '', status: 'active', page: 0 }, editCtx = null, goOpt = null;
 
   function sync(s, txt) { $('sync').dataset.s = s; $('syncTxt').textContent = txt; }
 
@@ -369,8 +369,69 @@
     return list;
   }
   const rowTime = (m, r) => { const c = m.cols.find(x => x.t === 'd'); return c && r[c.n] ? short(String(r[c.n])) : ''; };
-  const rowText = (m, r) => m.cols.filter(c => c.t !== 'd' && !m.pk.includes(c.n) && r[c.n] != null && r[c.n] !== '').slice(0, 4)
+  const rowTextRaw = (m, r) => m.cols.filter(c => c.t !== 'd' && !m.pk.includes(c.n) && r[c.n] != null && r[c.n] !== '').slice(0, 4)
     .map(c => c.n + ': ' + (typeof r[c.n] === 'object' ? JSON.stringify(r[c.n]) : String(r[c.n])).slice(0, 60)).join(' · ') || m.pk.map(k => r[k]).join(' ');
+
+  /* ---------- Nhật ký dễ đọc ---------- */
+  const uaShort = ua => {
+    ua = String(ua || ''); if (!ua) return '';
+    const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    const o = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+    return [b, o].filter(Boolean).join(' · ') || ua.slice(0, 30);
+  };
+  const OPN = { lock: 'khóa', unlock: 'mở khóa', clearFails: 'xóa lần sai', logout: 'đăng xuất thiết bị' };
+  const ADM_VERB = {
+    userSet: (t, d) => d.role ? (d.role === 'admin' ? 'cấp quyền admin cho ' : 'hạ quyền admin của ') + t : d.status ? (d.status === 'DISABLED' ? 'khóa tài khoản ' : 'mở khóa tài khoản ') + t : 'đổi trạng thái hoặc quyền của ' + t,
+    userReset: t => 'đặt lại mật khẩu của ' + t,
+    userUnlock: t => 'xóa số lần nhập sai của ' + t,
+    userMfaOff: t => 'tắt xác thực 2 lớp của ' + t,
+    recShow: t => 'xem mã dự phòng của ' + t,
+    recIssue: t => 'cấp bộ mã dự phòng mới cho ' + t,
+    userDelete: t => 'chuyển tài khoản ' + t + ' vào thùng rác',
+    userRestore: t => 'khôi phục tài khoản ' + t,
+    userPurge: t => 'xóa vĩnh viễn tài khoản ' + t,
+    userLogout: t => 'đăng xuất mọi thiết bị của ' + t,
+    userBulk: (t, d) => (OPN[d.op] || 'thao tác hàng loạt') + ' ' + ((d.uids || []).length || '') + ' tài khoản',
+    userCreate: t => 'tạo tài khoản ' + t,
+    userRename: (t, d) => 'đổi mã ' + t + ' thành ' + (d.code || '?'),
+    userSessionRevoke: t => 'thu hồi một thiết bị của ' + t,
+    shiftOp: (t, d) => ({ trash: 'xóa mềm', restore: 'khôi phục', purge: 'xóa vĩnh viễn' }[d.op] || 'thao tác') + ' ' + ((d.ids || []).length || '') + ' ca của ' + t,
+    shiftSave: (t, d) => 'sửa ca của ' + t + (d.changes ? ' (' + Object.keys(d.changes).join(', ') + ')' : ''),
+    purgeTrash: (t, d) => 'dọn thùng rác ca quá ' + (d.days != null ? d.days : '?') + ' ngày',
+    settingsSave: () => 'lưu cài đặt hệ thống',
+    catalogSave: t => 'lưu danh mục ' + t,
+    versionSave: t => 'lưu đơn giá hiệu lực từ ' + t,
+    versionDelete: t => 'xóa đơn giá hiệu lực từ ' + t,
+    dbSave: (t, d) => (d.op === 'insert' ? 'thêm dòng vào bảng ' : 'sửa dòng bảng ') + t,
+    dbDelete: (t, d) => 'xóa ' + (d.count || '') + ' dòng bảng ' + t,
+    sweepNow: () => 'dọn dẹp ngay',
+    sweep: () => 'dọn dẹp tự động',
+    backupCreate: () => 'tạo bản sao lưu',
+    backupRestore: t => 'khôi phục sao lưu' + (t ? ' (' + t + ')' : '')
+  };
+  const VIS_RES = { login: 'đã đăng nhập', fail: 'nhập sai mật khẩu', fail_mfa: 'nhập sai mã 2 lớp', register: 'đã đăng ký tài khoản', rename: 'đã đổi mã giáo viên' };
+  function logMeta(name, r) {
+    if (name === 'admin_log') {
+      const d = r.detail && typeof r.detail === 'object' ? r.detail : {};
+      const f = ADM_VERB[r.action];
+      const dev = [uaShort(d.ua), d.ip].filter(Boolean).join(' · ');
+      return { text: (r.actor || '?') + ' ' + (f ? f(r.target || '', d) : r.action + (r.target ? ' · ' + r.target : '')), sub: dev, bad: false };
+    }
+    const dev = [uaShort(r.ua), r.geo].filter(Boolean).join(' · ');
+    return { text: (r.user_id || '?') + ' ' + (VIS_RES[r.result] || r.result || ''), sub: dev, bad: /^fail/.test(r.result || '') };
+  }
+  const rowText = (m, r) => {
+    if (m && (m.name === 'admin_log' || m.name === 'visit_log')) { const x = logMeta(m.name, r); return x.text + (x.sub ? ' · ' + x.sub : ''); }
+    return rowTextRaw(m, r);
+  };
+  const logFriendly = () => !!T && tab === 'log' && !rawLog && (T.name === 'admin_log' || T.name === 'visit_log');
+  function logTable() {
+    return '<table class="tbl dbt"><thead><tr><th>Thời gian</th><th>Nội dung</th><th>Thiết bị / vị trí</th></tr></thead><tbody>' +
+      (St.rows.length ? St.rows.map(r => {
+        const x = logMeta(T.name, r);
+        return '<tr data-k="' + esc(keyStr(r)) + '"><td style="white-space:nowrap">' + esc(short(String(r.at || ''))) + '</td><td>' + esc(x.text) + (x.bad ? ' <span class="tag wn">lỗi</span>' : '') + '</td><td class="mu">' + (esc(x.sub) || '—') + '</td></tr>';
+      }).join('') : emptyHtml(3)) + '</tbody></table>';
+  }
 
   async function recentLog(name) {
     try {
@@ -386,14 +447,15 @@
     if (tab !== 'home' || !data) return;
     const u = data.users.filter(x => !x.deleted), tot = u.reduce((a, x) => ({ s: a.s + x.shifts, t: a.t + x.trash }), { s: 0, t: 0 });
     const act = u.filter(x => x.status === 'ACTIVE').length, with2 = u.filter(x => x.totp || x.passkeys).length;
-    const kpi = (cls, ic, n, l, go) => '<' + (go ? 'button type="button" data-go="' + go + '"' : 'div') + ' class="kpi ' + cls + '"><span class="ki">' + ico(ic) + '</span><div><b>' + n + '</b><span>' + l + '</span></div></' + (go ? 'button' : 'div') + '>';
+    const kpi = (cls, ic, n, l, go, at) => '<' + (go ? 'button type="button" data-go="' + go + '"' + (at || '') : 'div') + ' class="kpi ' + cls + '"><span class="ki">' + ico(ic) + '</span><div><b>' + n + '</b><span>' + l + '</span></div></' + (go ? 'button' : 'div') + '>';
     const pr = problems(), bad = pr.filter(p => p[0] !== 'ok').length;
     drawTabs(bad);
     pane.innerHTML = Ins.chips() + intro('Tổng quan', 'Tình hình hệ thống trong một màn hình. Số liệu lấy trực tiếp từ cơ sở dữ liệu mỗi lần mở trang.')
-      + '<div class="kpis">' + kpi('', 'me', u.length, 'Tài khoản', 'users') + kpi('ok', 'check', act, 'Đang hoạt động', 'users')
-      + (data.seenOk === false ? '' : kpi('info', 'me', u.filter(x => x.seen && Date.now() - new Date(x.seen) < 7 * 864e5).length, 'Dùng app 7 ngày qua', 'users'))
-      + kpi('info', 'lock', with2 + '/' + u.length, 'Đã bật 2 lớp', 'users') + kpi('', 'cal', tot.s, 'Ca trực', 'db')
-      + kpi('wn', 'trash', tot.t, 'Ca trong thùng rác', 'users') + '</div>'
+      + '<div class="kpis">' + kpi('', 'me', u.length, 'Tài khoản', 'users', ' data-uf=""') + kpi('ok', 'check', act, 'Đang hoạt động', 'users', ' data-uf=""')
+      + (data.seenOk === false ? '' : kpi('info', 'me', u.filter(x => x.seen && Date.now() - new Date(x.seen) < 7 * 864e5).length, 'Dùng app 7 ngày qua', 'users', ' data-uf="recent"'))
+      + kpi('info', 'lock', with2 + '/' + u.length, 'Đã bật 2 lớp (bấm xem người chưa bật)', 'users', ' data-uf="no2fa"') + kpi('', 'cal', tot.s, 'Ca trực', 'users', ' data-find="active"')
+      + kpi('wn', 'trash', tot.t, 'Ca trong thùng rác', 'users', ' data-find="trash"') + '</div>'
+      + '<section class="card" id="payCard"><div class="head"><h3>Lương tháng này</h3><button type="button" class="btn sm" data-hv="report">Xem báo cáo đầy đủ</button></div><div id="payBox" class="hint">Đang tải…</div></section>'
       + '<div class="adm-grid"><section class="card"><div class="head"><h3>Cần chú ý</h3></div><div class="al-list">'
       + pr.map(p => '<div class="al-it ' + p[0] + '">' + ico(p[1]) + '<span>' + esc(p[2]) + '</span>' + (p[3] ? '<button type="button" class="btn sm" data-go="' + p[3] + '">Xem</button>' : '') + '</div>').join('') + '</div></section>'
       + '<section class="card"><div class="head"><h3>Thao tác quản trị gần đây</h3><button type="button" class="btn sm" data-go="log">Mở nhật ký</button></div><div id="feedA" class="hint">Đang tải…</div></section>'
@@ -406,6 +468,29 @@
         : '<p class="hint">' + (r.err ? 'Không đọc được bảng: ' + esc(r.err) : empty) + '</p>';
     };
     fill('feedA', 'admin_log', 'Chưa có dòng nào. Mỗi thao tác của admin đáng lẽ phải được ghi vào đây, xem mục Nhật ký để biết cách kiểm tra.');
+    (async () => {
+      try {
+        const t = new Date(Date.now() + 7 * 36e5), ym = t.toISOString().slice(0, 7), today = t.toISOString().slice(0, 10);
+        const pd = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1)), pym = pd.toISOString().slice(0, 7);
+        const pLast = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 0)).getUTCDate();
+        const pTo = pym + '-' + String(Math.min(t.getUTCDate(), pLast)).padStart(2, '0');
+        const [c, p] = await Promise.all([api('report', { from: ym + '-01', to: today }), api('report', { from: pym + '-01', to: pTo })]);
+        if (tab !== 'home' || !$('payBox')) return;
+        const money = n => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+        const cs = c.total.salary, ps = p.total.salary;
+        const dl = ps > 0 ? Math.round((cs - ps) / ps * 100) : null;
+        const top = c.byUser.slice(0, 5);
+        $('payBox').className = '';
+        $('payBox').innerHTML = '<div class="kpis">' +
+          kpi('ok', 'cal', money(cs), 'Tổng lương ' + ym.slice(5) + '/' + ym.slice(0, 4)) +
+          kpi(dl != null && dl < 0 ? 'wn' : 'info', 'check', dl == null ? '—' : (dl > 0 ? '+' : '') + dl + '%', 'So với cùng kỳ tháng trước (' + money(ps) + ')') +
+          kpi('', 'me', c.total.teachers, 'Giáo viên có ca') +
+          kpi('', 'cal', c.total.shifts, 'Ca trực (' + c.total.cancel + ' cancel)') + '</div>' +
+          (top.length ? '<div class="scroll-x"><table class="tbl"><thead><tr><th>Top giáo viên</th><th>Tên</th><th class="n">Ca</th><th class="n">Giờ</th><th class="n">Lương</th></tr></thead><tbody>' +
+            top.map(x => '<tr><td>' + esc(x.key) + '</td><td>' + esc(x.name || '—') + '</td><td class="n">' + x.shifts + '</td><td class="n">' + x.hours + '</td><td class="n">' + money(x.salary) + '</td></tr>').join('') + '</tbody></table></div>'
+            : '<p class="hint">Tháng này chưa có ca nào.</p>');
+      } catch (e) { if ($('payBox')) { $('payBox').className = 'hint'; $('payBox').textContent = 'Không tải được số liệu lương: ' + e.message; } }
+    })();
     fill('feedV', 'visit_log', 'Chưa có dòng nào. Mỗi lượt đăng nhập đáng lẽ phải được ghi vào đây, xem mục Nhật ký để biết cách kiểm tra.');
   }
 
@@ -440,7 +525,7 @@
       (has2 ? '<button class="btn sm" data-a="rec">Mã dự phòng</button><button class="btn sm" data-a="mfaoff">Tắt 2 lớp</button>' : '') +
       (protect ? '' : '<button class="btn sm danger" data-a="del">Xóa tài khoản</button>') + '</div></div>';
   }
-  const UF = [['all', 'Tất cả'], ['admin', 'Quản trị viên'], ['locked', 'Đã khóa'], ['no2fa', 'Chưa bật 2 lớp'], ['fails', 'Có lần sai'], ['idle', 'Không dùng 30 ngày'], ['deleted', 'Đã xóa']];
+  const UF = [['all', 'Tất cả'], ['admin', 'Quản trị viên'], ['locked', 'Đã khóa'], ['no2fa', 'Chưa bật 2 lớp'], ['recent', 'Dùng app 7 ngày'], ['fails', 'Có lần sai'], ['idle', 'Không dùng 30 ngày'], ['deleted', 'Đã xóa']];
   function userList() {
     const q = filter.trim().toLowerCase();
     let l = data.users.filter(u => u.id.includes(q) && (ufilter === 'deleted' ? !!u.deleted : !u.deleted));
@@ -449,6 +534,7 @@
     else if (ufilter === 'no2fa') l = l.filter(u => !u.totp && !u.passkeys);
     else if (ufilter === 'fails') l = l.filter(u => u.fails);
     else if (ufilter === 'idle') l = l.filter(idle);
+    else if (ufilter === 'recent') l = l.filter(x => x.seen && Date.now() - new Date(x.seen) < 7 * 864e5);
     const by = { id: (a, b) => a.id.localeCompare(b.id), shifts: (a, b) => b.shifts - a.shifts, fails: (a, b) => (b.fails || 0) - (a.fails || 0), last: (a, b) => (b.seen || '').localeCompare(a.seen || ''), created: (a, b) => (b.created || '').localeCompare(a.created || '') };
     return l.sort(by[usort] || by.id);
   }
@@ -718,7 +804,7 @@
 
   pane.addEventListener('click', e => {
     const g = e.target.closest('[data-go]');
-    if (g) return show(g.dataset.go);
+    if (g) { goOpt = g.dataset.uf !== undefined || g.dataset.find ? { uf: g.dataset.uf, find: g.dataset.find } : null; return show(g.dataset.go); }
     if (tab !== 'users') return;
     const uf = e.target.closest('[data-uf]');
     if (uf) { ufilter = uf.dataset.uf; pane.querySelectorAll('[data-uf]').forEach(x => x.classList.toggle('on', x === uf)); return drawUserList(); }
@@ -887,14 +973,15 @@
   });
   window.addEventListener('beforeunload', e => { if (tab === 'catalog' && dirty.size) { e.preventDefault(); e.returnValue = ''; } });
 
-  let dbMeta = [], T = null, cur = null, logName = 'admin_log';
+  let dbMeta = [], T = null, cur = null, logName = 'admin_log', rawLog = false;
   const St = { page: 0, size: 50, q: '', order: '', dir: 'desc', rows: [], total: 0, sel: new Set(), days: '', f: {} };
-  const ACTS = [['userSet', 'Khóa / đổi quyền'], ['userReset', 'Đặt lại mật khẩu'], ['userUnlock', 'Xóa lần sai'], ['userMfaOff', 'Tắt 2 lớp'], ['recShow', 'Xem mã dự phòng'], ['recIssue', 'Cấp mã dự phòng'], ['userDelete', 'Xóa tài khoản'], ['shiftOp', 'Thao tác ca'], ['purgeTrash', 'Dọn thùng rác'], ['settingsSave', 'Lưu cài đặt'], ['catalogSave', 'Lưu danh mục'], ['dbSave', 'Sửa / thêm dòng DB'], ['dbDelete', 'Xóa dòng DB'], ['userBulk', 'Thao tác hàng loạt'], ['userRestore', 'Khôi phục tài khoản'], ['userPurge', 'Xóa vĩnh viễn tài khoản'], ['sweepNow', 'Dọn dẹp'], ['userLogout', 'Đăng xuất thiết bị'], ['versionSave', 'Lưu đơn giá theo ngày'], ['versionDelete', 'Xóa đơn giá theo ngày'], ['backupCreate', 'Tạo sao lưu'], ['backupRestore', 'Khôi phục sao lưu']];
+  const ACTS = [['userSet', 'Khóa / đổi quyền'], ['userReset', 'Đặt lại mật khẩu'], ['userUnlock', 'Xóa lần sai'], ['userMfaOff', 'Tắt 2 lớp'], ['recShow', 'Xem mã dự phòng'], ['recIssue', 'Cấp mã dự phòng'], ['userDelete', 'Xóa tài khoản'], ['shiftOp', 'Thao tác ca'], ['purgeTrash', 'Dọn thùng rác'], ['settingsSave', 'Lưu cài đặt'], ['catalogSave', 'Lưu danh mục'], ['dbSave', 'Sửa / thêm dòng DB'], ['dbDelete', 'Xóa dòng DB'], ['userBulk', 'Thao tác hàng loạt'], ['userRestore', 'Khôi phục tài khoản'], ['userPurge', 'Xóa vĩnh viễn tài khoản'], ['sweepNow', 'Dọn dẹp'], ['userLogout', 'Đăng xuất thiết bị'], ['versionSave', 'Lưu đơn giá theo ngày'], ['versionDelete', 'Xóa đơn giá theo ngày'], ['backupCreate', 'Tạo sao lưu'], ['backupRestore', 'Khôi phục sao lưu'], ['userCreate', 'Tạo tài khoản'], ['userRename', 'Đổi mã giáo viên'], ['userSessionRevoke', 'Thu hồi thiết bị'], ['shiftSave', 'Sửa ca']];
   const logFilters = () => {
     let x = '';
     if (T.cols.some(c => c.n === 'at')) x += '<select id="lgDays" aria-label="Khoảng thời gian"><option value="">Mọi lúc</option><option value="1">24 giờ qua</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option></select>';
     if (T.name === 'admin_log') x += '<select id="lgAct" aria-label="Hành động"><option value="">Mọi hành động</option>' + ACTS.map(a => '<option value="' + a[0] + '">' + a[1] + '</option>').join('') + '</select><input type="search" id="lgWho" placeholder="Người thao tác" aria-label="Người thao tác" autocomplete="off" />';
     else if (T.name === 'visit_log') x += '<select id="lgRes" aria-label="Kết quả"><option value="">Mọi kết quả</option><option value="login">Đăng nhập</option><option value="fail">Sai mật khẩu</option><option value="fail_mfa">Sai mã 2 lớp</option><option value="register">Đăng ký</option></select><input type="search" id="lgWho" placeholder="Mã giáo viên" aria-label="Mã giáo viên" autocomplete="off" />';
+    if (T.name === 'admin_log' || T.name === 'visit_log') x += '<button type="button" class="btn sm" data-d="raw">' + (rawLog ? 'Dạng dễ đọc' : 'Dạng bảng thô') + '</button>';
     return x;
   };
   const keyOf = r => T.pk.reduce((o, k) => { o[k] = r[k]; return o; }, {});
@@ -959,7 +1046,7 @@
   function dbPaint() {
     if (!T || !$('dbBox')) return;
     const pk = new Set(T.pk), cl = c => (pk.has(c.n) ? 'pk ' : '') + (c.t === 'n' ? 'n' : '');
-    $('dbBox').innerHTML = '<table class="tbl dbt"><thead><tr>' + (T.del ? '<th class="c ck"><input type="checkbox" id="dbAll" aria-label="Chọn tất cả" /></th>' : '') +
+    $('dbBox').innerHTML = logFriendly() ? logTable() : '<table class="tbl dbt"><thead><tr>' + (T.del ? '<th class="c ck"><input type="checkbox" id="dbAll" aria-label="Chọn tất cả" /></th>' : '') +
       T.cols.map(c => '<th data-sort="' + c.n + '" class="' + (c.t === 'n' ? 'n ' : '') + (St.order === c.n ? 'on' : '') + '">' + esc(c.n) + (St.order === c.n ? (St.dir === 'asc' ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>' +
       (St.rows.length ? St.rows.map(r => '<tr data-k="' + esc(keyStr(r)) + '">' + (T.del ? '<td class="c ck"><input type="checkbox" class="sel" aria-label="Chọn dòng" /></td>' : '') +
         T.cols.map(c => '<td class="' + cl(c) + '">' + cell(c, r[c.n]) + '</td>').join('') + '</tr>').join('') : emptyHtml(T.cols.length + (T.del ? 1 : 0))) + '</tbody></table>';
@@ -1035,6 +1122,7 @@
       const a = d.dataset.d;
       if (a === 'back') return run(dbHome);
       if (a === 'reload') return run(dbLoad);
+      if (a === 'raw') { rawLog = !rawLog; d.textContent = rawLog ? 'Dạng dễ đọc' : 'Dạng bảng thô'; return dbPaint(); }
       if (a === 'add') return dbForm(null);
       if (a === 'prev') { St.page--; return run(dbLoad); }
       if (a === 'next') { St.page++; return run(dbLoad); }
@@ -1070,7 +1158,13 @@
     window.scrollTo({ top: 0 });
     await run(async () => {
       if (t === 'home') { if (Ins.view() === 'now') { await loadUsers(); await drawHome(); } else await Ins.draw(); }
-      else if (t === 'users') { await loadUsers(); drawUsers(); }
+      else if (t === 'users') {
+        const o = goOpt; goOpt = null;
+        if (o && o.uf !== undefined) ufilter = o.uf;
+        if (o && o.find) { Object.assign(fq, { uid: '', q: '', from: '', to: '', type: '', status: o.find, page: 0 }); openUid = ''; findOn = true; await runFind(); }
+        await loadUsers(); drawUsers();
+        if (o && o.find) { const b = $('shiftBox'); if (b) b.scrollIntoView({ behavior: 'smooth' }); }
+      }
       else if (t === 'settings') { await loadUsers(); drawSettings(); }
       else if (t === 'db') await dbHome();
       else if (t === 'log') await drawLog();
