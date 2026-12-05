@@ -1569,3 +1569,9 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .up-card.open .up-chev{transform:rotate(-135deg);margin-top:3px}
 .up-body{border-top:1px solid var(--line)}
 @media (max-width:700px){.up-s{display:none}.up-body{padding:10px}}
+
+/* Mũi tên duyệt ca trong thẻ Ca tiếp theo */
+.nx-nav{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mut)}
+.nx-arr{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--card);color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 0 3px}
+.nx-arr:hover:not(:disabled){border-color:var(--pri);color:var(--pri)}
+.nx-arr:disabled{opacity:.35;cursor:default}

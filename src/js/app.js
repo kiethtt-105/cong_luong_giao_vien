@@ -748,18 +748,25 @@ const leftTxt = ms => {
   return d === 1 ? 'Ngày mai' : 'Còn ' + d + ' ngày';
 };
 
+let nxIdx = 0;
 function fillNext() {
   const el = $('nx');
   if (!el) return;
   const now = new Date();
-  const when = r => new Date(r.date + 'T' + r.start + ':00') - now;
-  const live = rows.find(r => !r.cancel && r.start && r.end && when(r) <= 0 && new Date(r.date + 'T' + r.end + ':00') > now);
-  const nxt = live || rows.filter(r => !r.cancel && r.start && when(r) > 0).sort((a, b) => when(a) - when(b))[0];
-  if (!nxt) { el.hidden = true; return; }
+  const st = r => new Date(r.date + 'T' + r.start + ':00');
+  const en = r => new Date(r.date + 'T' + (r.end || r.start) + ':00');
+  const list = rows.filter(r => !r.cancel && r.start && en(r) > now).sort((x, y) => st(x) - st(y));
+  if (!list.length) { el.hidden = true; return; }
+  nxIdx = Math.max(0, Math.min(nxIdx, list.length - 1));
+  const nxt = list[nxIdx], when = st(nxt) - now;
+  const live = when <= 0;
   el.hidden = false;
   const url = safeUrl(nxt.link);
-  el.innerHTML = `<div class="nx-l"><span class="nx-tag">${live ? 'Đang diễn ra' : 'Ca tiếp theo'}</span><span class="nx-t">${esc(nxt.start)} – ${esc(nxt.end)}</span><span class="nx-m">${fmtDate(nxt.date)}${nxt.bu ? ' · ' + esc(nxt.bu) : ''}${nxt.type ? ' · ' + esc(nxt.type) : ''}</span></div>`
-    + `<div class="nx-r"><span class="nx-left">${live ? 'Đang trực' : leftTxt(when(nxt))}</span><b>${mny(nxt.salary)}</b>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}</div>`;
+  const tag = live ? 'Đang diễn ra' : (nxIdx === 0 ? 'Ca tiếp theo' : 'Ca sắp tới');
+  const nav = list.length > 1
+    ? `<div class="nx-nav"><button type="button" class="nx-arr" data-act="nxPrev" aria-label="Ca trước"${nxIdx === 0 ? ' disabled' : ''}>‹</button><span>${nxIdx + 1}/${list.length}</span><button type="button" class="nx-arr" data-act="nxNext" aria-label="Ca sau"${nxIdx === list.length - 1 ? ' disabled' : ''}>›</button></div>` : '';
+  el.innerHTML = `<div class="nx-l"><span class="nx-tag">${tag}</span><span class="nx-t">${esc(nxt.start)} – ${esc(nxt.end)}</span><span class="nx-m">${fmtDate(nxt.date)}${nxt.bu ? ' · ' + esc(nxt.bu) : ''}${nxt.type ? ' · ' + esc(nxt.type) : ''}</span></div>`
+    + `<div class="nx-r">${nav}<span class="nx-left">${live ? 'Đang trực' : leftTxt(when)}</span><b>${mny(nxt.salary)}</b>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}</div>`;
 }
 
 const kindOf = r => (['TA', 'LEC'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
@@ -2083,6 +2090,8 @@ const ACT = {
   add: () => openForm(),
   addDate: () => openForm(null, { date: calSel }),
   copyPrev: copyPrevMonth,
+  nxPrev: () => { nxIdx--; fillNext(); },
+  nxNext: () => { nxIdx++; fillNext(); },
   upMore: () => { upOpen = !upOpen; fillList(); },
   fst: b => { flt.st = b.dataset.v; renderAll(); },
   alr: b => {
