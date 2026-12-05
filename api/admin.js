@@ -149,14 +149,7 @@ const coerce = (c, v) => {
   return String(v == null ? '' : v).slice(0, 20000);
 };
 
-const colMissing = e => !!e && (['42703', 'PGRST204'].includes(e.pg) || /deleted_at/.test(e.detail || ''));
-const patchAcc = async (qs, body) => {
-  try { return await db.sbq('PATCH', 'accounts?select=user_id&deleted_at=is.null&' + qs, { body, prefer: 'return=representation' }); }
-  catch (e) {
-    if (!colMissing(e)) throw e;
-    return db.sbq('PATCH', 'accounts?select=user_id&' + qs, { body, prefer: 'return=representation' });
-  }
-};
+const patchAcc = (qs, body) => db.sbq('PATCH', 'accounts?select=user_id&deleted_at=is.null&' + qs, { body, prefer: 'return=representation' });
 
 const kick = (id, keep) => sessions.revokeAll(id, keep).catch(e => console.error('[revoke]', e.detail || e.message));
 
@@ -232,17 +225,15 @@ const ACTIONS = {
   },
 
   users: async () => {
-    const [accR, sh, tp, pk, lf, set, rc] = await Promise.all([
-      getAll('accounts?select=*&order=user_id').then(r => ({ r })),
+    const [acc, sh, tp, pk, lf, set, rc] = await Promise.all([
+      getAll('accounts?select=user_id,role,status,created_at,last_seen_at,deleted_at&order=user_id'),
       getAll('shifts?select=user_id,deleted_at&order=id'),
       getAll('mfa_totp?select=user_id&enabled=is.true&order=user_id'),
       getAll('mfa_credentials?select=user_id&order=user_id'),
       getAll('login_fail?select=user_id,n&order=user_id'),
       db.sbq('GET', 'app_settings?select=key,value'),
-      getAll('mfa_recovery?select=user_id,used_at,code_enc&order=user_id').catch(() => getAll('mfa_recovery?select=user_id,used_at&order=user_id'))
+      getAll('mfa_recovery?select=user_id,used_at,code_enc&order=user_id')
     ]);
-    const acc = accR.r;
-    const hasCol = c => !acc.length || c in acc[0];
     const rec = {};
     rc.forEach(x => { const o = rec[x.user_id] || (rec[x.user_id] = { left: 0, show: 0 }); if (!x.used_at) { o.left++; if (x.code_enc) o.show++; } });
     const cnt = {}, trash = {}, totp = new Set(tp.map(x => x.user_id)), pks = {}, fails = {};
@@ -258,8 +249,8 @@ const ACTIONS = {
         totp: totp.has(a.user_id), passkeys: pks[a.user_id] || 0, fails: fails[a.user_id] || 0, rec: rec[a.user_id] || { left: 0, show: 0 }
       })),
       settings: values,
-      seenOk: hasCol('last_seen_at'),
-      delOk: hasCol('deleted_at'),
+      seenOk: true,
+      delOk: true,
       effective: { ...cfg }
     };
   },
@@ -304,8 +295,7 @@ const ACTIONS = {
 
   recShow: async b => {
     const id = uidOf(b.uid);
-    const rows = await db.sbq('GET', 'mfa_recovery?select=user_id,code_enc,used_at&user_id=eq.' + q(id) + '&order=used_at.desc.nullsfirst')
-      .catch(() => []);
+    const rows = await db.sbq('GET', 'mfa_recovery?select=user_id,code_enc,used_at&user_id=eq.' + q(id) + '&order=used_at.desc.nullsfirst');
     return { total: rows.length, codes: rows.map(r => ({ code: decRec(r), used: !!r.used_at })).filter(x => x.code) };
   },
 
@@ -356,12 +346,7 @@ const ACTIONS = {
       const adm = await db.sbq('GET', 'accounts?select=user_id&role=eq.admin&status=eq.ACTIVE');
       if (!adm.some(x => x.user_id !== id)) throw bad('Không thể xóa admin cuối cùng');
     }
-    try {
-      await db.sbq('PATCH', 'accounts?select=user_id&user_id=eq.' + q(id), { body: { status: 'DISABLED', deleted_at: new Date().toISOString() }, prefer: 'return=minimal' });
-    } catch (e) {
-      if (colMissing(e)) throw bad('Chưa có cột accounts.deleted_at: hãy chạy migrate_deleted_at.sql trên Supabase');
-      throw e;
-    }
+    await db.sbq('PATCH', 'accounts?select=user_id&user_id=eq.' + q(id), { body: { status: 'DISABLED', deleted_at: new Date().toISOString() }, prefer: 'return=minimal' });
     await kick(id);
     return true;
   },
@@ -558,12 +543,10 @@ const ACTIONS = {
   catalog: () => db.catalog(true),
 
   dbTables: async () => ({
-    tables: (await Promise.all(Object.entries(DB).map(async ([name, t]) => {
-      try {
-        const r = await db.sbq('GET', name + '?select=' + t.pk[0] + '&limit=1', { count: true });
-        return { name, label: t.label, pk: t.pk, cols: t.cols, add: t.add, edit: t.edit, del: t.del, sort: t.sort, dir: t.dir, count: r.total };
-      } catch { return null; }
-    }))).filter(Boolean)
+    tables: await Promise.all(Object.entries(DB).map(async ([name, t]) => {
+      const r = await db.sbq('GET', name + '?select=' + t.pk[0] + '&limit=1', { count: true });
+      return { name, label: t.label, pk: t.pk, cols: t.cols, add: t.add, edit: t.edit, del: t.del, sort: t.sort, dir: t.dir, count: r.total };
+    }))
   }),
 
   dbRows: async (b, me) => {

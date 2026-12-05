@@ -111,15 +111,6 @@ $$;
 ALTER FUNCTION "public"."mfa_fail_hit"("p_uid" "text", "p_win_sec" integer) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."touch_updated"() RETURNS "trigger"
-    LANGUAGE "plpgsql"
-    AS $$
-begin new.updated_at = now(); return new; end $$;
-
-
-ALTER FUNCTION "public"."touch_updated"() OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."touch_updated_at"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     AS $$
@@ -146,9 +137,7 @@ CREATE TABLE IF NOT EXISTS "public"."accounts" (
     "sessions_keep_sid" "text",
     CONSTRAINT "accounts_hash_check" CHECK (("hash" ~ '^scrypt\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$'::"text")),
     CONSTRAINT "accounts_role_check" CHECK (("role" = ANY (ARRAY['user'::"text", 'admin'::"text"]))),
-    CONSTRAINT "accounts_role_chk" CHECK (("role" = ANY (ARRAY['user'::"text", 'admin'::"text"]))),
     CONSTRAINT "accounts_status_check" CHECK (("status" = ANY (ARRAY['ACTIVE'::"text", 'DISABLED'::"text"]))),
-    CONSTRAINT "accounts_status_chk" CHECK (("status" = ANY (ARRAY['ACTIVE'::"text", 'DISABLED'::"text"]))),
     CONSTRAINT "accounts_user_id_check" CHECK (("user_id" ~ '^[a-z0-9._-]{3,30}$'::"text"))
 );
 
@@ -171,30 +160,6 @@ ALTER TABLE "public"."admin_log" OWNER TO "postgres";
 
 ALTER TABLE "public"."admin_log" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME "public"."admin_log_id_seq"
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
-
-CREATE TABLE IF NOT EXISTS "public"."adminsys" (
-    "id" bigint NOT NULL,
-    "sheet" "text" NOT NULL,
-    "row_no" integer NOT NULL,
-    "data" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
-);
-
-
-ALTER TABLE "public"."adminsys" OWNER TO "postgres";
-
-
-ALTER TABLE "public"."adminsys" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME "public"."adminsys_id_seq"
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -366,17 +331,12 @@ CREATE TABLE IF NOT EXISTS "public"."shifts" (
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "deleted_at" timestamp with time zone,
     CONSTRAINT "shifts_checkouts_chk" CHECK (("jsonb_typeof"("checkouts") = 'array'::"text")),
-    CONSTRAINT "shifts_end_fmt_chk" CHECK ((("end_time" = ''::"text") OR ("end_time" ~ '^\d{2}:\d{2}$'::"text"))),
     CONSTRAINT "shifts_end_time_check" CHECK ((("end_time" = ''::"text") OR ("end_time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'::"text"))),
     CONSTRAINT "shifts_id_check" CHECK (("id" ~ '^[A-Za-z0-9_-]{1,40}$'::"text")),
     CONSTRAINT "shifts_pct_check" CHECK ((("pct" IS NULL) OR (("pct" >= (0)::numeric) AND ("pct" <= (100)::numeric)))),
-    CONSTRAINT "shifts_pct_chk" CHECK ((("pct" IS NULL) OR (("pct" >= (0)::numeric) AND ("pct" <= (100)::numeric)))),
     CONSTRAINT "shifts_salary_check" CHECK (("salary" >= (0)::numeric)),
-    CONSTRAINT "shifts_salary_chk" CHECK (("salary" >= (0)::numeric)),
-    CONSTRAINT "shifts_start_fmt_chk" CHECK ((("start_time" = ''::"text") OR ("start_time" ~ '^\d{2}:\d{2}$'::"text"))),
     CONSTRAINT "shifts_start_time_check" CHECK ((("start_time" = ''::"text") OR ("start_time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'::"text"))),
     CONSTRAINT "shifts_students_check" CHECK ((("students" >= 0) AND ("students" <= 50))),
-    CONSTRAINT "shifts_students_chk" CHECK ((("students" >= 0) AND ("students" <= 50))),
     CONSTRAINT "shifts_time_ord_chk" CHECK ((("start_time" = ''::"text") OR ("end_time" = ''::"text") OR ("start_time" < "end_time")))
 );
 
@@ -430,16 +390,6 @@ ALTER TABLE ONLY "public"."accounts"
 
 ALTER TABLE ONLY "public"."admin_log"
     ADD CONSTRAINT "admin_log_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."adminsys"
-    ADD CONSTRAINT "adminsys_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."adminsys"
-    ADD CONSTRAINT "adminsys_sheet_row_no_key" UNIQUE ("sheet", "row_no");
 
 
 
@@ -522,18 +472,6 @@ CREATE INDEX "admin_log_at_idx" ON "public"."admin_log" USING "btree" ("at" DESC
 
 
 
-CREATE INDEX "adminsys_data_gin" ON "public"."adminsys" USING "gin" ("data");
-
-
-
-CREATE INDEX "adminsys_sheet_idx" ON "public"."adminsys" USING "btree" ("sheet");
-
-
-
-CREATE INDEX "mfa_credentials_user" ON "public"."mfa_credentials" USING "btree" ("user_id");
-
-
-
 CREATE INDEX "mfa_credentials_user_idx" ON "public"."mfa_credentials" USING "btree" ("user_id", "created_at");
 
 
@@ -542,23 +480,11 @@ CREATE UNIQUE INDEX "shifts_dup" ON "public"."shifts" USING "btree" ("user_id", 
 
 
 
-CREATE UNIQUE INDEX "shifts_live_dup_idx" ON "public"."shifts" USING "btree" ("user_id", "date", "upper"("type"), "upper"("bu"), "upper"("shift"), "start_time", "end_time", "upper"("class_code"), "cancel") WHERE ("deleted_at" IS NULL);
-
-
-
 CREATE INDEX "shifts_trash" ON "public"."shifts" USING "btree" ("deleted_at") WHERE ("deleted_at" IS NOT NULL);
 
 
 
-CREATE INDEX "shifts_trash_purge_idx" ON "public"."shifts" USING "btree" ("deleted_at") WHERE ("deleted_at" IS NOT NULL);
-
-
-
 CREATE INDEX "shifts_user_date" ON "public"."shifts" USING "btree" ("user_id", "date") WHERE ("deleted_at" IS NULL);
-
-
-
-CREATE INDEX "shifts_user_date_idx" ON "public"."shifts" USING "btree" ("user_id", "date") WHERE ("deleted_at" IS NULL);
 
 
 
@@ -579,10 +505,6 @@ CREATE INDEX "visit_log_at_idx" ON "public"."visit_log" USING "btree" ("at" DESC
 
 
 CREATE OR REPLACE TRIGGER "accounts_touch" BEFORE UPDATE ON "public"."accounts" FOR EACH ROW EXECUTE FUNCTION "public"."touch_updated_at"();
-
-
-
-CREATE OR REPLACE TRIGGER "adminsys_touch" BEFORE UPDATE ON "public"."adminsys" FOR EACH ROW EXECUTE FUNCTION "public"."touch_updated"();
 
 
 
@@ -632,9 +554,6 @@ ALTER TABLE "public"."accounts" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."admin_log" ENABLE ROW LEVEL SECURITY;
-
-
-ALTER TABLE "public"."adminsys" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."app_settings" ENABLE ROW LEVEL SECURITY;
@@ -856,11 +775,6 @@ GRANT ALL ON FUNCTION "public"."mfa_fail_hit"("p_uid" "text", "p_win_sec" intege
 
 
 
-REVOKE ALL ON FUNCTION "public"."touch_updated"() FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."touch_updated"() TO "service_role";
-
-
-
 REVOKE ALL ON FUNCTION "public"."touch_updated_at"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."touch_updated_at"() TO "service_role";
 
@@ -890,14 +804,6 @@ GRANT ALL ON TABLE "public"."admin_log" TO "service_role";
 
 
 GRANT ALL ON SEQUENCE "public"."admin_log_id_seq" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."adminsys" TO "service_role";
-
-
-
-GRANT ALL ON SEQUENCE "public"."adminsys_id_seq" TO "service_role";
 
 
 

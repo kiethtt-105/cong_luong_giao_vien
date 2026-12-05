@@ -1,14 +1,10 @@
-// Tác vụ vận hành (chỉ admin / cron gọi): dọn dẹp dữ liệu quá hạn, sao lưu - khôi phục, báo cáo & phát hiện bất thường.
-// Gộp từ _sweep.js + _backup.js + _insights.js.
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { HttpError, getAll, sb: rest, cfg, settingsReady, bad, q, missing, PAY, isFixedType, db } = require('./_lib');
 const M = require('./_mfa');
 
-// ================= Dọn dẹp (dùng chung cho admin "Dọn ngay" và cron hằng ngày) =================
 const iso = days => new Date(Date.now() - days * 864e5).toISOString();
 
-// Xóa vĩnh viễn một tài khoản cùng toàn bộ dữ liệu liên quan.
 async function hardDeleteUser(id) {
   const del = t => db.sbq('DELETE', t + '?user_id=eq.' + q(id), { prefer: 'return=minimal' });
   await del('shifts');
@@ -16,8 +12,8 @@ async function hardDeleteUser(id) {
   await del('mfa_totp');
   await del('mfa_credentials');
   await del('login_fail');
-  try { await del('mfa_fail'); } catch (e) { if (!missing(e)) throw e; }
-  try { await del('user_sessions'); } catch (e) { if (!missing(e)) throw e; }
+  await del('mfa_fail');
+  await del('user_sessions');
   await M.cleanup(id);
   await del('accounts');
 }
@@ -25,37 +21,20 @@ async function hardDeleteUser(id) {
 async function sweep() {
   if (!settingsReady()) throw new HttpError(503, 'SETTINGS_UNAVAILABLE', 'Chưa đọc được cài đặt hệ thống, đã hủy dọn dẹp');
   const out = { shifts: 0, accounts: 0, logs: 0 };
-  // 1) ca trong thùng rác quá TRASH_DAYS
   out.shifts = (await db.sbq('DELETE', 'shifts?select=id&deleted_at=lt.' + q(iso(cfg.TRASH_DAYS)), { prefer: 'return=representation' })).length;
-  // 2) tài khoản đã xóa quá ACCOUNT_TRASH_DAYS (chỉ lấy tài khoản vẫn đang DISABLED để chắc chắn không xóa nhầm người đang dùng)
-  try {
-    const old = await db.sbq('GET', 'accounts?select=user_id&status=eq.DISABLED&deleted_at=lt.' + q(iso(cfg.ACCOUNT_TRASH_DAYS)) + '&limit=50');
-    for (const a of old) { await hardDeleteUser(a.user_id); out.accounts++; }
-  } catch (e) { if (!missing(e)) throw e; }
-  // 3) nhật ký quá LOG_DAYS
+  const old = await db.sbq('GET', 'accounts?select=user_id&status=eq.DISABLED&deleted_at=lt.' + q(iso(cfg.ACCOUNT_TRASH_DAYS)) + '&limit=50');
+  for (const a of old) { await hardDeleteUser(a.user_id); out.accounts++; }
   for (const t of ['admin_log', 'visit_log']) {
-    try {
-      out.logs += (await db.sbq('DELETE', t + '?select=id&at=lt.' + q(iso(cfg.LOG_DAYS)), { prefer: 'return=representation' })).length;
-    } catch (e) { if (!missing(e)) throw e; }
+    out.logs += (await db.sbq('DELETE', t + '?select=id&at=lt.' + q(iso(cfg.LOG_DAYS)), { prefer: 'return=representation' })).length;
   }
-  // 4) bộ đếm sai mật khẩu / mã 2 lớp đã quá cửa sổ (mã đăng nhập tùy ý nên bảng này có thể phình ra)
   for (const t of ['login_fail', 'mfa_fail']) {
-    try { await db.sbq('DELETE', t + '?first_at=lt.' + q(iso(1)), { prefer: 'return=minimal' }); }
-    catch (e) { if (!missing(e)) throw e; }
+    await db.sbq('DELETE', t + '?first_at=lt.' + q(iso(1)), { prefer: 'return=minimal' });
   }
-  // 5) phiên đã hết hạn hơn 1 ngày (cookie tương ứng không còn dùng được)
-  try { await db.sbq('DELETE', 'user_sessions?expires_at=lt.' + q(iso(1)), { prefer: 'return=minimal' }); }
-  catch (e) { if (!missing(e)) throw e; }
+  await db.sbq('DELETE', 'user_sessions?expires_at=lt.' + q(iso(1)), { prefer: 'return=minimal' });
   return out;
 }
 
-
-// ================= Sao lưu và khôi phục =================
-// Tệp sao lưu: JSON gzip, mã hóa AES-256-GCM bằng khóa dẫn từ mật khẩu sao lưu (scrypt),
-// vì trong đó có hash mật khẩu và khóa 2 lớp. Khôi phục không bao giờ xóa dòng.
-// Giới hạn thân yêu cầu / phản hồi của Vercel là 4,5 MB
 const MAX_FILE = 4_200_000;
-// pk: khóa chính. secure: tài khoản và 2 lớp, không bao giờ ghi đè dòng đang có.
 const SPEC = [
   { t: 'accounts', pk: ['user_id'], secure: true },
   { t: 'mfa_totp', pk: ['user_id'], secure: true, own: true },
@@ -79,17 +58,15 @@ const phrase = v => {
 const derive = (p, salt) => new Promise((res, rej) =>
   crypto.scrypt(p, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? rej(e) : res(k))));
 
-async function readTable(s) {
-  try { return await getAll(s.t + '?select=*&order=' + s.pk.join(',')); }
-  catch (e) { if (missing(e)) return null; throw e; }
-}
+const readTable = s => getAll(s.t + '?select=*&order=' + s.pk.join(','));
 
 async function create(passphrase) {
   const p = phrase(passphrase);
   const tables = {}, counts = {};
   for (const s of SPEC) {
     const rows = await readTable(s);
-    if (rows) { tables[s.t] = rows; counts[s.t] = rows.length; }
+    tables[s.t] = rows;
+    counts[s.t] = rows.length;
   }
   const at = new Date().toISOString();
   const plain = zlib.gzipSync(Buffer.from(JSON.stringify({ at, tables })));
@@ -121,15 +98,12 @@ async function openFile(file, passphrase) {
 
 const keyOf = (s, r) => JSON.stringify(s.pk.map(k => String(r[k])));
 
-// So tệp với dữ liệu hiện tại: bảng nào thiếu bao nhiêu dòng.
 async function plan(body) {
   const out = [];
   for (const s of SPEC) {
     const rows = body.tables[s.t];
     if (!Array.isArray(rows)) continue;
-    let live;
-    try { live = await getAll(s.t + '?select=' + s.pk.join(',') + '&order=' + s.pk.join(',')); }
-    catch (e) { if (!missing(e)) throw e; out.push({ s, rows, fresh: [], old: [], absent: true }); continue; }
+    const live = await getAll(s.t + '?select=' + s.pk.join(',') + '&order=' + s.pk.join(','));
     const have = new Set(live.map(r => keyOf(s, r)));
     const fresh = [], old = [];
     rows.forEach(r => { if (r && s.pk.every(k => r[k] != null)) (have.has(keyOf(s, r)) ? old : fresh).push(r); });
@@ -142,11 +116,10 @@ async function inspect(file, passphrase) {
   const body = await openFile(file, passphrase);
   return {
     at: body.at,
-    tables: (await plan(body)).map(x => ({ name: x.s.t, inFile: x.rows.length, missing: x.fresh.length, existing: x.old.length, secure: !!x.s.secure, absent: !!x.absent }))
+    tables: (await plan(body)).map(x => ({ name: x.s.t, inFile: x.rows.length, missing: x.fresh.length, existing: x.old.length, secure: !!x.s.secure }))
   };
 }
 
-// Ghi theo lô; lô lỗi thì ghi từng dòng để một dòng xung đột không chặn cả bảng.
 async function write(path, rows, prefer, res) {
   for (let i = 0; i < rows.length; i += 500) {
     const part = rows.slice(i, i + 500);
@@ -169,14 +142,11 @@ async function restore(file, passphrase, mode) {
   const now = new Date().toISOString();
   for (const x of list) {
     const { s } = x;
-    if (x.absent) { result[s.t] = { written: 0, failed: 0, skipped: x.rows.length }; continue; }
     const res = result[s.t] = { written: 0, failed: 0, skipped: 0 };
     let fresh = x.fresh, old = !s.secure && mode === 'overwrite' ? x.old : [];
     if (s.t === 'accounts') {
-      // cookie cũ của tài khoản được tạo lại không được sống lại
       fresh = fresh.map(r => ('sessions_valid_after' in r ? { ...r, sessions_valid_after: now, sessions_keep_sid: null } : r));
     }
-    // 2 lớp chỉ trả lại cho tài khoản vừa được tạo lại: không hồi sinh passkey đã gỡ hay mã dự phòng đã dùng
     if (s.own) fresh = fresh.filter(r => newUsers.has(r.user_id));
     const base = s.t + '?on_conflict=' + s.pk.map(q).join(',');
     await write(base, fresh, 'resolution=ignore-duplicates,return=minimal', res);
@@ -187,9 +157,7 @@ async function restore(file, passphrase, mode) {
   return { mode, at: body.at, tables: result };
 }
 
-
-// ================= Báo cáo, số liệu theo thời gian, bất thường, sức khỏe hệ thống (chỉ đọc) =================
-const TZ = 7 * 36e5;                       // giờ Việt Nam
+const TZ = 7 * 36e5;
 const dayVN = t => new Date(new Date(t).getTime() + TZ).toISOString().slice(0, 10);
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const startUtc = iso => new Date(Date.parse(iso + 'T00:00:00Z') - TZ).toISOString();
@@ -205,8 +173,6 @@ function range(b, maxDays) {
 }
 const liveShifts = (from, to, cols) => getAll('shifts?select=' + cols + '&deleted_at=is.null&date=gte.' + from + '&date=lte.' + to + '&order=date,id');
 const profiles = async () => new Map((await getAll('profiles?select=user_id,config&order=user_id')).map(p => [p.user_id, p.config || {}]));
-// bảng nhật ký có thể chưa tạo
-const logRows = async path => { try { return await getAll(path); } catch (e) { if (missing(e)) return []; throw e; } };
 
 const blank = () => ({ shifts: 0, cancel: 0, checked: 0, students: 0, salary: 0, hours: 0 });
 const mins = t => { const m = /^(\d{2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
@@ -244,7 +210,7 @@ async function report(b) {
 
 const bucketOf = (iso, by) => {
   if (by === 'month') return iso.slice(0, 7);
-  if (by === 'week') return addDays(iso, -((new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7));   // thứ Hai đầu tuần
+  if (by === 'week') return addDays(iso, -((new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7));
   return iso;
 };
 
@@ -254,7 +220,7 @@ async function trend(b) {
   const since = q(startUtc(from)), until = q(startUtc(addDays(to, 1)));
   const [rows, visits, accs] = await Promise.all([
     liveShifts(from, to, 'user_id,date,start_time,end_time,students,salary,cancel,checked'),
-    logRows('visit_log?select=at,user_id,result&at=gte.' + since + '&at=lt.' + until + '&order=at,id'),
+    getAll('visit_log?select=at,user_id,result&at=gte.' + since + '&at=lt.' + until + '&order=at,id'),
     getAll('accounts?select=user_id,created_at&created_at=gte.' + since + '&created_at=lt.' + until + '&order=user_id')
   ]);
   const map = new Map();
@@ -282,7 +248,6 @@ function rankOf(config, date) {
   for (const x of h) { if (x.from <= date) r = x.rank; else break; }
   return r;
 }
-// Cùng công thức với calcSalary() (db.calcSalary). null = không đủ dữ liệu để kiểm tra.
 function expected(r, config, cat) {
   if (isFixedType(r.type)) return db.calcSalary(r);
   const rank = rankOf(config, r.date);
@@ -362,8 +327,7 @@ async function anomalies(b) {
     liveShifts(from, to, 'id,user_id,date,type,start_time,end_time,students,salary,pct,cancel,checked'),
     profiles(),
     db.catalog(true),
-    // lấy thêm 60 ngày trước đó làm nền để biết nơi đăng nhập quen thuộc
-    logRows('visit_log?select=at,user_id,result,geo&at=gte.' + q(startUtc(addDays(from, -60))) + '&at=lt.' + q(startUtc(addDays(to, 1))) + '&order=at,id')
+    getAll('visit_log?select=at,user_id,result,geo&at=gte.' + q(startUtc(addDays(from, -60))) + '&at=lt.' + q(startUtc(addDays(to, 1))) + '&order=at,id')
   ]);
   const all = shiftFindings(rows, prof, cat, today).concat(loginFindings(visits, from))
     .sort((a, b) => (a.level === b.level ? 0 : a.level === 'bad' ? -1 : 1) || b.date.localeCompare(a.date) || a.user.localeCompare(b.user));
@@ -374,10 +338,6 @@ async function anomalies(b) {
 
 const TABLES = ['accounts', 'profiles', 'shifts', 'catalog_ranks', 'catalog_bus', 'catalog_types', 'catalog_shifts', 'catalog_rank_versions',
   'app_settings', 'mfa_totp', 'mfa_credentials', 'mfa_recovery', 'login_fail', 'mfa_fail', 'user_sessions', 'admin_log', 'visit_log'];
-const COLUMNS = [
-  ['accounts.deleted_at', 'migrate_deleted_at.sql'], ['accounts.last_seen_at', 'migrate_last_seen.sql'],
-  ['accounts.sessions_valid_after', 'migrate_features.sql'], ['accounts.sessions_keep_sid', 'migrate_features.sql'], ['mfa_recovery.code_enc', 'migrate_recovery_enc.sql']
-];
 
 async function health() {
   const checks = [];
@@ -402,11 +362,6 @@ async function health() {
     catch (e) { return { name, count: null, error: missing(e) ? 'Chưa tạo bảng' : 'Không đọc được' }; }
   }));
   tables.filter(t => t.error).forEach(t => add('Cơ sở dữ liệu', 'Bảng ' + t.name, 'bad', t.error));
-  await Promise.all(COLUMNS.map(async ([col, file]) => {
-    const [t, c] = col.split('.');
-    try { await rest('GET', t + '?select=' + c + '&limit=1'); add('Cơ sở dữ liệu', 'Cột ' + col, 'ok', 'Có'); }
-    catch (e) { add('Cơ sở dữ liệu', 'Cột ' + col, 'wn', missing(e) ? 'Thiếu, hãy chạy ' + file : 'Không kiểm tra được'); }
-  }));
 
   try {
     const m = Object.fromEntries((await rest('GET', 'app_settings?select=key,value&key=in.(LAST_CRON_AT,LAST_CRON_STATUS)')).map(x => [x.key, x.value]));
@@ -438,7 +393,6 @@ async function health() {
   checks.sort((a, b) => rank[a.level] - rank[b.level] || a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   return { at: new Date().toISOString(), node: process.version, region: env.VERCEL_REGION || '', commit: String(env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7), checks, tables };
 }
-
 
 module.exports = {
   sweep, hardDeleteUser,
