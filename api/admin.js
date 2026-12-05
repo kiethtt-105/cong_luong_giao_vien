@@ -6,7 +6,7 @@ const { sweep, hardDeleteUser, backup, insights } = require('./_ops');
 const bad = m => new HttpError(400, 'BAD_REQUEST', m);
 const ID_RE = /^[a-z0-9._-]{3,30}$/;
 const SHIFT_ID = /^[A-Za-z0-9_-]{1,40}$/;
-const STATUSES = ['ACTIVE', 'DISABLED']; // khớp check constraint trong schema.sql
+const STATUSES = ['ACTIVE', 'DISABLED'];
 const ROLES = ['user', 'admin'];
 const SET_KEYS = ['REGISTER_ENABLED', 'SESSION_DAYS', 'LOGIN_MAX_FAILS', 'LOGIN_WINDOW_MIN', 'MAX_BATCH', 'TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS'];
 const s = (v, n = 200) => String(v == null ? '' : v).trim().slice(0, n);
@@ -23,7 +23,6 @@ const idsOf = v => {
   return a;
 };
 
-// Mỗi bảng danh mục: cột khóa để xóa toàn bộ + hàm chuẩn hóa từng dòng.
 const CAT = {
   ranks: { t: 'catalog_ranks', k: 'rank', key: r => r.rank + '|' + r.type, f: r => ({ rank: s(r.rank, 40), type: s(r.type, 40), rate: Math.max(0, n(r.rate)), use_pct: r.usePct === true, flat: r.flat === true }), ok: r => r.rank && r.type },
   bus: { t: 'catalog_bus', k: 'bu', key: r => r.bu, f: (r, i) => ({ bu: s(r.bu, 40), name: s(r.name, 100), lane: s(r.lane, 40), sort: i }), ok: r => r.bu },
@@ -43,20 +42,17 @@ const catDiff = (c, old, rows) => {
   return { n: { added: added.length, removed: removed.length, changed: changed.length }, added: added.slice(0, 30), removed: clipObj(removed.slice(0, 30)), changed: clipObj(changed.slice(0, 30)) };
 };
 
-// Ghi nhật ký thao tác vào bảng admin_log (không làm hỏng thao tác chính nếu ghi lỗi).
 const pick = b => {
   const o = {};
   ['table', 'op', 'ids', 'uids', 'days', 'status', 'role', 'key', 'keys', 'code', 'sid'].forEach(k => { if (k in b) o[k] = b[k]; });
   if (b.action === 'dbSave' && b.values && typeof b.values === 'object') o.fields = Object.keys(b.values);
   return o;
 };
-// Giải mã mã dự phòng (chỉ admin gọi). Trả null nếu mã cũ chưa có bản mã hóa.
 const decRec = r => {
   try { return r.code_enc ? M._t.open(r.code_enc, r.user_id).toString() : null; } catch { return null; }
 };
 const clip = (v, n = 200) => (typeof v === 'string' && v.length > n ? v.slice(0, n) + '…' : v);
 const clipObj = o => { try { return JSON.parse(JSON.stringify(o === undefined ? null : o, (k, v) => clip(v))); } catch { return null; } };
-// Chỉ giữ các cột thật sự đổi: { cột: [giá trị cũ, giá trị mới] }
 const diffRow = (oldR, body) => {
   const o = {};
   Object.keys(body).forEach(k => {
@@ -66,22 +62,19 @@ const diffRow = (oldR, body) => {
   });
   return o;
 };
-const QUIET = ['users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];      // chỉ đọc: không ghi log
-const SELF_LOG = ['dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave'];                   // tự ghi log (kèm giá trị trước/sau) sau khi thành công
+const QUIET = ['users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];
+const SELF_LOG = ['dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave'];
 const logAct = (actor, action, target, detail) =>
   db.sbq('POST', 'admin_log', { body: { actor, action, target: String(target || '').slice(0, 200), detail }, prefer: 'return=minimal' })
     .catch(e => console.error('[admin_log]', e.detail || e.message));
 
-// ---- Trình duyệt cơ sở dữ liệu: bảng nào được xem / sửa / thêm, cột nào hiện ----
-// Kiểu cột: t chữ (tìm được) | a chữ sửa được | n số | b true/false | j JSON | e thời gian sửa được (trống = null) | d chỉ xem
-// Không bao giờ gửi ra: accounts.hash, mfa_totp.secret_enc (dùng "Đặt lại mật khẩu" / "Tắt 2 lớp" thay thế).
 const TB = (label, pk, cols, o = {}) => ({
   label, pk, add: o.add !== false, edit: o.edit !== false, del: o.del !== false, sort: o.sort || pk[0], dir: o.dir || 'asc',
   cols: cols.split(' ').map(x => { const [n, t] = x.split(':'); return { n, t }; })
 });
 const DB = {
   accounts: TB('Tài khoản', ['user_id'], 'user_id:t role:t status:t created_at:d updated_at:d', { add: false, sort: 'created_at', dir: 'desc' }),
-  profiles: TB('Hồ sơ', ['user_id'], 'user_id:t config:j hotkeys:j updated_at:d'),
+  profiles: TB('Hồ sơ', ['user_id'], 'user_id:t config:j updated_at:d'),
   shifts: TB('Ca trực', ['id'], 'id:t user_id:t date:a type:t bu:t shift:t start_time:t end_time:t salary:n link:t pct:n note:t class_code:t students:n checkouts:j cancel:b checked:b created_at:d updated_at:d deleted_at:e', { sort: 'date', dir: 'desc' }),
   catalog_ranks: TB('Danh mục · Bậc lương', ['rank', 'type'], 'rank:t type:t rate:n use_pct:b flat:b'),
   catalog_bus: TB('Danh mục · Cơ sở', ['bu'], 'bu:t name:t lane:t sort:n'),
@@ -102,7 +95,38 @@ const tbl = name => {
   if (!Object.hasOwn(DB, name)) throw bad('Bảng không hợp lệ');
   return DB[name];
 };
-const dbErr = e => (e instanceof HttpError ? e : e && e.detail ? bad(e.detail) : e);
+const CHECK_MSG = {
+  shifts_time_ord_chk: 'Giờ bắt đầu phải trước giờ kết thúc',
+  shifts_start_time_check: 'Giờ bắt đầu phải dạng HH:MM',
+  shifts_end_time_check: 'Giờ kết thúc phải dạng HH:MM',
+  shifts_start_fmt_chk: 'Giờ bắt đầu phải dạng HH:MM',
+  shifts_end_fmt_chk: 'Giờ kết thúc phải dạng HH:MM',
+  shifts_salary_check: 'Lương không được âm',
+  shifts_salary_chk: 'Lương không được âm',
+  shifts_pct_check: 'Phần trăm phải trong khoảng 0 đến 100',
+  shifts_pct_chk: 'Phần trăm phải trong khoảng 0 đến 100',
+  shifts_students_check: 'Số học viên phải từ 0 đến 50',
+  shifts_students_chk: 'Số học viên phải từ 0 đến 50',
+  shifts_id_check: 'Mã ca chỉ gồm chữ, số, gạch dưới, gạch ngang (tối đa 40 ký tự)',
+  shifts_checkouts_chk: 'Danh sách checkout phải là mảng JSON',
+  accounts_role_check: 'Quyền chỉ nhận user hoặc admin',
+  accounts_role_chk: 'Quyền chỉ nhận user hoặc admin',
+  accounts_status_check: 'Trạng thái chỉ nhận ACTIVE hoặc DISABLED',
+  accounts_status_chk: 'Trạng thái chỉ nhận ACTIVE hoặc DISABLED',
+  accounts_user_id_check: 'Mã giáo viên gồm 3 đến 30 ký tự: chữ thường, số, dấu chấm, gạch dưới, gạch ngang',
+  catalog_ranks_rate_check: 'Đơn giá không được âm'
+};
+const dbErr = e => {
+  if (e && /^23/.test(e.pg || '')) {
+    const name = (/constraint "([^"]+)"/.exec(e.detail || '') || [])[1];
+    if (name && CHECK_MSG[name]) return bad(CHECK_MSG[name]);
+    if (e.pg === '23505') return bad('Giá trị bị trùng với dòng đã có');
+    if (e.pg === '23503') return bad('Dòng liên quan không tồn tại');
+    if (e.pg === '23502') return bad('Thiếu giá trị bắt buộc');
+    if (e.pg === '23514') return bad('Giá trị vi phạm ràng buộc dữ liệu' + (name ? ' (' + name + ')' : ''));
+  }
+  return e instanceof HttpError ? e : e && e.detail ? bad(e.detail) : e;
+};
 const keyFilter = (t, key) => {
   if (!key || typeof key !== 'object') throw bad('Thiếu khóa dòng');
   return t.pk.map(k => {
@@ -125,26 +149,21 @@ const coerce = (c, v) => {
   return String(v == null ? '' : v).slice(0, 20000);
 };
 
-// Cập nhật tài khoản nhưng bỏ qua tài khoản đang trong thùng rác (tránh vô tình mở khóa người đã xóa).
 const colMissing = e => !!e && (['42703', 'PGRST204'].includes(e.pg) || /deleted_at/.test(e.detail || ''));
 const patchAcc = async (qs, body) => {
   try { return await db.sbq('PATCH', 'accounts?select=user_id&deleted_at=is.null&' + qs, { body, prefer: 'return=representation' }); }
   catch (e) {
-    if (!colMissing(e)) throw e;    // chưa chạy migrate_deleted_at.sql
+    if (!colMissing(e)) throw e;
     return db.sbq('PATCH', 'accounts?select=user_id&' + qs, { body, prefer: 'return=representation' });
   }
 };
 
-// Thu hồi phiên kèm theo thao tác khác: chưa chạy migrate thì chỉ ghi log, không làm hỏng thao tác chính.
 const kick = (id, keep) => sessions.revokeAll(id, keep).catch(e => console.error('[revoke]', e.detail || e.message));
 
-// Xác nhận lại mật khẩu admin trước thao tác nhạy cảm (sao lưu / khôi phục).
 async function needPassword(uid, pw) {
-  // không dùng 401 để trang quản trị khỏi đăng xuất
   if (!(await db.tryPassword(uid, pw)).ok) throw bad('Sai mật khẩu quản trị');
 }
 
-// Cột ca trả về cho trang quản trị (xem, tìm, sửa).
 const SH_COLS = 'id,user_id,date,type,bu,shift,start_time,end_time,class_code,students,salary,link,note,cancel,checked,deleted_at';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO_DAY = v => {
@@ -214,10 +233,9 @@ const ACTIONS = {
 
   users: async () => {
     const [accR, sh, tp, pk, lf, set, rc] = await Promise.all([
-      // select=* để không lỗi khi cột last_seen_at / deleted_at chưa có; hash chỉ nằm trong RAM máy chủ, không gửi ra
       getAll('accounts?select=*&order=user_id').then(r => ({ r })),
       getAll('shifts?select=user_id,deleted_at&order=id'),
-      getAll('mfa_totp?select=user_id&enabled=is.true&order=user_id'),   // chỉ TOTP đã xác nhận, không tính bản đang cài dở
+      getAll('mfa_totp?select=user_id&enabled=is.true&order=user_id'),
       getAll('mfa_credentials?select=user_id&order=user_id'),
       getAll('login_fail?select=user_id,n&order=user_id'),
       db.sbq('GET', 'app_settings?select=key,value'),
@@ -284,7 +302,6 @@ const ACTIONS = {
     return true;
   },
 
-  // Xem lại mã dự phòng chưa dùng của một người (cần để cấp lại cho họ). Mã cũ chỉ có bản băm thì không xem lại được.
   recShow: async b => {
     const id = uidOf(b.uid);
     const rows = await db.sbq('GET', 'mfa_recovery?select=user_id,code_enc,used_at&user_id=eq.' + q(id) + '&order=used_at.desc.nullsfirst')
@@ -292,7 +309,6 @@ const ACTIONS = {
     return { total: rows.length, codes: rows.map(r => ({ code: decRec(r), used: !!r.used_at })).filter(x => x.code) };
   },
 
-  // Tạo bộ mã dự phòng mới cho người dùng (mã cũ mất hiệu lực) và trả mã để admin gửi cho họ.
   recIssue: async b => {
     const id = uidOf(b.uid);
     const st = await M.status(id);
@@ -300,7 +316,6 @@ const ACTIONS = {
     return { codes: await M.makeRecovery(id) };
   },
 
-  // Thao tác hàng loạt: op = lock | unlock | clearFails
   userBulk: async (b, me) => {
     const ids = [...new Set((Array.isArray(b.uids) ? b.uids : []).map(uidOf))];
     if (!ids.length || ids.length > 100) throw bad('Chọn từ 1 đến 100 tài khoản');
@@ -332,7 +347,6 @@ const ACTIONS = {
     return true;
   },
 
-  // Xóa mềm: khóa tài khoản + đánh dấu deleted_at. Dữ liệu giữ nguyên, tự xóa vĩnh viễn sau ACCOUNT_TRASH_DAYS ngày.
   userDelete: async (b, me) => {
     const id = uidOf(b.uid);
     if (id === me) throw bad('Không thể tự xóa chính mình');
@@ -359,7 +373,6 @@ const ACTIONS = {
     return true;
   },
 
-  // Xóa vĩnh viễn: chỉ áp dụng cho tài khoản đang trong thùng rác, phải gõ lại mã để xác nhận.
   userPurge: async (b, me) => {
     const id = uidOf(b.uid);
     if (id === me) throw bad('Không thể tự xóa chính mình');
@@ -370,14 +383,12 @@ const ACTIONS = {
     return true;
   },
 
-  // Dọn ngay: ca trong thùng rác, tài khoản đã xóa và nhật ký quá hạn.
   sweepNow: async (b, me, audit) => {
     const r = await sweep();
     await audit('sweepNow', '', r);
     return r;
   },
 
-  // Tạo tài khoản giáo viên: hệ thống sinh mật khẩu tạm, trả về một lần để admin gửi cho họ.
   userCreate: async b => {
     const id = uidOf(b.uid);
     const pw = crypto.randomBytes(9).toString('base64url');
@@ -385,7 +396,6 @@ const ACTIONS = {
     return { uid: id, password: pw };
   },
 
-  // Đổi mã giáo viên: giữ ca, hồ sơ và 2 lớp (mã hóa lại theo mã mới), đăng xuất mọi thiết bị của họ.
   userRename: async (b, me) => {
     const old = uidOf(b.uid), code = uidOf(b.code);
     if (old === me) throw bad('Không đổi mã của chính bạn ở đây: hãy đổi trong phần tài khoản của ứng dụng');
@@ -404,10 +414,8 @@ const ACTIONS = {
     return { code, recoveryLost: mfa.lost };
   },
 
-  // Danh sách thiết bị đang đăng nhập của một người.
   userSessions: async (b, me, audit, ses) => sessions.list(uidOf(b.uid), ses.sid),
 
-  // Thu hồi đúng một phiên (không đụng các thiết bị khác).
   userSessionRevoke: async (b, me, audit, ses) => {
     const id = uidOf(b.uid), sid = s(b.sid, 64);
     if (!/^[a-f0-9]{32}$/.test(sid)) throw bad('Phiên không hợp lệ');
@@ -415,7 +423,6 @@ const ACTIONS = {
     return { done: await sessions.revokeOne(id, sid) };
   },
 
-  // Tìm ca của mọi giáo viên. Lọc: uid (một phần), q (lớp / ghi chú / link), from, to, type, bu, status = active | trash | all.
   shiftSearch: async b => {
     const size = Math.min(100, Math.max(10, Math.floor(n(b.size)) || 50));
     const page = Math.max(0, Math.floor(n(b.page)));
@@ -437,7 +444,6 @@ const ACTIONS = {
     } catch (e) { throw dbErr(e); }
   },
 
-  // Sửa một ca của giáo viên (chỉ các cột trong danh sách, ghi nhật ký trước/sau).
   shiftSave: async (b, me, audit) => {
     const uid = uidOf(b.uid), id = s(b.id, 40);
     if (!SHIFT_ID.test(id)) throw bad('Ca không hợp lệ');
@@ -468,14 +474,16 @@ const ACTIONS = {
     if (!Object.keys(body).length) throw bad('Không có thay đổi');
     const before = (await db.sbq('GET', 'shifts?select=' + SH_COLS + '&user_id=eq.' + q(uid) + '&id=eq.' + q(id) + '&limit=1'))[0];
     if (!before) throw bad('Không tìm thấy ca');
-    // cột đang null coi như rỗng / 0 / false để không báo đổi giả
+    const nextStart = 'start_time' in body ? body.start_time : before.start_time || '';
+    const nextEnd = 'end_time' in body ? body.end_time : before.end_time || '';
+    if (nextStart && nextEnd && nextStart >= nextEnd) throw bad('Giờ bắt đầu phải trước giờ kết thúc');
     const cur = { ...before };
     Object.keys(body).forEach(k => { if (cur[k] == null) cur[k] = typeof body[k] === 'boolean' ? false : typeof body[k] === 'number' ? 0 : ''; });
     const changes = diffRow(cur, body);
     if (!Object.keys(changes).length) throw bad('Không có thay đổi');
     const patch = {};
     Object.keys(changes).forEach(k => { patch[k] = body[k]; });
-    patch.updated_at = new Date().toISOString();   // để máy của giáo viên nhận ra ca đã bị sửa (xung đột) thay vì ghi đè
+    patch.updated_at = new Date().toISOString();
     try {
       const got = await db.sbq('PATCH', 'shifts?select=id&user_id=eq.' + q(uid) + '&id=eq.' + q(id), { body: patch, prefer: 'return=representation' });
       if (!got.length) throw bad('Không tìm thấy ca (có thể đã bị xóa)');
@@ -492,7 +500,6 @@ const ACTIONS = {
     return db.sbq('GET', 'shifts?select=' + SH_COLS + '&user_id=eq.' + q(id) + '&order=date.desc,id&limit=300');
   },
 
-  // op: trash (xóa mềm) | restore | purge (xóa vĩnh viễn)
   shiftOp: async b => {
     const id = uidOf(b.uid);
     const ids = idsOf(b.ids);
@@ -512,7 +519,7 @@ const ACTIONS = {
           const got = await db.sbq('PATCH', 'shifts?select=id&deleted_at=not.is.null&user_id=eq.' + q(id) + '&id=eq.' + q(sid), { body: { deleted_at: null }, prefer: 'return=representation' });
           done += got.length;
         } catch (e) {
-          if (e.pg !== '23505') throw e; // trùng ca đang hoạt động: bỏ qua
+          if (e.pg !== '23505') throw e;
         }
       }
       return { done };
@@ -521,7 +528,6 @@ const ACTIONS = {
   },
 
   purgeTrash: async b => {
-    // days rỗng / không phải số trước đây thành 0 và xóa sạch thùng rác của mọi người
     if (!/^\d{1,5}$/.test(String(b.days == null ? '' : b.days).trim())) throw bad('Số ngày phải là số nguyên từ 0 trở lên');
     const days = Number(String(b.days).trim());
     const cut = new Date(Date.now() - days * 864e5).toISOString();
@@ -552,7 +558,6 @@ const ACTIONS = {
   catalog: () => db.catalog(true),
 
   dbTables: async () => ({
-    // bảng chưa tạo (ví dụ chưa chạy migrate) thì bỏ qua thay vì làm hỏng cả trang
     tables: (await Promise.all(Object.entries(DB).map(async ([name, t]) => {
       try {
         const r = await db.sbq('GET', name + '?select=' + t.pk[0] + '&limit=1', { count: true });
@@ -588,7 +593,6 @@ const ACTIONS = {
     } catch (e) { throw dbErr(e); }
   },
 
-  // key có = sửa dòng đó (chỉ gửi cột đổi); không có key = thêm dòng mới
   dbSave: async (b, me, audit) => {
     const t = tbl(b.table);
     if (b.key && !t.edit) throw bad('Bảng này chỉ cho xem và xóa');
@@ -605,7 +609,7 @@ const ACTIONS = {
     if (b.table === 'accounts' && b.key && String(b.key.user_id) === me && ((body.status && body.status !== 'ACTIVE') || (body.role && body.role !== 'admin'))) {
       throw bad('Không thể tự khóa hoặc tự hạ quyền chính mình');
     }
-    const names = t.cols.map(c => c.n).join(',');   // luôn chọn cột cụ thể để không trả hash / secret về client
+    const names = t.cols.map(c => c.n).join(',');
     try {
       if (!b.key) {
         const row = (await db.sbq('POST', b.table + '?select=' + names, { body, prefer: 'return=representation' }))[0] || true;
@@ -636,13 +640,11 @@ const ACTIONS = {
       }
     } catch (e) { throw dbErr(e); }
     finally {
-      // ghi cả khi lỗi giữa chừng: những dòng đã xóa vẫn có dấu vết (kèm bản chụp để khôi phục thủ công)
       if (gone.length) await audit('dbDelete', b.table, { count: gone.length, rows: clipObj(gone.slice(0, 20)), more: Math.max(0, gone.length - 20) });
     }
     return { done };
   },
 
-  // Thay toàn bộ một bảng danh mục; nếu chèn lỗi thì khôi phục bản cũ.
   catalogSave: async (b, me, audit) => {
     const c = Object.hasOwn(CAT, b.table) ? CAT[b.table] : null;
     if (!c) throw bad('Bảng không hợp lệ');

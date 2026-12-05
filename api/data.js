@@ -1,7 +1,7 @@
 const { route, readBody, HttpError, parseYear, cleanRows, cleanIds, cleanConfig, touchSeen, db } = require('./_lib');
 
-// Chặn tài khoản đã bị khóa dù cookie còn hạn. Cache 60s trong RAM.
 const statBox = new Map();
+
 async function assertActive(uid) {
   const h = statBox.get(uid);
   if (h && Date.now() - h.at < 60000) {
@@ -15,7 +15,13 @@ async function assertActive(uid) {
   if (!ok) throw new HttpError(401, 'SESSION_EXPIRED', 'Tài khoản không còn hoạt động');
 }
 
-// Toàn bộ dữ liệu nằm ở Supabase. uid lấy từ phiên đăng nhập, không bao giờ từ body.
+function assertSameUser(b, uid) {
+  const sent = String(b.uid == null ? '' : b.uid).trim().toLowerCase();
+  if (sent && sent !== uid) {
+    throw new HttpError(401, 'SESSION_EXPIRED', 'Tài khoản đã thay đổi ở tab khác, hãy đăng nhập lại');
+  }
+}
+
 const ACTIONS = {
   bootstrap: async (b, uid) => {
     const [rows, cat, prof] = await Promise.all([
@@ -23,7 +29,7 @@ const ACTIONS = {
       db.catalog(true),
       db.profileGet(uid)
     ]);
-    return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, cfg: prof.config, keys: prof.keys, rows, uid };
+    return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, cfg: prof.config, rows, uid };
   },
   catalog: () => db.catalog(true),
   list: (b, uid) => db.sbList(uid, parseYear(b.year)),
@@ -36,15 +42,17 @@ const ACTIONS = {
   restore: (b, uid) => db.sbRestore(uid, cleanIds(b.ids)),
   purge: (b, uid) => db.sbPurge(uid, cleanIds(b.ids)),
   emptyTrash: (b, uid) => db.sbPurge(uid, null),
-  getProfile: async (b, uid) => (await db.profileGet(uid)).config,   // client đọc phẳng: p.rankHistory
+  getProfile: async (b, uid) => (await db.profileGet(uid)).config,
   saveProfile: (b, uid) => db.profileSave(uid, cleanConfig(b.config))
 };
 
 module.exports = route(['POST'], async req => {
   const b = readBody(req);
+  const uid = req.session.uid;
   const fn = Object.hasOwn(ACTIONS, b.action) ? ACTIONS[b.action] : null;
   if (!fn) throw new HttpError(400, 'UNKNOWN_ACTION', 'Hành động không hợp lệ');
-  await assertActive(req.session.uid);
-  await touchSeen(req.session.uid);
-  return fn(b, req.session.uid);
+  assertSameUser(b, uid);
+  await assertActive(uid);
+  await touchSeen(uid);
+  return fn(b, uid);
 });

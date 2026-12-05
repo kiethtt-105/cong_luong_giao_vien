@@ -9,7 +9,6 @@ class HttpError extends Error {
 }
 const bad = msg => new HttpError(400, 'BAD_REQUEST', msg);
 const q = encodeURIComponent;
-// lỗi "cột/bảng chưa tồn tại" (chưa chạy migrate): bỏ qua thay vì làm hỏng cả thao tác
 const missing = e => !!e && (['42703', '42P01', 'PGRST204', 'PGRST205'].includes(e.pg) || /does not exist|Could not find/i.test(e.detail || ''));
 
 const COOKIE_NAME = 'gv_session';
@@ -42,13 +41,12 @@ function applySettings(rows) {
 }
 
 let cfgOk = false, cfgJob = null, cfgSeq = 0, cfgApplied = 0;
-// true khi đã đọc được app_settings ít nhất một lần; chưa đọc được thì cfg chỉ là giá trị mặc định
 const settingsReady = () => cfgOk;
 
 function loadSettings(force) {
   if (!force) {
     if (cfgOk && Date.now() - cfgAt < 30000) return Promise.resolve(cfg);
-    if (cfgJob) return cfgJob;   // các request đến cùng lúc chờ chung một lần tải
+    if (cfgJob) return cfgJob;
   }
   const seq = ++cfgSeq;
   const job = (async () => {
@@ -112,7 +110,6 @@ async function sb(method, path, opts = {}) {
     const e = new HttpError(502, 'SUPABASE_ERROR', 'Lỗi Supabase');
     e.pg = json && json.code ? String(json.code) : '';
     e.detail = json && json.message ? String(json.message) : text.slice(0, 200);
-    // lỗi dữ liệu / ràng buộc (SQLSTATE 22xxx, 23xxx): gửi lại cũng vẫn lỗi, không trả 502
     if (/^2[23]/.test(e.pg)) { e.status = 400; e.code = 'BAD_DATA'; e.message = 'Dữ liệu không được cơ sở dữ liệu chấp nhận'; console.error('[db]', e.pg, e.detail); }
     throw e;
   }
@@ -173,15 +170,12 @@ function writeCookie(req, res, token, maxAgeSec) {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-// iat = lúc đăng nhập, giữ nguyên khi gia hạn trượt (dùng để so với mốc "đăng xuất mọi thiết bị").
 const fresh = (sid, uid, iat, now = Date.now()) => ({ sid, uid, iat, exp: now + sessionMs() });
-// ---- Sổ phiên đăng nhập: thu hồi từng phiên hoặc toàn bộ thiết bị. Cookie vẫn là token ký HMAC,
-// bảng user_sessions + cột accounts.sessions_valid_after quyết định token còn được chấp nhận không.
-const CACHE_MS = 30000;     // thiết bị bị thu hồi mất quyền sau tối đa 30 giây (cache theo từng instance)
+const CACHE_MS = 30000;
 const TOUCH_MS = 600000;
 const sessions = (() => {
-  const cache = new Map();   // sid -> { at, uid }
-  const seen = new Map();    // sid -> lần cuối ghi last_seen_at
+  const cache = new Map();
+  const seen = new Map();
   const gone = () => new HttpError(401, 'SESSION_EXPIRED', 'Phiên đăng nhập đã bị thu hồi');
   const needMigrate = () => new HttpError(400, 'BAD_REQUEST', 'Chưa tạo bảng phiên: hãy chạy migrate_features.sql trên Supabase');
   const soft = async fn => { try { return await fn(); } catch (e) { if (missing(e)) return null; throw e; } };
@@ -200,7 +194,6 @@ const sessions = (() => {
     last_seen_at: new Date(now).toISOString(),
     expires_at: new Date(now + sessionMs()).toISOString()
   });
-  // ignore-duplicates: không bao giờ ghi đè dòng đã bị thu hồi
   const insert = (req, p, now) => sb('POST', 'user_sessions?on_conflict=sid', { body: row(req, p, now), prefer: 'resolution=ignore-duplicates,return=minimal' });
 
   async function add(req, p) {
@@ -222,7 +215,6 @@ const sessions = (() => {
     } catch (e) { if (!missing(e)) console.error('[user_sessions]', e.detail || e.message); }
   }
 
-  // Ném 401 nếu phiên đã bị thu hồi. Chưa chạy migrate thì cho qua; lỗi DB khác thì ném ra (không cho qua).
   async function check(req, p) {
     const hit = cache.get(p.sid);
     if (hit && Date.now() - hit.at < CACHE_MS) return;
@@ -263,7 +255,6 @@ const sessions = (() => {
     return got.length;
   }
 
-  // Đăng xuất mọi thiết bị của uid, tùy chọn giữ lại phiên keepSid. Có tác dụng cả với cookie cũ chưa có trong sổ.
   async function revokeAll(uid, keepSid = '') {
     const at = new Date().toISOString();
     const got = await soft(() => sb('PATCH', 'accounts?select=user_id&user_id=eq.' + q(uid),
@@ -276,7 +267,6 @@ const sessions = (() => {
     return true;
   }
 
-  // Đăng xuất thường: thu hồi đúng phiên này để cookie sao chép ra ngoài cũng vô hiệu.
   async function close(req, p) {
     cache.delete(p.sid);
     try {
@@ -400,7 +390,6 @@ function route(methods, handler, opts = {}) {
   };
 }
 
-// Ghi 1 dòng vào visit_log (đăng nhập / sai mật khẩu...). Lỗi chỉ in ra console, không làm hỏng đăng nhập.
 function logVisit(req, uid, result) {
   const h = (req && req.headers) || {};
   const dec = v => { try { return decodeURIComponent(v); } catch { return v; } };
@@ -411,7 +400,6 @@ function logVisit(req, uid, result) {
   }).catch(e => console.error('[visit_log]', e.detail || e.message));
 }
 
-// Cập nhật accounts.last_seen_at (tối đa 1 lần / 10 phút / người trên mỗi instance). Chưa có cột thì tạm dừng 1 giờ.
 const seenAt = new Map();
 let seenOffUntil = 0;
 async function touchSeen(uid) {
@@ -431,7 +419,7 @@ async function touchSeen(uid) {
 
 const str = (v, max = 300) => String(v == null ? '' : v).trim().slice(0, max);
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
-const HHMM = /^\d{2}:\d{2}$/;   // dạng giờ lỏng cho cleanRow; _sb dùng HHMM_STRICT
+const HHMM = /^\d{2}:\d{2}$/;
 
 function parseYear(v) {
   const y = String(v || '').trim();
@@ -489,32 +477,24 @@ function cleanConfig(c) {
   return out;
 }
 
-
-// ================= Lớp dữ liệu Supabase (ca trực, danh mục, hồ sơ, tài khoản) =================
-
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HHMM_STRICT = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
-// Quy tắc mặc định (dùng khi bảng catalog_types chưa có / trống). Nguồn chính: bảng catalog_types.
 const DEFAULT_RULES = {
   LEC: { needStudents: true, needClass: true }, TA: { needStudents: true, needClass: true },
   FIXED: { needLink: true }, MAKEUP: { needLink: true, needStudents: true, needClass: true },
   SUPPLY: { needLink: true, needStudents: true }, JUDGE: { needLink: true, needStudents: true }
 };
 
-// Quy tắc lương theo PDF (không có chỗ trong DB nên để hằng số; _ops.js dùng lại để kiểm tra bất thường)
 const PAY = { FIXED: { base: 80000, perStudent: 30000, cap: 300000, cancel: 50000 }, MAKEUP: { moreThan: 3, fullPct: 100, partialPct: 75 } };
 const up = v => String(v == null ? '' : v).trim().toUpperCase();
 const newId = () => 'c' + crypto.randomBytes(6).toString('hex');
 
-// So khớp chính xác FIXED (giữ tên cũ "cố định")
 const isFixedType = t => {
   const x = up(String(t == null ? '' : t).normalize('NFC'));
   return x === 'FIXED' || x === 'CỐ ĐỊNH';
 };
 
-// Tính lương chuẩn theo PDF. rate = đơn giá/giờ của rank (TA đã nhân 75%), hours = số giờ ca.
-// Chưa nối vào toDb: hiện server vẫn tin salary từ client. Bật khi sẵn sàng tra rate/hours.
 function calcSalary(r, rate, hours) {
   const t = up(r.type);
   const st = r.cancel === true ? 0 : Math.max(0, Math.floor(Number(r.students) || 0));
@@ -552,8 +532,6 @@ const fromDb = r => ({
   updatedAt: r.updated_at || ''
 });
 
-// Mỗi dòng = 1 học viên của ca FIXED (giống bảng Appointments của LMS).
-// link = link checkout (cũng là link TPS), note = ghi chú riêng của học viên đó.
 const CO_STATUS = ['WAITING', 'PASSED', 'FAIL', 'CANCELED'];
 const CO_KEYS = ['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps'];
 const coClean = v => {
@@ -567,7 +545,6 @@ const coClean = v => {
       link: t(x.link, 500), note: t(x.note, 1000), crm: t(x.crm, 500), tps: t(x.tps, 500)
     };
   });
-  // bỏ các dòng cuối còn trống (WAITING mặc định không tính là có dữ liệu)
   while (a.length && !CO_KEYS.some(k => a[a.length - 1][k]) && a[a.length - 1].status === 'WAITING') a.pop();
   return a;
 };
@@ -620,7 +597,6 @@ function problems(r, sets) {
   return m;
 }
 
-// Ràng buộc theo loại trực (catalog_types). Ca bị cancel không cần học viên / link. Khi sửa ca cũ bỏ qua link để không chặn dữ liệu cũ.
 function ruleMissing(r, rules, edit) {
   const m = [], rl = (rules || DEFAULT_RULES)[up(r.type)] || {};
   if (rl.needClass && !String(r.classCode || '').trim()) m.push('Mã lớp');
@@ -665,7 +641,6 @@ async function sbSave(uid, rows, sets) {
     const p = problems(r, hit ? null : sets);
     if (p.length) throw bad(label + ': ' + p.join('; '));
     if (hit) {
-      // Sửa ca cũ: vẫn bắt buộc mã lớp + số HV nếu là loại lớp học (tránh FIXED -> MAKEUP thiếu dữ liệu)
       const m = ruleMissing(r, sets && sets.rules, true);
       if (m.length) throw bad(label + ' thiếu: ' + m.join(', '));
       return;
@@ -741,7 +716,6 @@ async function sbSave(uid, rows, sets) {
   return out;
 }
 
-// Chưa đọc được cài đặt thì không xóa gì: số ngày mặc định có thể ngắn hơn số admin đã đặt
 const purge = async () => {
   if (!settingsReady()) return;
   await sb('DELETE', 'shifts?deleted_at=lt.' + q(new Date(Date.now() - cfg.TRASH_DAYS * 864e5).toISOString()), { prefer: 'return=minimal' });
@@ -794,7 +768,6 @@ async function sbRestore(uid, ids) {
   }
 }
 
-// Xóa vĩnh viễn ca ĐÃ nằm trong thùng rác của chính người dùng (ids = null: dọn sạch cả thùng). Ca chưa xóa mềm thì không bao giờ bị đụng tới.
 async function sbPurge(uid, ids) {
   let path = 'shifts?select=id&user_id=eq.' + q(uid) + '&deleted_at=not.is.null';
   if (ids) {
@@ -807,7 +780,6 @@ async function sbPurge(uid, ids) {
 }
 
 const rankOut = x => ({ rank: x.rank, type: x.type, rate: Number(x.rate) || 0, usePct: x.use_pct === true, flat: x.flat === true });
-// Bảng đơn giá áp dụng cho ngày date: phiên bản mới nhất có from <= date, không có thì bảng gốc.
 function ranksAt(cat, date) {
   let r = cat.ranks;
   for (const v of cat.rankVersions || []) { if (v.from <= date) r = v.ranks; else break; }
@@ -823,7 +795,6 @@ async function catalog(force) {
     getAll('catalog_bus?select=bu,name,lane&order=sort,bu'),
     getAll('catalog_shifts?select=shift,time,hours&order=sort,shift'),
     getAll('catalog_types?select=type,need_link,need_students,need_class&order=sort,type').catch(e => { if (missing(e)) return []; throw e; }),
-    // chưa chạy migrate thì coi như không có phiên bản; lỗi khác phải ném ra để không tính lương bằng đơn giá cũ
     getAll('catalog_rank_versions?select=effective_from,ranks,note,created_by,created_at&order=effective_from')
       .catch(e => { if (missing(e)) return []; throw e; })
   ]);
@@ -841,10 +812,9 @@ async function catalog(force) {
 const catalogBust = () => { catBox = { at: 0, v: null }; };
 
 async function profileGet(uid) {
-  const r = (await sb('GET', 'profiles?select=config,hotkeys&user_id=eq.' + q(uid)))[0];
+  const r = (await sb('GET', 'profiles?select=config&user_id=eq.' + q(uid)))[0];
   const config = r && r.config && typeof r.config === 'object' && !Array.isArray(r.config) ? r.config : {};
-  const keys = r && r.hotkeys && typeof r.hotkeys === 'object' && !Array.isArray(r.hotkeys) ? r.hotkeys : {};
-  return { config, keys };
+  return { config };
 }
 
 async function profileSave(uid, incoming) {
@@ -883,7 +853,6 @@ const failHit = uid => sb('POST', 'rpc/login_fail_hit', { body: { p_uid: uid, p_
 const failClear = uid => sb('DELETE', 'login_fail?user_id=eq.' + q(uid), { prefer: 'return=minimal' });
 
 const tooMany = mins => new HttpError(429, 'TOO_MANY_ATTEMPTS', `Nhập sai quá nhiều lần, thử lại sau ${mins} phút`);
-// Đếm lần thử TRƯỚC khi so mật khẩu, để nhiều request song song không cùng lọt qua giới hạn. Đúng mật khẩu thì xóa bộ đếm.
 async function tryPassword(uid, pw) {
   const acc = await accGet(uid);
   if (acc.wait) throw tooMany(acc.wait);
@@ -902,7 +871,6 @@ async function accCreate(uid, hash) {
   const body = { user_id: uid, hash, role: 'user', status: 'ACTIVE' };
   const post = b => sb('POST', 'accounts', { body: b, prefer: 'return=minimal' });
   try {
-    // mốc này vô hiệu cookie còn hạn của tài khoản cũ từng dùng cùng mã
     try { await post({ ...body, sessions_valid_after: new Date().toISOString() }); }
     catch (e) { if (!missing(e)) throw e; await post(body); }
   } catch (e) {

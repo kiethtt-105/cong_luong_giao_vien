@@ -8,5 +8,8 @@
     "api/*.js": {
       "maxDuration": 15
     }
-  }
+  },
+  "crons": [
+    { "path": "/api/cron", "schedule": "0 20 * * *" }
+  ]
 }
