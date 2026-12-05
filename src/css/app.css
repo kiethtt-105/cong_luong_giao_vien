@@ -1575,3 +1575,11 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .nx-arr{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--card);color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 0 3px}
 .nx-arr:hover:not(:disabled){border-color:var(--pri);color:var(--pri)}
 .nx-arr:disabled{opacity:.35;cursor:default}
+.nx-nav{flex:none;margin-left:6px;padding-left:12px;border-left:1px solid var(--line)}.nx-nav span{min-width:42px;text-align:center}
+
+/* Cv: chip lọc loại nằm dưới thanh tóm tắt */
+.cv-leg{align-items:center;margin:12px 0 4px}
+.cv-lg-t{padding:0!important;border:0!important;background:none!important;color:var(--mut);font-size:calc(12px*var(--fs,1))!important;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.cv-leg button{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:inherit;font:inherit;font-size:calc(12.5px*var(--fs,1));font-weight:600;cursor:pointer}
+.cv-leg button.on{border-color:hsl(var(--th,220) 65% 50%);background:hsl(var(--th,220) 80% 96%);color:hsl(var(--th,220) 60% 32%)}
+.cv-leg button:hover{border-color:hsl(var(--th,220) 65% 50%)}

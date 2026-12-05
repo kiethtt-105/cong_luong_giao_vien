@@ -766,7 +766,7 @@ function fillNext() {
   const nav = list.length > 1
     ? `<div class="nx-nav"><button type="button" class="nx-arr" data-act="nxPrev" aria-label="Ca trước"${nxIdx === 0 ? ' disabled' : ''}>‹</button><span>${nxIdx + 1}/${list.length}</span><button type="button" class="nx-arr" data-act="nxNext" aria-label="Ca sau"${nxIdx === list.length - 1 ? ' disabled' : ''}>›</button></div>` : '';
   el.innerHTML = `<div class="nx-l"><span class="nx-tag">${tag}</span><span class="nx-t">${esc(nxt.start)} – ${esc(nxt.end)}</span><span class="nx-m">${fmtDate(nxt.date)}${nxt.bu ? ' · ' + esc(nxt.bu) : ''}${nxt.type ? ' · ' + esc(nxt.type) : ''}</span></div>`
-    + `<div class="nx-r">${nav}<span class="nx-left">${live ? 'Đang trực' : leftTxt(when)}</span><b>${mny(nxt.salary)}</b>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}</div>`;
+    + `<div class="nx-r"><span class="nx-left">${live ? 'Đang trực' : leftTxt(when)}</span><b>${mny(nxt.salary)}</b>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}${nav}</div>`;
 }
 
 const kindOf = r => (['TA', 'LEC'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
@@ -1006,9 +1006,11 @@ let fitT = 0;
 window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitCal, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCal);
 
+let calType = '';
 function vCal() {
   if (!calSel.startsWith(month)) calSel = today().startsWith(month) ? today() : month + '-01';
   const t = today(), wk = calView === 'week';
+  const ftype = l => (calType ? l.filter(r => r.type === calType) : l);
   let cells = '', scope, label;
   const group = list => { const by = {}; list.forEach(r => (by[r.date] = by[r.date] || []).push(r)); return by; };
   if (wk) {
@@ -1016,7 +1018,7 @@ function vCal() {
     const ws = wkStartOf(calSel), we = addDays(ws, 6);
     scope = rows.filter(r => r.date >= ws && r.date <= we);
     const by = group(scope);
-    for (let i = 0; i < 7; i++) { const iso = addDays(ws, i); cells += calCell(iso, (by[iso] || []).slice().sort(byDateAsc), t, true, i); }
+    for (let i = 0; i < 7; i++) { const iso = addDays(ws, i); cells += calCell(iso, ftype(by[iso] || []).slice().sort(byDateAsc), t, true, i); }
     label = shortDm(ws) + ' – ' + shortDm(we);
   } else {
     const [y, m] = month.split('-').map(Number);
@@ -1029,7 +1031,7 @@ function vCal() {
       const d = i - lead + 1;
       if (d < 1 || d > days) { cells += '<div class="cv-cell off"></div>'; continue; }
       const iso = month + '-' + pad(d);
-      cells += calCell(iso, (by[iso] || []).slice().sort(byDateAsc), t, false, i % 7);
+      cells += calCell(iso, ftype(by[iso] || []).slice().sort(byDateAsc), t, false, i % 7);
     }
     label = monthLabel(month);
   }
@@ -1045,21 +1047,22 @@ function vCal() {
     + `<div class="cv-st"><span class="cv-lb">Giờ dạy</span><strong>${fmtSt(sumSt(live))}</strong><em>giờ</em></div>`
     + `<div class="cv-st"><span class="cv-lb">Đã check</span><strong>${chk}<small>/${pastLive.length}</small></strong><span class="cv-bar" style="--p:${pct}%"><i></i></span></div>`
     + '</section>';
-  const day = rows.filter(r => r.date === calSel).sort(byDateAsc);
+  const day = ftype(rows.filter(r => r.date === calSel)).sort(byDateAsc);
   const wi = (parseYmd(calSel).getDay() + 6) % 7;
   const tc = {};
   live.forEach(r => { tc[r.type] = (tc[r.type] || 0) + 1; });
+  if (calType && !tc[calType]) calType = '';
   const legend = Object.keys(tc).length
-    ? '<div class="cv-leg">' + Object.keys(tc).map(k => `<span style="--th:${hue(k)}"><i></i>${esc(k)}<b>${tc[k]}</b></span>`).join('') + '</div>' : '';
+    ? '<div class="cv-leg"><span class="cv-lg-t">Lọc theo loại</span>' + Object.keys(tc).map(k => `<button type="button" class="${calType === k ? 'on' : ''}" data-act="calType" data-v="${esc(k)}" style="--th:${hue(k)}"><i></i>${esc(k)}<b>${tc[k]}</b></button>`).join('') + '</div>' : '';
   const side = `<aside class="cv-side"><section class="cal-day cv-day"><div class="cv-dh"><span class="cv-dn"><small>${CV_WD[wi]}</small><b>${Number(calSel.slice(8))}</b></span>`
     + `<div class="cv-dt"><b>${fmtDate(calSel)}</b>${calSel === t ? '<span class="today-tag">Hôm nay</span>' : ''}<span>${day.length ? day.length + ' ca · ' + mny(sumSal(day)) : 'Chưa có ca'}</span></div></div>`
     + (day.length ? `<div class="day-items">${day.map(item).join('')}</div>` : '<div class="cv-empty">Ngày này chưa có ca nào</div>')
     + '<button type="button" class="btn primary block cv-add" data-act="addDate">Thêm ca ngày này</button></section>'
-    + legend + '</aside>';
+    + '</aside>';
   const seg = [['month', 'Tháng'], ['week', 'Tuần']].map(([v, l]) => `<button type="button" class="${calView === v ? 'on' : ''}" data-act="calView" data-v="${v}">${l}</button>`).join('');
   return '<div class="tps cv">'
     + `<div class="cv-top">${periodBar(label)}<div class="seg cv-seg">${seg}</div></div>`
-    + stats
+    + stats + legend
     + '<div class="cv-main">'
     + `<section class="cv-board${wk ? ' wk' : ''}"><div class="cv-wd">${CV_WD.map(x => `<span>${x}</span>`).join('')}</div><div class="cv-grid">${cells}</div></section>`
     + side + '</div></div>';
@@ -2116,6 +2119,7 @@ const ACT = {
   selDone: () => { endSel(); renderAll(); },
   selAll: () => KEY_ACT.all(),
   calDay: b => { calSel = b.dataset.d; renderAll(); },
+  calType: b => { calType = calType === b.dataset.v ? '' : b.dataset.v; renderAll(); },
   calView: b => { calView = b.dataset.v === 'week' ? 'week' : 'month'; renderAll(); },
   saveCfg,
   unlockCfg: unlockProfile,
