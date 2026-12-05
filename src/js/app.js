@@ -1455,6 +1455,8 @@ function renderAll() {
   saveNav();
 }
 
+// Máy ít nhân / ít RAM hoặc bật tiết kiệm dữ liệu: bỏ View Transition (tốn bộ nhớ vì chụp ảnh cả trang)
+const LOW_END = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || !!(navigator.connection && navigator.connection.saveData);
 function go(v, opts = {}) {
   const was = cur;
   cur = v;
@@ -1468,7 +1470,7 @@ function go(v, opts = {}) {
     document.title = PAGE_TITLE[v] || document.title;
   }
   const swap = () => { renderAll(); window.scrollTo(0, 0); };
-  const vt = was !== v && document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const vt = was !== v && document.startViewTransition && !LOW_END && !matchMedia('(prefers-reduced-motion:reduce)').matches;
   if (vt) document.startViewTransition(swap);
   else {
     swap();
@@ -2631,9 +2633,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let t = 0;
   const label = () => {
     t = 0;
-    document.querySelectorAll('table.tps-tbl').forEach(tb => {
+    document.querySelectorAll('table.tps-tbl:not([data-lbd])').forEach(tb => {
       const hs = [...tb.querySelectorAll('thead th')].map(h => h.textContent.trim());
       if (!hs.length) return;
+      tb.dataset.lbd = '1';
       tb.querySelectorAll('tbody tr').forEach(tr => {
         if (tr.dataset.lb) return;
         tr.dataset.lb = '1';
