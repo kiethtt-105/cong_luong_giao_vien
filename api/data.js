@@ -34,6 +34,8 @@ const ACTIONS = {
   remove: (b, uid) => db.sbRemove(uid, cleanIds(b.ids)),
   trash: (b, uid) => db.sbTrash(uid),
   restore: (b, uid) => db.sbRestore(uid, cleanIds(b.ids)),
+  purge: (b, uid) => db.sbPurge(uid, cleanIds(b.ids)),
+  emptyTrash: (b, uid) => db.sbPurge(uid, null),
   getProfile: async (b, uid) => (await db.profileGet(uid)).config,   // client đọc phẳng: p.rankHistory
   saveProfile: (b, uid) => db.profileSave(uid, cleanConfig(b.config))
 };

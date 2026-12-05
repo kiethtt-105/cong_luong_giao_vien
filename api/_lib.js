@@ -794,6 +794,18 @@ async function sbRestore(uid, ids) {
   }
 }
 
+// Xóa vĩnh viễn ca ĐÃ nằm trong thùng rác của chính người dùng (ids = null: dọn sạch cả thùng). Ca chưa xóa mềm thì không bao giờ bị đụng tới.
+async function sbPurge(uid, ids) {
+  let path = 'shifts?select=id&user_id=eq.' + q(uid) + '&deleted_at=not.is.null';
+  if (ids) {
+    const clean = [...new Set(ids.map(String))].filter(x => ID_RE.test(x));
+    if (!clean.length) return { purged: 0 };
+    path += '&id=in.(' + clean.join(',') + ')';
+  }
+  const got = await sb('DELETE', path, { prefer: 'return=representation' });
+  return { purged: got.length };
+}
+
 const rankOut = x => ({ rank: x.rank, type: x.type, rate: Number(x.rate) || 0, usePct: x.use_pct === true, flat: x.flat === true });
 // Bảng đơn giá áp dụng cho ngày date: phiên bản mới nhất có from <= date, không có thì bảng gốc.
 function ranksAt(cat, date) {
@@ -907,7 +919,7 @@ async function accSetPass(uid, hash) {
 }
 
 const db = {
-  sbq: sb, sbList, sbSave, sbRemove, sbTrash, sbRestore, catalogSets, catalog, catalogBust,
+  sbq: sb, sbList, sbSave, sbRemove, sbTrash, sbRestore, sbPurge, catalogSets, catalog, catalogBust,
   profileGet, profileSave, accInfo, accGet, tryPassword, accCreate, accSetPass, failHit, failClear,
   calcSalary, ranksAt
 };

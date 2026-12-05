@@ -1647,3 +1647,5 @@ dialog.sheet .sh-body{overflow-x:hidden}
   .set-pane>.empty,.set-pane>.hint{grid-column:1/-1}
 }
 .kb-hint{color:var(--mut)}
+.head-r{display:flex;align-items:center;gap:8px}
+.tr-act{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;gap:8px}

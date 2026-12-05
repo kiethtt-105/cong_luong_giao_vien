@@ -166,6 +166,8 @@ const Api = (() => {
     deleteShifts: ids => call('remove', { ids }),
     trash: () => call('trash'),
     restoreShifts: ids => call('restore', { ids }),
+    purgeShifts: ids => call('purge', { ids }),
+    emptyTrash: () => call('emptyTrash'),
     catalog: () => call('catalog'),
     getProfile: () => call('getProfile'),
     saveProfile: config => call('saveProfile', { config }),

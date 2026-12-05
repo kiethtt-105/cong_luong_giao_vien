@@ -253,9 +253,9 @@ function vTrash() {
   const items = trashList.map(r => {
     const t = r.start ? esc(r.start) + (r.end ? ' – ' + esc(r.end) : '') : '—';
     const sub = [r.type, r.bu, r.classCode].filter(Boolean).join(' · ');
-    return `<div class="tr-it"><div class="tr-main"><b>${esc(fmtFull(r.date))} · ${t}</b><span>${esc(sub)}</span><em>Xóa lúc ${esc(r.deletedAt)}</em></div><button type="button" class="btn sm" data-act="restore" data-id="${esc(r.id)}">Khôi phục</button></div>`;
+    return `<div class="tr-it"><div class="tr-main"><b>${esc(fmtFull(r.date))} · ${t}</b><span>${esc(sub)}</span><em>Xóa lúc ${esc(r.deletedAt)}</em></div><div class="tr-act"><button type="button" class="btn sm" data-act="restore" data-id="${esc(r.id)}">Khôi phục</button><button type="button" class="btn sm danger" data-act="purge" data-id="${esc(r.id)}">Xóa hẳn</button></div></div>`;
   }).join('');
-  return `<div class="card"><div class="head"><h3>Thùng rác</h3><span class="rk">${trashList.length} ca</span></div>${items}</div>`;
+  return `<div class="card"><div class="head"><h3>Thùng rác</h3><span class="head-r"><span class="rk">${trashList.length} ca</span><button type="button" class="btn sm danger" data-act="emptyTrash">Dọn sạch</button></span></div>${items}</div>`;
 }
 
 let devList = null, devErr = '', devBusy = false;
@@ -445,6 +445,38 @@ const ACT = {
       render();
       Sfx.play('save');
       toast('Đã khôi phục ca ' + fmtFull(r.date));
+    } catch (e) {
+      b.disabled = false;
+      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message);
+    }
+  },
+  purge: async b => {
+    const r = (trashList || []).find(x => x.id === b.dataset.id);
+    if (!r) return;
+    if (!navigator.onLine) return toast('Đang offline');
+    if (!(await showConfirm('Xóa vĩnh viễn ca ngày ' + fmtFull(r.date) + '? Không thể khôi phục lại.', 'Xóa vĩnh viễn'))) return;
+    b.disabled = true;
+    try {
+      await Api.purgeShifts([r.id]);
+      trashList = trashList.filter(x => x.id !== r.id);
+      render();
+      toast('Đã xóa vĩnh viễn ca ' + fmtFull(r.date));
+    } catch (e) {
+      b.disabled = false;
+      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message);
+    }
+  },
+  emptyTrash: async b => {
+    const n = (trashList || []).length;
+    if (!n) return;
+    if (!navigator.onLine) return toast('Đang offline');
+    if (!(await showConfirm('Xóa vĩnh viễn toàn bộ ' + n + ' ca trong thùng rác? Không thể khôi phục lại.', 'Dọn sạch thùng rác'))) return;
+    b.disabled = true;
+    try {
+      await Api.emptyTrash();
+      trashList = [];
+      render();
+      toast('Đã dọn sạch thùng rác');
     } catch (e) {
       b.disabled = false;
       if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message);
