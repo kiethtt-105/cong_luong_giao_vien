@@ -46,7 +46,7 @@ const catDiff = (c, old, rows) => {
 // Ghi nhật ký thao tác vào bảng admin_log (không làm hỏng thao tác chính nếu ghi lỗi).
 const pick = b => {
   const o = {};
-  ['table', 'op', 'ids', 'uids', 'days', 'status', 'role', 'key', 'keys'].forEach(k => { if (k in b) o[k] = b[k]; });
+  ['table', 'op', 'ids', 'uids', 'days', 'status', 'role', 'key', 'keys', 'code', 'sid'].forEach(k => { if (k in b) o[k] = b[k]; });
   if (b.action === 'dbSave' && b.values && typeof b.values === 'object') o.fields = Object.keys(b.values);
   return o;
 };
@@ -66,8 +66,8 @@ const diffRow = (oldR, body) => {
   });
   return o;
 };
-const QUIET = ['users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect'];      // chỉ đọc: không ghi log
-const SELF_LOG = ['dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore'];                   // tự ghi log (kèm giá trị trước/sau) sau khi thành công
+const QUIET = ['users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];      // chỉ đọc: không ghi log
+const SELF_LOG = ['dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave'];                   // tự ghi log (kèm giá trị trước/sau) sau khi thành công
 const logAct = (actor, action, target, detail) =>
   db.sbq('POST', 'admin_log', { body: { actor, action, target: String(target || '').slice(0, 200), detail }, prefer: 'return=minimal' })
     .catch(e => console.error('[admin_log]', e.detail || e.message));
@@ -143,6 +143,16 @@ async function needPassword(uid, pw) {
   // không dùng 401 để trang quản trị khỏi đăng xuất
   if (!(await db.tryPassword(uid, pw)).ok) throw bad('Sai mật khẩu quản trị');
 }
+
+// Cột ca trả về cho trang quản trị (xem, tìm, sửa).
+const SH_COLS = 'id,user_id,date,type,bu,shift,start_time,end_time,class_code,students,salary,link,note,cancel,checked,deleted_at';
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ISO_DAY = v => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(v + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().slice(0, 10) === v;
+};
+const likeTerm = v => s(v, 50).replace(/[,()*%\\"':]/g, ' ').trim();
 
 const ACTIONS = {
   userLogout: async (b, me, audit, ses) => {
@@ -367,9 +377,119 @@ const ACTIONS = {
     return r;
   },
 
+  // Tạo tài khoản giáo viên: hệ thống sinh mật khẩu tạm, trả về một lần để admin gửi cho họ.
+  userCreate: async b => {
+    const id = uidOf(b.uid);
+    const pw = crypto.randomBytes(9).toString('base64url');
+    await db.accCreate(id, await hashPassword(pw));
+    return { uid: id, password: pw };
+  },
+
+  // Đổi mã giáo viên: giữ ca, hồ sơ và 2 lớp (mã hóa lại theo mã mới), đăng xuất mọi thiết bị của họ.
+  userRename: async (b, me) => {
+    const old = uidOf(b.uid), code = uidOf(b.code);
+    if (old === me) throw bad('Không đổi mã của chính bạn ở đây: hãy đổi trong phần tài khoản của ứng dụng');
+    if (code === old) throw bad('Mã mới phải khác mã hiện tại');
+    const a = await db.accInfo(old);
+    if (!a.found) throw bad('Tài khoản không tồn tại');
+    const mfa = await M.rekey(old, code);
+    try {
+      await db.sbq('POST', 'rpc/change_user_code', { body: { p_old: old, p_new: code, p_totp: mfa.totp, p_rec: mfa.rec } });
+    } catch (e) {
+      if (e.pg === '23505') throw new HttpError(409, 'EXISTS', 'Mã giáo viên đã được sử dụng');
+      throw dbErr(e);
+    }
+    sessions.forget(old);
+    await kick(code);
+    return { code, recoveryLost: mfa.lost };
+  },
+
+  // Danh sách thiết bị đang đăng nhập của một người.
+  userSessions: async (b, me, audit, ses) => sessions.list(uidOf(b.uid), ses.sid),
+
+  // Thu hồi đúng một phiên (không đụng các thiết bị khác).
+  userSessionRevoke: async (b, me, audit, ses) => {
+    const id = uidOf(b.uid), sid = s(b.sid, 64);
+    if (!/^[a-f0-9]{32}$/.test(sid)) throw bad('Phiên không hợp lệ');
+    if (id === me && sid === ses.sid) throw bad('Đây là phiên bạn đang dùng, hãy dùng nút Đăng xuất của trang');
+    return { done: await sessions.revokeOne(id, sid) };
+  },
+
+  // Tìm ca của mọi giáo viên. Lọc: uid (một phần), q (lớp / ghi chú / link), from, to, type, bu, status = active | trash | all.
+  shiftSearch: async b => {
+    const size = Math.min(100, Math.max(10, Math.floor(n(b.size)) || 50));
+    const page = Math.max(0, Math.floor(n(b.page)));
+    const f = [];
+    const who = likeTerm(b.uid);
+    if (who) f.push('user_id=ilike.' + q('*' + who + '*'));
+    const from = s(b.from, 10), to = s(b.to, 10);
+    if (from) { if (!ISO_DAY(from)) throw bad('Ngày bắt đầu không hợp lệ'); f.push('date=gte.' + from); }
+    if (to) { if (!ISO_DAY(to)) throw bad('Ngày kết thúc không hợp lệ'); f.push('date=lte.' + to); }
+    if (s(b.type, 40)) f.push('type=eq.' + q(s(b.type, 40)));
+    if (s(b.bu, 40)) f.push('bu=eq.' + q(s(b.bu, 40)));
+    if (b.status === 'trash') f.push('deleted_at=not.is.null');
+    else if (b.status !== 'all') f.push('deleted_at=is.null');
+    const term = likeTerm(b.q);
+    if (term) f.push('or=' + q('(class_code.ilike.*' + term + '*,note.ilike.*' + term + '*,link.ilike.*' + term + '*)'));
+    try {
+      const rows = await db.sbq('GET', 'shifts?select=' + SH_COLS + (f.length ? '&' + f.join('&') : '') + '&order=date.desc,id.asc&limit=' + size + '&offset=' + page * size, { count: true });
+      return { rows: [...rows], total: rows.total, size, page };
+    } catch (e) { throw dbErr(e); }
+  },
+
+  // Sửa một ca của giáo viên (chỉ các cột trong danh sách, ghi nhật ký trước/sau).
+  shiftSave: async (b, me, audit) => {
+    const uid = uidOf(b.uid), id = s(b.id, 40);
+    if (!SHIFT_ID.test(id)) throw bad('Ca không hợp lệ');
+    const v = b.values && typeof b.values === 'object' ? b.values : {};
+    const body = {};
+    const txt = (k, max) => { if (k in v) body[k] = s(v[k], max); };
+    ['type', 'bu', 'shift', 'class_code'].forEach(k => txt(k, 100));
+    txt('link', 500); txt('note', 1000);
+    if ('date' in v) {
+      body.date = s(v.date, 10);
+      if (!ISO_DAY(body.date)) throw bad('Ngày không hợp lệ');
+    }
+    if ('type' in body && !body.type) throw bad('Loại trực không được để trống');
+    ['start_time', 'end_time'].forEach(k => {
+      if (!(k in v)) return;
+      body[k] = s(v[k], 5);
+      if (body[k] && !HHMM.test(body[k])) throw bad('Giờ phải có dạng HH:MM (ví dụ 18:30)');
+    });
+    ['students', 'salary'].forEach(k => {
+      if (!(k in v)) return;
+      const x = s(v[k], 20);
+      const num = x === '' ? 0 : Number(x);
+      if (!Number.isFinite(num) || num < 0) throw bad('"' + k + '" phải là số không âm');
+      if (k === 'students' && !Number.isInteger(num)) throw bad('Số học viên phải là số nguyên');
+      body[k] = num;
+    });
+    ['cancel', 'checked'].forEach(k => { if (k in v) body[k] = v[k] === true || v[k] === 'true'; });
+    if (!Object.keys(body).length) throw bad('Không có thay đổi');
+    const before = (await db.sbq('GET', 'shifts?select=' + SH_COLS + '&user_id=eq.' + q(uid) + '&id=eq.' + q(id) + '&limit=1'))[0];
+    if (!before) throw bad('Không tìm thấy ca');
+    // cột đang null coi như rỗng / 0 / false để không báo đổi giả
+    const cur = { ...before };
+    Object.keys(body).forEach(k => { if (cur[k] == null) cur[k] = typeof body[k] === 'boolean' ? false : typeof body[k] === 'number' ? 0 : ''; });
+    const changes = diffRow(cur, body);
+    if (!Object.keys(changes).length) throw bad('Không có thay đổi');
+    const patch = {};
+    Object.keys(changes).forEach(k => { patch[k] = body[k]; });
+    patch.updated_at = new Date().toISOString();   // để máy của giáo viên nhận ra ca đã bị sửa (xung đột) thay vì ghi đè
+    try {
+      const got = await db.sbq('PATCH', 'shifts?select=id&user_id=eq.' + q(uid) + '&id=eq.' + q(id), { body: patch, prefer: 'return=representation' });
+      if (!got.length) throw bad('Không tìm thấy ca (có thể đã bị xóa)');
+    } catch (e) {
+      if (e.pg === '23505') throw bad('Trùng với một ca đang hoạt động khác (cùng ngày, giờ, lớp)');
+      throw dbErr(e);
+    }
+    await audit('shiftSave', uid, { id, changes });
+    return true;
+  },
+
   shifts: async b => {
     const id = uidOf(b.uid);
-    return db.sbq('GET', 'shifts?select=id,date,type,bu,shift,start_time,end_time,class_code,students,salary,cancel,deleted_at&user_id=eq.' + q(id) + '&order=date.desc,id&limit=300');
+    return db.sbq('GET', 'shifts?select=' + SH_COLS + '&user_id=eq.' + q(id) + '&order=date.desc,id&limit=300');
   },
 
   // op: trash (xóa mềm) | restore | purge (xóa vĩnh viễn)
