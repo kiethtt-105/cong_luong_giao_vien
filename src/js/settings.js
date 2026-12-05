@@ -189,6 +189,19 @@ function profileCard() {
   return `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(nm.trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.username || cfg.maLms || UID)}</span></div>${now ? `<span class="pf-rk">${esc(now)}</span>` : ''}</div></section>`;
 }
 
+function overviewCard() {
+  const rk = rankAt(today());
+  const on = mfa ? mfaOn() : null;
+  const nPk = mfa ? mfa.passkeys.length : 0;
+  const mfaSub = mfa ? [mfa.totp ? 'Ứng dụng xác thực' : '', nPk ? nPk + ' passkey' : ''].filter(Boolean).join(' · ') || 'Nên bật để an toàn hơn' : 'Đang kiểm tra…';
+  const tile = (tag, attrs, lb, val, sub, cls = '') => `<${tag} class="ov-t ${cls}" ${attrs}><span>${lb}</span><b>${val}</b><em>${sub}</em></${tag}>`;
+  return '<section class="set-ov">'
+    + tile('a', 'href="profile.html"', 'Rank hiện tại', rk ? esc(rk) : 'Chưa chọn', rk ? 'Xem đơn giá' : 'Chọn trong Hồ sơ', rk ? '' : 'warn')
+    + tile('button', 'type="button" data-act="go" data-v="mfa"', 'Bảo mật 2 lớp', on === null ? '…' : on ? 'Đang bảo vệ' : 'Chưa bật', mfaSub, on === false ? 'warn' : on ? 'ok' : '')
+    + tile('button', 'type="button" data-act="go" data-v="dev"', 'Thiết bị đăng nhập', devList ? devList.length : '…', devList ? 'Xem và đăng xuất' : 'Đang tải…')
+    + '</section>';
+}
+
 function menuHtml(active) {
   const row = (act, v, ic, label, o = {}) => `<button type="button" class="${o.cls || ''}${active === v && v ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="mi">${ico(ic)}</span>${label}${o.badge ? `<em class="mfa-b${o.ok ? ' on' : ''}" style="margin-left:auto">${o.badge}</em>` : ''}<span class="chev"${o.badge ? ' style="margin-left:8px"' : ''}>${ico('chev')}</span></button>`;
   const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
@@ -203,12 +216,12 @@ function menuHtml(active) {
 const vKeys = () => keysCard();
 
 function vSet() {
-  return profileCard() + menuHtml('');
+  return profileCard() + overviewCard() + menuHtml('');
 }
 
 /* Màn hình rộng: thanh chọn bên trái, nội dung bên phải, bấm mục nào chỉ đổi nội dung, không chuyển trang */
 function vWide() {
-  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane">${({ mfa: vMfa, pass: vPass, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
+  return profileCard() + overviewCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane">${({ mfa: vMfa, pass: vPass, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
 }
 
 function vPass() {
@@ -257,7 +270,7 @@ async function loadDev() {
     devErr = e.message || 'Không tải được danh sách thiết bị';
   }
   devBusy = false;
-  if (cur === 'dev') render();
+  if (cur === 'dev' || cur === 'set' || isWide()) render();
 }
 
 function devName(ua) {
@@ -303,7 +316,7 @@ function render(top = false) {
   $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, dev: vDev, keys: vSet })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
   if (cur === 'mfa') afterMfa();
-  if (cur === 'dev' && devList === null && !devBusy && !devErr) loadDev();
+  if ((cur === 'dev' || cur === 'set' || isWide()) && devList === null && !devBusy && !devErr) loadDev();
   window.scrollTo(0, top ? 0 : y);
 }
 

@@ -1617,3 +1617,15 @@ dialog.sheet .sh-body{overflow-x:hidden}
 /* Cài đặt: menu chia nhóm */
 .menu-t{padding:12px 16px 6px;font-size:calc(11.5px*var(--fs,1));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .menu-t+button{border-top:0}
+
+/* Cài đặt: thẻ tổng quan trạng thái */
+.set-ov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.ov-t{display:grid;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh);color:inherit;text-align:left;text-decoration:none;font:inherit;cursor:pointer;min-width:0}
+.ov-t:hover{background:var(--tint)}
+.ov-t span{font-size:calc(11px*var(--fs,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.ov-t b{font-size:calc(17px*var(--fs,1));font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-t em{font-style:normal;font-size:calc(12px*var(--fs,1));color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-t.ok b{color:var(--ok)}
+.ov-t.warn{border-color:var(--warn);background:var(--warn-bg,#fff8ec)}
+.ov-t.warn b{color:var(--warn)}
+@media(max-width:700px){.set-ov{grid-template-columns:1fr}.ov-t{grid-template-columns:1fr auto;align-items:center}.ov-t span{grid-column:1}.ov-t em{grid-column:1}.ov-t b{grid-column:2;grid-row:1/3}}
