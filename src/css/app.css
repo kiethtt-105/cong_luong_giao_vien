@@ -1594,3 +1594,20 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .cv-board:not(.wk) .cv-cell.done .cv-n::after{background:var(--ok)}
 .cv-board:not(.wk) .cv-cell{min-height:104px}
 .cv-cell.sel{box-shadow:inset 0 0 0 1.5px var(--pri)}
+
+/* Panel chi tiết ngày: thẻ ca đầy đủ thông tin */
+.cv-shs{display:grid;gap:10px}
+.cv-sh{padding:12px 14px;border:1px solid var(--line);border-left:4px solid hsl(var(--th,220) 65% 50%);border-radius:14px;background:var(--card)}
+.cv-sh:hover{background:var(--tint)}
+.cv-sh.picked{border-color:var(--pri);background:var(--tint)}
+.cv-sh.is-cancel{opacity:.6}
+.cv-sh-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+.cv-sh-t b{font-size:calc(18px*var(--fs,1));font-weight:800;font-variant-numeric:tabular-nums}
+.cv-sh-t em{font-style:normal;color:var(--mut);font-size:calc(13px*var(--fs,1));margin-left:4px}
+.cv-sh-s{margin-left:auto;display:flex;align-items:center;gap:8px}
+.cv-sh-s b{font-size:calc(14px*var(--fs,1))}
+.cv-sh-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:10px 0 0;padding-top:10px;border-top:1px dashed var(--line)}
+.cv-sh-g dt{font-size:calc(11px*var(--fs,1));font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--mut)}
+.cv-sh-g dd{margin:1px 0 0;font-size:calc(13.5px*var(--fs,1));font-weight:600;overflow-wrap:anywhere}
+.cv-sh-g dd a{color:var(--pri)}
+.cv-sh-n{margin-top:10px;padding:7px 10px;border-radius:9px;background:var(--seg);font-size:calc(13px*var(--fs,1));overflow-wrap:anywhere}

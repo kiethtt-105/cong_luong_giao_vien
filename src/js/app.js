@@ -698,6 +698,25 @@ function item(r) {
   </div>`;
 }
 
+function cvShift(r) {
+  const url = safeUrl(r.link), fut = r.date > today();
+  const exp = calcSalary(r);
+  const warn = exp && exp !== r.salary ? '<span class="warn" title="Lương đã lưu khác đơn giá theo rank">!</span>' : '';
+  const shiftTxt = r.shift && r.shift.replace(/\s/g, '') !== (r.start || '') + '-' + (r.end || '') ? r.shift : '';
+  const f = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
+  const cls = r.classCode ? esc(r.classCode) + (url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : '') : (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : '');
+  const grid = f('Lớp / OH', cls) + f('Học viên', r.students ? esc(r.students) + ' HV' : '') + f('Cơ sở', esc(r.bu)) + f('Ca', esc(shiftTxt)) + f('Checkout', esc(coStat(r) || ''));
+  return `<div class="rw cv-sh${r.cancel ? ' is-cancel' : ''}${sel.has(r.id) ? ' picked' : ''}${isOpened(r) ? ' opened' : ''}" data-id="${esc(r.id)}" style="--th:${hue(r.type)}">
+    <div class="cv-sh-h"><span class="pick-box" role="checkbox" aria-checked="${sel.has(r.id)}" aria-label="Chọn ca">${ico('check')}</span>
+      <span class="cv-sh-t"><b>${esc(r.start) || '—'}</b>${r.end ? '<em>– ' + esc(r.end) + '</em>' : ''}</span>
+      <span class="tag">${esc(r.type)}</span>${r.cancel ? '<span class="tag cancel">Cancel</span>' : ''}${fut ? '<span class="tag fut">Sắp tới</span>' : ''}${isOpened(r) ? '<span class="tag opened-tag">Vừa mở LMS</span>' : ''}
+      <span class="cv-sh-s"><b>${mny(r.salary)}${warn}</b>${selMode ? '' : `<button type="button" class="chk${r.check ? ' on' : ''}" data-act="chk" aria-label="Check">${ico('check')}</button>`}</span></div>
+    ${grid ? `<dl class="cv-sh-g">${grid}</dl>` : ''}
+    ${r.note ? `<div class="cv-sh-n">${esc(r.note)}</div>` : ''}
+    ${rsHtml(r.id)}
+  </div>`;
+}
+
 function dayGroups(list, big = false) {
   const by = {};
   const t = today();
@@ -1057,7 +1076,7 @@ function vCal() {
     ? '<div class="cv-leg"><span class="cv-lg-t">Lọc theo loại</span>' + Object.keys(tc).map(k => `<button type="button" class="${calType === k ? 'on' : ''}" data-act="calType" data-v="${esc(k)}" style="--th:${hue(k)}"><i></i>${esc(k)}<b>${tc[k]}</b></button>`).join('') + '</div>' : '';
   const side = `<aside class="cv-side"><section class="cal-day cv-day"><div class="cv-dh"><span class="cv-dn"><small>${CV_WD[wi]}</small><b>${Number(calSel.slice(8))}</b></span>`
     + `<div class="cv-dt"><b>${fmtDate(calSel)}</b>${calSel === t ? '<span class="today-tag">Hôm nay</span>' : ''}<span>${day.length ? day.length + ' ca · ' + mny(sumSal(day)) : 'Chưa có ca'}</span></div></div>`
-    + (day.length ? `<div class="day-items">${day.map(item).join('')}</div>` : '<div class="cv-empty">Ngày này chưa có ca nào</div>')
+    + (day.length ? `<div class="day-items cv-shs">${day.map(cvShift).join('')}</div>` : '<div class="cv-empty">Ngày này chưa có ca nào</div>')
     + '<button type="button" class="btn primary block cv-add" data-act="addDate">Thêm ca ngày này</button></section>'
     + '</aside>';
   const seg = [['month', 'Tháng'], ['week', 'Tuần']].map(([v, l]) => `<button type="button" class="${calView === v ? 'on' : ''}" data-act="calView" data-v="${v}">${l}</button>`).join('');
