@@ -1702,3 +1702,20 @@ dialog.sheet .sh-body{overflow-x:hidden}
   #tsDlg .sh-foot .btn{flex:1 1 auto}
   #tsDlg .sh-foot #tsPdf{flex-basis:100%}
 }
+
+/* Chốt công cuối tháng */
+#clBody{display:grid;gap:10px;align-content:start}
+.cl-sum{padding:12px 14px;border-radius:14px;background:var(--warn-bg);color:var(--warn);font-weight:700}
+.cl-sum.ok{background:var(--ok-bg);color:var(--ok)}
+.cl-st{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
+.cl-st>i{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-style:normal}
+.cl-st.ok>i{background:var(--ok-bg);color:var(--ok)}
+.cl-st>div{flex:1;min-width:0}
+.cl-st b{display:block}
+.cl-st>div>span{display:block;font-size:calc(13.5px*var(--fs,1));color:var(--mut)}
+.cl-st summary{margin-top:6px;color:var(--pri);font-size:calc(13.5px*var(--fs,1));font-weight:700;cursor:pointer}
+.cl-it{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 0;text-align:left;border-bottom:1px solid var(--line)}
+.cl-it:last-child{border-bottom:0}
+.cl-it b{flex:none;font-size:calc(13.5px*var(--fs,1))}
+.cl-it span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(13px*var(--fs,1));color:var(--mut)}
+.cl-act{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}

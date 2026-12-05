@@ -1033,6 +1033,65 @@ function tsOpen() {
   dl.showModal();
 }
 
+/* Chốt công cuối tháng: gom các việc còn dở của tháng đang xem. Dấu "đã đối soát" lưu trên máy này. */
+const closeKey = () => uk('gv_close');
+const closeMarks = () => { try { return JSON.parse(lsGet(closeKey()) || '{}') || {}; } catch { return {}; } };
+// Dữ liệu tính công của tháng đổi (thêm, xóa, sửa ca) thì dấu đã đối soát hết hiệu lực
+const closeSig = () => monthRows().map(r => [r.id, r.date, r.start, r.end, r.type, r.students, r.cancel ? 1 : 0, r.salary].join(':')).sort().join('|');
+function closeSteps() {
+  const t = today(), all = monthRows().slice().sort(byDateAsc), live = all.filter(r => !r.cancel), s = monthIssues();
+  return [
+    ['Check ca đã dạy', 'ca đã qua chưa check', live.filter(r => r.date < t && !r.check)],
+    ['Bổ sung link LMS', 'ca thiếu link', live.filter(r => !r.link)],
+    ['Lương khớp đơn giá', 'ca lương lệch', live.filter(r => { const e = calcSalary(r); return e && e !== r.salary; })],
+    ['Không trùng giờ', 'ca nằm trong ngày trùng giờ', live.filter(r => s.dup.includes(r.date))],
+    ['Dạy xong cả tháng', 'ca từ hôm nay chưa check', all.filter(r => r.date >= t && !r.check && !r.cancel)]
+  ];
+}
+function closePaint() {
+  const steps = closeSteps(), n = monthRows().length, rec = n > 0 && closeMarks()[month] === closeSig();
+  const left = steps.filter(x => x[2].length).length + (rec ? 0 : 1);
+  const row = (ok, title, sub, extra = '') => `<div class="cl-st${ok ? ' ok' : ''}"><i>${ico(ok ? 'check' : 'alert')}</i><div><b>${title}</b><span>${sub}</span>${extra}</div></div>`;
+  const item = r => `<button type="button" class="cl-it" data-cl="${esc(r.id)}"><b>${esc(fmtDate(r.date))}</b><span>${esc([r.start, r.type, r.classCode, r.bu].filter(Boolean).join(' · '))}</span>${ico('chev')}</button>`;
+  $('clTitle').textContent = 'Chốt công ' + monthLabel(month).toLowerCase();
+  $('clBody').innerHTML = !n ? '<p class="hint">Tháng này chưa có ca nào.</p>'
+    : `<p class="cl-sum${left ? '' : ' ok'}">${left ? 'Còn ' + left + ' bước cần xử lý' : 'Đã sẵn sàng chốt công'}</p>`
+      + steps.map(([title, what, list], i) => row(!list.length, title, list.length ? list.length + ' ' + what : 'Xong',
+        list.length ? `<details data-i="${i}"><summary>Xem ca</summary>${list.map(item).join('')}</details>` : '')).join('')
+      + row(rec, 'Đối soát với TPS', rec ? 'Bạn đã đánh dấu xong' : 'Dán bảng TPS ở trang Đối soát, xong thì đánh dấu',
+        `<div class="cl-act"><button type="button" class="btn sm" id="clGo">Mở Đối soát</button><label class="switch"><input type="checkbox" id="clRec"${rec ? ' checked' : ''} /><i></i><span>Đã đối soát</span></label></div>`);
+  $('clExport').disabled = !n;
+}
+function closeOpen() {
+  let dl = $('clDlg');
+  if (!dl) {
+    dl = document.createElement('dialog');
+    dl.id = 'clDlg';
+    dl.className = 'sheet';
+    dl.setAttribute('aria-labelledby', 'clTitle');
+    dl.innerHTML = '<div class="sh-head"><h2 id="clTitle"></h2></div><div class="sh-body" id="clBody"></div><div class="sh-foot end"><button type="button" class="btn" id="clNo">Đóng</button><button type="button" class="btn primary" id="clExport">Xuất bảng công</button></div>';
+    document.body.appendChild(dl);
+    dl.addEventListener('click', e => {
+      const it = e.target.closest('[data-cl]');
+      if (it) { dl.close(); openForm(it.dataset.cl); }
+      else if (e.target.closest('#clNo')) dl.close();
+      else if (e.target.closest('#clExport')) { dl.close(); tsOpen(); }
+      else if (e.target.closest('#clGo')) { dl.close(); goPage('recon'); }
+    });
+    dl.addEventListener('change', e => {
+      if (e.target.id !== 'clRec') return;
+      const m = closeMarks();
+      if (e.target.checked) m[month] = closeSig(); else delete m[month];
+      lsSet(closeKey(), JSON.stringify(m));
+      const open = [...dl.querySelectorAll('details[open]')].map(x => x.dataset.i);
+      closePaint();
+      open.forEach(i => { const d = dl.querySelector(`details[data-i="${i}"]`); if (d) d.open = true; });
+    });
+  }
+  closePaint();
+  dl.showModal();
+}
+
 function vHome() {
   const nm = cfg.hoTen || 'Giáo viên';
   const seg = [['', 'All'], ['da', 'Checked'], ['chua', 'Unchecked']]
@@ -1041,7 +1100,7 @@ function vHome() {
   const tab = (act, v, ic, label, on) => `<button type="button" class="ptab${on ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ico(ic)}${label}</button>`;
   return '<div class="tps">'
     + `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(String(nm).trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.username || cfg.maLms || UID)}</span></div><button type="button" class="btn sm pf-up" data-act="rkReload">Cập nhật</button></div>`
-    + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}${tab('tsOpen', '', 'list', 'Xuất bảng công', false)}</div>`
+    + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}${tab('closeOpen', '', 'check', 'Chốt công', false)}${tab('tsOpen', '', 'list', 'Xuất bảng công', false)}</div>`
     + periodBar(monthLabel(month), { today: 'Tháng này' }).replace('class="period"', 'class="period pf-period"') + '</div></section>'
     + '<section class="next" id="nx" hidden></section>'
     + noRankHtml()
@@ -2280,6 +2339,7 @@ const ACT = {
     openForm(null, p);
   },
   rcFix: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: [b.dataset.k] }]); },
+  closeOpen: () => closeOpen(),
   tsOpen: () => tsOpen(),
   rcFixRow: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: Object.keys(x.bad || {}) }]); },
   rcFixAll: async () => {
