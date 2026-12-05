@@ -31,21 +31,17 @@ function mfaCard() {
     + `<button type="button" class="btn primary lg block" data-act="go" data-v="mfa">Quản lý bảo mật 2 lớp</button></div>`;
 }
 
-const mfaHead = (t, rk) => `<div class="card"><div class="head"><h3>${t}</h3><span class="rk">${rk}</span></div>`;
+const mfaHead = (t, rk, tone = 'mut') => `<div class="card"><div class="head"><h3>${t}</h3><span class="rk ${tone}">${rk}</span></div>`;
 const mfaDate = t => esc(new Date(t).toLocaleDateString('vi-VN'));
 
 function mfaSummary() {
   const n = (mfa.totp ? 1 : 0) + mfa.passkeys.length;
   if (!n) return mfaHead('Tài khoản chưa được bảo vệ 2 lớp', 'Nên bật') + `<p class="hint">Chỉ cần bật một cách bên dưới. Passkey (vân tay, khuôn mặt) nhanh nhất, ứng dụng xác thực dùng được trên mọi máy.</p></div>`;
-  const low = mfa.recovery <= 2;
-  return mfaHead('Đang bảo vệ bằng 2 lớp', 'Đang bảo vệ')
-    + `<div class="mfa-st"><div><b>Ứng dụng xác thực</b><span>${mfa.totp ? 'Mã 6 số khi đăng nhập' : 'Chưa dùng'}</span></div><em class="mfa-b ${mfa.totp ? 'on' : ''}">${mfa.totp ? 'Đã bật' : 'Chưa bật'}</em></div>`
-    + `<div class="mfa-st"><div><b>Passkey / khóa bảo mật</b><span>${mfa.passkeys.length ? mfa.passkeys.length + ' khóa đã đăng ký' : 'Chưa dùng'}</span></div><em class="mfa-b ${mfa.passkeys.length ? 'on' : ''}">${mfa.passkeys.length ? 'Đã bật' : 'Chưa bật'}</em></div>`
-    + `<div class="mfa-st"><div><b>Mã dự phòng</b><span>${low ? (mfa.recovery ? 'Sắp hết, nên tạo mã mới' : 'Đã hết, hãy tạo mã mới') : 'Còn ' + mfa.recovery + ' mã'}</span></div><em class="mfa-b ${low ? '' : 'on'}">${low ? 'Cần xử lý' : 'Ổn'}</em></div></div>`;
+  return '';
 }
 
 function mfaTotpCard() {
-  let h = mfaHead('Ứng dụng xác thực (TOTP)', mfa.totp ? 'Đã bật' : mfaSetup ? 'Đang cài' : 'Chưa bật');
+  let h = mfaHead('Ứng dụng xác thực (TOTP)', mfa.totp ? 'Đã bật' : mfaSetup ? 'Đang cài' : 'Chưa bật', mfa.totp ? 'ok' : 'mut');
   if (mfa.totp) {
     h += `<p class="hint">Khi đăng nhập sẽ cần thêm mã 6 số từ ứng dụng.</p><button type="button" class="btn danger block" data-act="mfaTotpOff">Tắt TOTP</button>`;
   } else if (mfaSetup) {
@@ -62,7 +58,7 @@ function mfaTotpCard() {
 }
 
 function mfaKeyCard() {
-  let h = mfaHead('Passkey / khóa bảo mật (FIDO2)', mfa.passkeys.length ? mfa.passkeys.length + ' khóa' : Fido.ok() ? 'Khuyên dùng' : 'Không hỗ trợ');
+  let h = mfaHead('Passkey / khóa bảo mật (FIDO2)', mfa.passkeys.length ? mfa.passkeys.length + ' khóa' : Fido.ok() ? 'Khuyên dùng' : 'Không hỗ trợ', mfa.passkeys.length ? 'ok' : 'mut');
   h += mfa.passkeys.map(k => `<div class="mfa-st"><div><b>${esc(k.name || 'Khóa bảo mật')}</b><span>Thêm ${mfaDate(k.createdAt)}${k.lastUsedAt ? ' · dùng ' + mfaDate(k.lastUsedAt) : ''}</span></div><button type="button" class="btn sm danger" data-act="mfaKeyDel" data-id="${esc(k.id)}">Xóa</button></div>`).join('');
   if (Fido.ok()) {
     h += `<label class="f"><span>${mfa.passkeys.length ? 'Thêm khóa khác' : 'Tên gợi nhớ'} (tùy chọn)</span><input type="text" id="mfaKeyName" maxlength="60" placeholder="VD: YubiKey, Điện thoại" /></label>`
@@ -74,7 +70,7 @@ function mfaKeyCard() {
 }
 
 function mfaRecCard() {
-  return mfaHead('Mã dự phòng', 'còn ' + mfa.recovery) + `<p class="hint">Dùng khi mất điện thoại hoặc khóa. Tạo mã mới sẽ vô hiệu các mã cũ.</p><button type="button" class="btn block" data-act="mfaRecNew">Tạo mã dự phòng mới</button></div>`;
+  return mfaHead('Mã dự phòng', mfa.recovery ? 'Còn ' + mfa.recovery + ' mã' : 'Đã hết', mfa.recovery <= 2 ? 'warn' : 'mut') + `<p class="hint">${mfa.recovery <= 2 ? '<b>Nên tạo mã mới ngay.</b> ' : ''}Dùng khi mất điện thoại hoặc khóa. Tạo mã mới sẽ vô hiệu các mã cũ.</p><button type="button" class="btn block" data-act="mfaRecNew">Tạo mã dự phòng mới</button></div>`;
 }
 
 /* Sắp xếp theo việc cần làm: mã vừa tạo → tổng quan → mật khẩu → bước đang dở → việc khẩn (hết mã) → phương thức đã bật → chưa bật */
@@ -186,7 +182,7 @@ function bootDone() {
 function profileCard() {
   const now = rankAt(today());
   const nm = dispName();
-  return `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(nm.trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.username || cfg.maLms || UID)}</span></div>${now ? `<span class="pf-rk">${esc(now)}</span>` : ''}</div></section>`;
+  return `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(nm.trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.username || cfg.maLms || UID)}</span></div>${now ? `<a class="pf-rk" href="profile.html" title="Xem đơn giá">${esc(now)}</a>` : '<a class="pf-rk" href="profile.html">Chọn rank</a>'}</div></section>`;
 }
 
 function overviewCard() {
@@ -207,7 +203,7 @@ function menuHtml(active) {
   const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
   return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
-    + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập'))
+    + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
     + grp('Hỗ trợ', row('go', 'keys', 'kbd', 'Phím tắt') + row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
 }
@@ -220,7 +216,7 @@ function vSet() {
 
 /* Màn hình rộng: thanh chọn bên trái, nội dung bên phải, bấm mục nào chỉ đổi nội dung, không chuyển trang */
 function vWide() {
-  return profileCard() + overviewCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane">${({ mfa: vMfa, pass: vPass, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
+  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
 }
 
 function vPass() {

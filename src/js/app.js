@@ -963,6 +963,76 @@ function alertsHtml() {
     + '</section>';
 }
 
+/* Xuất bảng công của tháng đang xem: file CSV (Excel) hoặc bản in / lưu PDF */
+function tsData(onlyChk, withSal) {
+  const list = monthRows().filter(r => !onlyChk || r.check).sort(byDateAsc);
+  const hours = r => (r.cancel ? 0 : stOf(r.start, r.end));
+  const head = ['Ngày', 'Bắt đầu', 'Kết thúc', 'Giờ', 'Loại', 'Mã lớp', 'Cơ sở', 'Số HV', 'Trạng thái', 'Ghi chú'];
+  const body = list.map(r => [fmtFull(r.date), r.start || '', r.end || '', fmtSt(hours(r)), r.type || '', r.classCode || '', r.bu || '', r.cancel ? 0 : Number(r.students) || 0,
+    (r.check ? 'Đã check' : 'Chưa check') + (r.cancel ? ' · Cancel' : ''), r.note || '', ...(withSal ? [r.salary || 0] : [])]);
+  if (withSal) head.push('Lương (đ)');
+  const by = {};
+  list.forEach(r => { const g = by[r.type] || (by[r.type] = { n: 0, h: 0, s: 0 }); g.n++; g.h += hours(r); g.s += r.salary || 0; });
+  const sumHead = ['Loại', 'Số ca', 'Giờ', ...(withSal ? ['Lương (đ)'] : [])];
+  const line = (name, g) => [name, g.n, fmtSt(g.h), ...(withSal ? [g.s] : [])];
+  const sum = Object.keys(by).sort().map(k => line(k, by[k]));
+  sum.push(line('Tổng cộng', { n: list.length, h: list.reduce((a, r) => a + hours(r), 0), s: sumSal(list) }));
+  const info = [['Giáo viên', cfg.hoTen || UID], ['Mã', cfg.username || cfg.maLms || UID], ['Kỳ', monthLabel(month)], ['Phạm vi', onlyChk ? 'Chỉ ca đã check' : 'Tất cả ca'], ['Ngày xuất', fmtFull(today())]];
+  return { list, head, body, sumHead, sum, info };
+}
+function tsCsv(d) {
+  const csv = '﻿' + [...d.info, [], d.head, ...d.body, [], d.sumHead, ...d.sum].map(r => r.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'bang-cong-' + month + '.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Đã xuất ' + d.list.length + ' ca ra CSV', { kind: 'ok' });
+}
+function tsPrint(d, withSal) {
+  const old = $('printArea');
+  if (old) old.remove();
+  const num = new Set([d.head.indexOf('Giờ'), d.head.indexOf('Số HV'), d.head.indexOf('Lương (đ)')]);
+  const cell = (tag, v, right) => `<${tag}${right ? ' class="r"' : ''}>${esc(typeof v === 'number' ? v.toLocaleString('vi-VN') : v)}</${tag}>`;
+  const table = (head, body, right) => `<table><thead><tr>${head.map((v, i) => cell('th', v, right(i))).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((v, i) => cell('td', v, right(i))).join('')}</tr>`).join('')}</tbody></table>`;
+  const a = document.createElement('div');
+  a.id = 'printArea';
+  a.innerHTML = `<h1>Bảng công ${esc(monthLabel(month).toLowerCase())}</h1><p>${d.info.filter(x => x[0] !== 'Kỳ').map(x => `<span><b>${esc(x[0])}:</b> ${esc(x[1])}</span>`).join('')}</p>`
+    + table(d.head, d.body, i => num.has(i)) + '<h2>Tổng hợp theo loại</h2>' + table(d.sumHead, d.sum, i => i > 0)
+    + (withSal ? '<p class="note">Lương là số dự tính trong sổ, đối chiếu với TPS để có số chính thức.</p>' : '')
+    + '<div class="sign"><div>Giáo viên</div><div>Người xác nhận</div></div>';
+  document.body.appendChild(a);
+  const title = document.title;
+  document.title = 'bang-cong-' + month;
+  const done = () => { document.title = title; a.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+function tsOpen() {
+  let dl = $('tsDlg');
+  if (!dl) {
+    dl = document.createElement('dialog');
+    dl.id = 'tsDlg';
+    dl.className = 'sheet small';
+    dl.setAttribute('aria-labelledby', 'tsTitle');
+    dl.innerHTML = '<div class="sh-head"><h2 id="tsTitle"></h2></div><div class="sh-body"><p id="tsInfo"></p><label class="switch"><input type="checkbox" id="tsChk" /><i></i><span>Chỉ lấy ca đã check</span></label><label class="switch"><input type="checkbox" id="tsSal" checked /><i></i><span>Kèm cột lương</span></label></div><div class="sh-foot end"><button type="button" class="btn" id="tsNo">Đóng</button><button type="button" class="btn" id="tsCsvBtn">Tải CSV</button><button type="button" class="btn primary" id="tsPdf">In / lưu PDF</button></div>';
+    document.body.appendChild(dl);
+    const paint = () => { const n = tsData($('tsChk').checked, false).list.length; $('tsInfo').textContent = n ? n + ' ca sẽ được xuất.' : 'Không có ca nào để xuất.'; $('tsCsvBtn').disabled = $('tsPdf').disabled = !n; };
+    const run = fn => { const sal = $('tsSal').checked, d = tsData($('tsChk').checked, sal); dl.close(); fn(d, sal); };
+    $('tsChk').onchange = paint;
+    $('tsNo').onclick = () => dl.close();
+    $('tsCsvBtn').onclick = () => run(tsCsv);
+    $('tsPdf').onclick = () => run(tsPrint);
+    dl.paint = paint;
+  }
+  $('tsTitle').textContent = 'Bảng công ' + monthLabel(month).toLowerCase();
+  dl.paint();
+  dl.showModal();
+}
+
 function vHome() {
   const nm = cfg.hoTen || 'Giáo viên';
   const seg = [['', 'All'], ['da', 'Checked'], ['chua', 'Unchecked']]
@@ -971,7 +1041,7 @@ function vHome() {
   const tab = (act, v, ic, label, on) => `<button type="button" class="ptab${on ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ico(ic)}${label}</button>`;
   return '<div class="tps">'
     + `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(String(nm).trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.username || cfg.maLms || UID)}</span></div><button type="button" class="btn sm pf-up" data-act="rkReload">Cập nhật</button></div>`
-    + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}</div>`
+    + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}${tab('tsOpen', '', 'list', 'Xuất bảng công', false)}</div>`
     + periodBar(monthLabel(month), { today: 'Tháng này' }).replace('class="period"', 'class="period pf-period"') + '</div></section>'
     + '<section class="next" id="nx" hidden></section>'
     + noRankHtml()
@@ -2210,6 +2280,7 @@ const ACT = {
     openForm(null, p);
   },
   rcFix: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: [b.dataset.k] }]); },
+  tsOpen: () => tsOpen(),
   rcFixRow: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: Object.keys(x.bad || {}) }]); },
   rcFixAll: async () => {
     const items = rcResult.filter(x => x.m && Object.keys(x.bad || {}).length).map(x => ({ x, cols: Object.keys(x.bad) }));
