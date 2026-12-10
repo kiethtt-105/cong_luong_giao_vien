@@ -1735,3 +1735,37 @@ dialog.busy i{width:20px;height:20px;border:3px solid var(--line);border-top-col
 .f>span.lb .rk.warn{background:var(--warn-bg);color:var(--warn)}
 .f>span.lb .rk+.btn{margin-left:0}
 .f>span.lb>.btn:only-child{margin-left:auto}
+
+
+/* ===== Sửa bố cục thanh trên (máy tính) + footer bản quyền + nút Quản trị ===== */
+/* 1) Footer bản quyền luôn nằm đáy trang: trang ngắn thì dính đáy màn hình, trang dài thì nằm sau nội dung (không trôi lên/xuống theo dữ liệu) */
+#app:not([hidden]){display:flex;flex-direction:column;min-height:100dvh}
+#app>.view{flex:1 0 auto;min-width:0;box-sizing:border-box}
+#app>.pg-by{flex:none;margin-top:auto;padding-top:20px}
+@media(min-width:1024px){#app:not([hidden]){min-height:calc(100dvh - 60px)}}
+
+/* 2) Thanh trên: nút đồng bộ + Phím tắt + Thêm ca + Quản trị xếp cùng một hàng flex, không chồng nhau */
+@media(min-width:1024px){
+  .appbar{display:none!important}
+  .appbar:has(#back:not([hidden])){display:flex!important}
+  .tabbar #sync{order:8;margin:0 0 0 auto!important;height:34px!important;padding:0 12px!important;gap:7px!important;border:1px solid var(--line)!important;border-radius:99px!important;background:var(--card)!important;font-size:calc(12.5px*var(--fs,1))!important;font-weight:600!important;color:var(--mut)}
+  .tabbar #sync span{display:inline!important;max-width:150px}
+  .tabbar #sync[data-s=ok]{background:var(--ok-bg)!important;border-color:var(--ok-line)!important;color:var(--ok-ink)!important}
+  .tabbar #sync[data-s=busy]{color:var(--warn)}
+  .tabbar #sync[data-s=err]{background:var(--bad-bg)!important;border-color:var(--bad-line)!important;color:var(--bad)}
+  .tabbar button.tab-add,.tabbar button.tab-add:hover:not(.on){margin:0 0 0 10px!important;flex:none}
+  .tabbar button.adm-btn{margin-left:8px!important}
+  .tabbar button.adm-btn .kh{display:inline-grid!important;place-items:center;min-width:20px;height:20px;padding:0 5px;border:1px solid currentColor;border-radius:6px;font-size:11px;line-height:1;opacity:.75;position:static!important}
+}
+@media(min-width:1024px) and (hover:hover){
+  .tabbar #kbBtn{order:9;display:inline-flex!important;flex:none;align-items:center;gap:8px;height:36px!important;margin-left:8px;padding:0 12px!important;border:1px solid var(--line);border-radius:10px!important;background:var(--card)!important;color:var(--mut);font-size:calc(13px*var(--fs,1))!important;font-weight:600!important}
+  .tabbar #kbBtn:hover{color:var(--pri);border-color:var(--pri);background:var(--tint)!important}
+  .tabbar #kbBtn .kh.on{position:static!important;display:inline-grid!important;min-width:20px;height:20px;padding:0 5px;border-radius:6px;font-size:11px;opacity:1}
+}
+/* Cửa sổ vừa (1024-1399px): Phím tắt và trạng thái đồng bộ chỉ còn biểu tượng để nhường chỗ */
+@media(min-width:1024px) and (max-width:1399px){
+  .tabbar #kbBtn span,.tabbar #kbBtn .kh.on{display:none!important}
+  .tabbar #kbBtn{width:36px;padding:0!important;justify-content:center}
+  .tabbar #sync[data-s=ok] span{display:none!important}
+  .tabbar #sync[data-s=ok]{padding:0 10px!important}
+}

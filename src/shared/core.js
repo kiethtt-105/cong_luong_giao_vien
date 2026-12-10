@@ -569,7 +569,21 @@ function keyFootHint() {
   if (!matchMedia('(hover:hover) and (min-width:1024px)').matches) return;
   document.querySelectorAll('.pg-by').forEach(p => { if (!p.querySelector('.kb-hint')) p.insertAdjacentHTML('beforeend', '<br /><span class="kb-hint">Nhấn <kbd class="kh on">?</kbd> để xem phím tắt</span>'); });
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { keyHints(); keyFootHint(); kbButton(); }); else { keyHints(); keyFootHint(); kbButton(); }
+/* Máy tính (>=1024px): đưa nút đồng bộ, Phím tắt, Quản trị vào CÙNG hàng với thanh điều hướng (flex, tự giãn),
+   không còn dùng thanh appbar nổi nên không thể đè lên nút "Thêm ca". Màn nhỏ: trả về chỗ cũ. */
+function dockTools() {
+  const bar = document.getElementById('tabbar'), ab = document.querySelector('#app .appbar'), app = document.getElementById('app');
+  if (!bar || !ab || !app) return;
+  const wide = matchMedia('(min-width:1024px)').matches;
+  [['sync', bar, ab], ['kbBtn', bar, ab], ['admBtn', bar, app]].forEach(([id, onWide, onNarrow]) => {
+    const el = id === 'admBtn' ? document.querySelector('.adm-btn') : document.getElementById(id);
+    const to = wide ? onWide : onNarrow;
+    if (el && el.parentNode !== to) to.appendChild(el);
+  });
+}
+matchMedia('(min-width:1024px)').addEventListener('change', dockTools);
+const initHints = () => { keyHints(); keyFootHint(); kbButton(); dockTools(); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHints); else initHints();
 const normKey = e => {
   if (e.key === 'ArrowLeft') return '←';
   if (e.key === 'ArrowRight') return '→';
@@ -824,7 +838,7 @@ document.addEventListener('click', e => {
 (function () {
   const bar = document.getElementById('tabbar');
   if (!bar) return;
-  const open = () => location.assign('/admin/');
+  const open = () => { window.open('/admin/', '_blank', 'noopener'); };
   Api.session(true).then(s => {
     if (!s || s.role !== 'admin') return;
     const b = document.createElement('button');
@@ -834,7 +848,7 @@ document.addEventListener('click', e => {
     b.innerHTML = '<span>Quản trị</span><kbd class="kh">Q</kbd>';
     b.onclick = open;
     document.getElementById('app').appendChild(b);
-    if (matchMedia('(min-width:1024px)').matches) bar.appendChild(b);
+    dockTools();
     document.addEventListener('keydown', e => {
       if (String(e.key).toLowerCase() !== 'q' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       const t = e.target;
