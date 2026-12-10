@@ -152,7 +152,10 @@ const Api = (() => {
       try { return await request('POST', '/api/auth?action=verifyPassword', { code, pin }, { silent: true }); }
       catch (e) { if ([404, 405, 501].includes(e.status)) return request('POST', '/api/auth?action=login', { code, pin }, { silent: true }); throw e; }
     },
-    register: (code, pin) => request('POST', '/api/auth?action=register', { code, pin }),
+    register: (code, pin, email) => request('POST', '/api/auth?action=register', { code, pin, email }),
+    sendEmailCode: (email, pin) => request('POST', '/api/auth?action=sendEmailCode', { email, pin }),
+    verifyEmail: code => request('POST', '/api/auth?action=verifyEmail', { code }),
+    emailStatus: () => request('GET', '/api/auth?action=emailStatus'),
     password: (old, pin) => request('POST', '/api/auth?action=password', { old, pin }),
     changeCode: (pin, code) => request('POST', '/api/auth?action=changeCode', { pin, code }),
     logout: () => request('POST', '/api/auth?action=logout', {}, { silent: true }),

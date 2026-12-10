@@ -1,5 +1,6 @@
 const { route, readBody, HttpError, str, db } = require('./_lib');
 const M = require('./_mfa');
+const Mail = require('./_mail');
 const q = encodeURIComponent;
 
 async function needPassword(uid, pw) {
@@ -20,19 +21,22 @@ const ACTIONS = {
     return M.beginTotp(uid);
   },
 
-  totpConfirm: async (b, uid) => {
+  totpConfirm: async (b, uid, req) => {
     await M.attempt(uid);
     if (!(await M.confirmTotp(uid, b.code))) {
       throw new HttpError(400, 'BAD_MFA', 'Mã không đúng, kiểm tra lại giờ trên điện thoại');
     }
     await M.failClear(uid);
-    return { recovery: await firstRecovery(uid) };
+    const recovery = await firstRecovery(uid);
+    await Mail.notify(req, uid, 'mfa_enabled', { method: 'Ứng dụng xác thực (TOTP)' });
+    return { recovery };
   },
 
-  totpOff: async (b, uid) => {
+  totpOff: async (b, uid, req) => {
     await needPassword(uid, b.pw);
     await db.sbq('DELETE', 'mfa_totp?user_id=eq.' + q(uid), { prefer: 'return=minimal' });
     await M.cleanup(uid);
+    await Mail.notify(req, uid, 'mfa_disabled', { method: 'Ứng dụng xác thực (TOTP)' });
     return true;
   },
 
@@ -43,21 +47,26 @@ const ACTIONS = {
 
   passkeyAdd: async (b, uid, req) => {
     await M.regVerify(req, uid, { token: b.token, credential: b.credential, name: str(b.name, 60) });
-    return { recovery: await firstRecovery(uid) };
+    const recovery = await firstRecovery(uid);
+    await Mail.notify(req, uid, 'mfa_enabled', { method: 'Passkey' });
+    return { recovery };
   },
 
-  passkeyRemove: async (b, uid) => {
+  passkeyRemove: async (b, uid, req) => {
     await needPassword(uid, b.pw);
     await db.sbq('DELETE', 'mfa_credentials?user_id=eq.' + q(uid) + '&credential_id=eq.' + q(str(b.id, 1024)), { prefer: 'return=minimal' });
     await M.cleanup(uid);
+    await Mail.notify(req, uid, 'mfa_disabled', { method: 'Passkey' });
     return true;
   },
 
-  recoveryNew: async (b, uid) => {
+  recoveryNew: async (b, uid, req) => {
     await needPassword(uid, b.pw);
     const s = await M.status(uid);
     if (!s.totp && !s.passkeys.length) throw new HttpError(400, 'BAD_REQUEST', 'Hãy bật TOTP hoặc thêm passkey trước');
-    return { recovery: await M.makeRecovery(uid) };
+    const recovery = await M.makeRecovery(uid);
+    await Mail.notify(req, uid, 'recovery_regen');
+    return { recovery };
   }
 };
 module.exports = route(['POST'], async req => {

@@ -6,6 +6,8 @@ const MFA_ORDER = ['passkey', 'totp', 'recovery'];
 const MFA_LABEL = { passkey: 'Passkey', totp: 'Ứng dụng', recovery: 'Mã dự phòng' };
 let mode = location.hash === '#register' ? 'register' : 'login';
 let step = null;
+let vf = null; // bước xác thực email sau khi đăng ký: { email }
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 const REASONS = { lock: LOCK_MSG, expired: 'Phiên đăng nhập đã hết hạn' };
 
@@ -27,7 +29,7 @@ function done(res, fallbackCode) {
 }
 
 function paintPk() {
-  $('pkBox').hidden = !!step || mode === 'register' || !Fido.ok();
+  $('pkBox').hidden = !!step || !!vf || mode === 'register' || !Fido.ok();
 }
 
 function setMode(m) {
@@ -35,6 +37,7 @@ function setMode(m) {
   const reg = m === 'register';
   document.querySelectorAll('#authTabs [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   $('pin2Box').hidden = !reg;
+  $('emailBox').hidden = !reg;
   $('pinInput').autocomplete = reg ? 'new-password' : 'current-password';
   $('btnLogin').textContent = reg ? 'Tạo tài khoản' : 'Đăng nhập';
   $('loginTitle').textContent = reg ? 'Tạo tài khoản' : 'Bảng Công Giáo Viên';
@@ -96,6 +99,59 @@ $('mfaBack').onclick = () => {
   $('pinInput').focus();
 };
 
+function setVerify(v, sent) {
+  vf = v;
+  $('authTabs').hidden = true;
+  $('codeInput').closest('label').hidden = true;
+  $('pinInput').closest('label').hidden = true;
+  $('pin2Box').hidden = true;
+  $('emailBox').hidden = true;
+  $('vfBox').hidden = false;
+  $('vfSkip').hidden = false;
+  $('loginTitle').textContent = 'Xác thực email';
+  $('btnLogin').textContent = 'Xác thực';
+  $('vfMsg').textContent = (sent ? 'Đã gửi mã 6 số tới ' : 'Chưa gửi được mã tới ') + v.email + (sent ? '. Kiểm tra cả hộp thư rác.' : '. Bấm "Gửi lại mã".');
+  paintPk();
+  setTimeout(() => $('vfCode').focus(), 50);
+}
+
+const finishRegister = () => location.replace('profile.html');
+
+async function submitVerify() {
+  const code = $('vfCode').value.replace(/\D/g, '');
+  if (code.length !== 6) { showError('Mã gồm 6 số'); $('vfCode').focus(); return; }
+  const btn = $('btnLogin'), label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Đang kiểm tra...';
+  showError('');
+  try {
+    await Api.verifyEmail(code);
+    finishRegister();
+  } catch (err) {
+    showError(errText(err));
+    btn.disabled = false;
+    btn.textContent = label;
+    $('vfCode').select();
+  }
+}
+
+$('vfSkip').onclick = finishRegister;
+$('vfResend').onclick = async () => {
+  const b = $('vfResend');
+  b.disabled = true;
+  showError('');
+  try {
+    await Api.sendEmailCode();
+    $('vfMsg').textContent = 'Đã gửi lại mã tới ' + vf.email + '.';
+    let n = 60;
+    const tick = () => { b.textContent = n > 0 ? 'Gửi lại mã (' + n-- + 's)' : 'Gửi lại mã'; if (n >= 0) setTimeout(tick, 1000); else b.disabled = false; };
+    tick();
+  } catch (err) {
+    showError(errText(err));
+    b.disabled = false;
+  }
+};
+
 async function submitMfa() {
   const m = step.method, btn = $('btnLogin'), code = $('mfaCode').value.trim();
   if (m !== 'passkey' && !code) {
@@ -150,6 +206,7 @@ $('btnPasskey').onclick = async () => {
 
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if (vf) return submitVerify();
   if (step) return submitMfa();
   const reg = mode === 'register';
   const code = $('codeInput').value.trim().toLowerCase();
@@ -161,13 +218,14 @@ $('loginForm').addEventListener('submit', async e => {
     if (!CODE_RE.test(code)) return fail('Mã giáo viên gồm 3 đến 30 ký tự: chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang', 'codeInput');
     if (pin.length < 8 || pin.length > 100) return fail('Mật khẩu phải từ 8 đến 100 ký tự', 'pinInput');
     if (pin !== $('pin2Input').value.trim()) return fail('Mật khẩu nhập lại không khớp', 'pin2Input');
+    if (!EMAIL_RE.test($('emailInput').value.trim())) return fail('Email không hợp lệ', 'emailInput');
   }
   const btn = $('btnLogin'), label = btn.textContent;
   btn.disabled = true;
   btn.textContent = reg ? 'Đang tạo tài khoản...' : 'Đang kiểm tra...';
   showError('');
   try {
-    const res = reg ? await Api.register(code, pin) : await Api.login(code, pin);
+    const res = reg ? await Api.register(code, pin, $('emailInput').value.trim().toLowerCase()) : await Api.login(code, pin);
     if (res && res.mfa) {
       btn.disabled = false;
       setStep({ token: res.token, code: res.code || code, methods: MFA_ORDER.filter(x => (res.methods || []).includes(x)) });
@@ -176,7 +234,10 @@ $('loginForm').addEventListener('submit', async e => {
     if (reg) {
       Auth.login(res.code || code);
       markSeen();
-      location.replace('profile.html');
+      btn.disabled = false;
+      btn.textContent = label;
+      if (res.emailPending) return setVerify({ email: res.emailPending }, res.emailSent);
+      finishRegister();
       return;
     }
     done(res, code);

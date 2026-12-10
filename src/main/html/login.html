@@ -36,6 +36,12 @@
       <label class="f"><span>Mã GV hoặc mã LMS</span><input type="text" id="codeInput" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" /></label>
       <label class="f"><span>Mật khẩu</span><div class="pw"><input type="password" id="pinInput" autocomplete="current-password" /><button type="button" class="pw-eye" id="pwEye" data-ic="eye" aria-label="Hiện mật khẩu"></button></div></label>
       <label class="f" id="pin2Box" hidden><span>Nhập lại mật khẩu</span><input type="password" id="pin2Input" autocomplete="new-password" /></label>
+      <label class="f" id="emailBox" hidden><span>Email nhận thông báo</span><input type="email" id="emailInput" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" /></label>
+      <div id="vfBox" hidden>
+        <p id="vfMsg" style="margin:0 0 12px;font-size:14px;line-height:1.5;"></p>
+        <label class="f"><span>Mã 6 số</span><input type="text" id="vfCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></label>
+        <button type="button" class="btn block" id="vfResend">Gửi lại mã</button>
+      </div>
       <div id="mfaBox" hidden>
         <div class="seg wide" id="mfaTabs"></div>
         <label class="f" id="mfaCodeBox"><span id="mfaCodeLb">Mã 6 số</span><input type="text" id="mfaCode" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="20" /></label>
@@ -47,6 +53,7 @@
         <button type="button" class="btn lg block" id="btnPasskey"></button>
       </div>
       <button type="button" class="btn block" id="mfaBack" hidden>Quay lại</button>
+      <button type="button" class="btn block" id="vfSkip" hidden>Để sau</button>
       <p class="by">Design by <b>Huỳnh Trần Tuấn Kiệt</b><br />© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.</p>
       </div>
     </form>
