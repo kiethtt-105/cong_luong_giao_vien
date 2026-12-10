@@ -1,5 +1,5 @@
 let cur = 'set', rows = [], ranks = [], savedAt = 0;
-const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Email thông báo', keys: 'Phím tắt' };
+const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', keys: 'Phím tắt' };
 const isWide = () => window.matchMedia('(min-width:1024px)').matches;
 
 let mfa = null, mfaErr = '', mfaSetup = null, mfaCodes = null, mfaPwVal = '';
@@ -161,14 +161,14 @@ function vEmail() {
   let h = `<div class="card" style="max-width:560px"><div class="head"><h3>Email nhận thông báo</h3><span class="rk ${st.verified ? 'ok' : 'mut'}">${st.verified ? 'Đã xác thực' : 'Chưa xác thực'}</span></div>`
     + `<p class="hint">${st.email ? 'Email hiện tại: <b>' + esc(st.email) + '</b>. ' : ''}Cảnh báo bảo mật (đăng nhập mới, đổi mật khẩu, bật hoặc tắt xác thực 2 lớp, ...) chỉ được gửi tới email đã xác thực.</p>`;
   if (emailStep === 'code') {
-    h += `<p class="hint">Nhập mã 6 số vừa gửi tới ${esc(st.pending || 'email của bạn')}. Kiểm tra cả hộp thư rác.</p>`
+    h += `<p class="hint">Nhập mã 6 số vừa gửi tới ${esc(st.pending || 'email của bạn')}. Mã có hiệu lực 10 phút, kiểm tra cả hộp thư rác.</p>`
       + `<label class="f"><span>Mã 6 số</span><input type="text" id="emCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></label>`
       + `<div class="mfa-act"><button type="button" class="btn" data-act="emailResend">Gửi lại mã</button><button type="button" class="btn primary" data-act="emailVerify">Xác thực</button></div>`
       + `<button type="button" class="btn block" data-act="emailBack" style="margin-top:8px">Dùng email khác</button>`;
   } else {
     h += `<label class="f"><span>${st.verified ? 'Đổi sang email khác' : 'Email của bạn'}</span><input type="email" id="emEmail" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" /></label>`
       + `<button type="button" class="btn primary lg block" data-act="emailSend">Gửi mã xác thực</button>`
-      + (st.pending ? `<button type="button" class="btn block" data-act="emailHave" style="margin-top:8px">Tôi đã có mã gửi tới ${esc(st.pending)}</button>` : '');
+      + (st.pending ? `<button type="button" class="btn block" data-act="emailHave" style="margin-top:8px">Nhập mã đã gửi tới ${esc(st.pending)}</button><p class="hint">Mã có hiệu lực 10 phút kể từ lúc gửi. Hết hạn thì nút này tự ẩn, hãy gửi mã mới.</p>` : '');
   }
   return h + '</div>';
 }
@@ -234,8 +234,8 @@ function menuHtml(active) {
   const row = (act, v, ic, label, o = {}) => `<button type="button" class="${o.cls || ''}${active === v && v ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="mi">${ico(ic)}</span>${label}${o.badge ? `<em class="mfa-b${o.ok ? ' on' : ''}" style="margin-left:auto">${o.badge}</em>` : ''}<span class="chev"${o.badge ? ' style="margin-left:8px"' : ''}>${ico('chev')}</span></button>`;
   const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
-  const em = emailSt ? (emailSt.verified ? ['Đã xác thực', true] : ['Chưa xác thực', false]) : ['', false];
-  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu') + row('go', 'email', 'info', 'Email thông báo', { badge: em[0], ok: em[1] }))
+  const em = emailSt ? (emailSt.verified ? ['Đã xong', true] : ['Nên làm', false]) : ['', false];
+  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu') + row('go', 'email', 'info', 'Xác thực email', { badge: em[0], ok: em[1] }))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
     + grp('Hỗ trợ', row('go', 'keys', 'kbd', 'Phím tắt') + row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
