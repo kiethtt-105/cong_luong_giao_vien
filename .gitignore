@@ -13,3 +13,4 @@ desktop.ini
 *.log
 .vercel
 .env*
+supabase/.temp/
