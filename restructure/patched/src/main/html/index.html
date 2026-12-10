@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Bảng Công Giáo Viên</title>
+  <meta name="author" content="Huỳnh Trần Tuấn Kiệt" />
+  <meta name="copyright" content="© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền." />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#150e11" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <script>try{if(!localStorage.getItem("gv_uid"))location.replace("login.html")}catch(e){}</script>
+  <script>try{if(sessionStorage.getItem("gv_nav"))document.documentElement.classList.add("nav")}catch(e){}</script>
+  <!--ui:start--><script>/* ui.js · giao diện gán cứng trong code, áp dụng chung cho mọi người dùng (không còn tùy chỉnh theo từng người).
+   Muốn đổi: sửa khối GV_FIXED bên dưới rồi deploy lại. Nạp đồng bộ trong <head>. */
+var GV_FIXED = {
+  theme: "auto",       // "auto" (theo máy) | "light" | "dark"
+  fontSize: 100,       // 90 | 100 | 115 | 130 (%)
+  font: "default",     // "default" (Lexend) | "system" | "be" (Be Vietnam Pro) | "serif"
+  accent: "red",       // "red" | "blue" | "teal" | "violet"
+  density: "normal",   // "normal" | "compact" | "roomy"
+  hideSalary: true,    // tự ẩn lương khi rời app
+  lockMin: 0           // khóa khi quay lại sau N phút: 0 (tắt) | 1 | 5 | 15
+};
+if (GV_FIXED.theme === "dark" || GV_FIXED.theme === "light") document.documentElement.setAttribute("data-theme", GV_FIXED.theme);
+window.GVUI=(function(){
+  var SANS=",system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+  var A=["red","blue","teal","violet"];
+  var S=[[90,"Nhỏ"],[100,"Vừa"],[115,"Lớn"],[130,"Rất lớn"]];
+  var F=[["default","Mặc định","'Lexend'"+SANS,""],["system","Hệ thống","'Segoe UI'"+SANS,""],["be","Dễ đọc","'Be Vietnam Pro'"+SANS,"Be+Vietnam+Pro:wght@400;500;600;700;800"],["serif","Serif","'Noto Serif',Georgia,serif","Noto+Serif:wght@400;500;600;700;800"]];
+  // Giá trị gán cứng: các khóa này không đọc từ localStorage nữa
+  var FIXED={gv_fs:String(GV_FIXED.fontSize),gv_ff:GV_FIXED.font,gv_ac:GV_FIXED.accent,gv_dens:GV_FIXED.density,gv_hide:GV_FIXED.hideSalary?"1":"0",gv_lock:String(GV_FIXED.lockMin)};
+  function get(k){
+    if(Object.prototype.hasOwnProperty.call(FIXED,k))return FIXED[k];
+    try{return localStorage.getItem(k)}catch(e){return null}
+  }
+  function apply(){
+    var r=document.documentElement,s=parseInt(get("gv_fs"),10),id=get("gv_ff"),f=F.filter(function(x){return x[0]===id})[0]||F[0];
+    if(!S.some(function(x){return x[0]===s}))s=100;
+    if(s===100)r.style.removeProperty("--fs");else r.style.setProperty("--fs",String(s/100));
+    var a=get("gv_ac"),d=get("gv_dens");
+    if(A.indexOf(a)>0)r.setAttribute("data-accent",a);else r.removeAttribute("data-accent");
+    if(d==="compact"||d==="roomy")r.setAttribute("data-dens",d);else r.removeAttribute("data-dens");
+    if(f===F[0])r.style.removeProperty("--ff");else r.style.setProperty("--ff",f[2]);
+    if(f[3]&&!document.getElementById("gvf-"+f[0])){var l=document.createElement("link");l.id="gvf-"+f[0];l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family="+f[3]+"&display=swap";document.head.appendChild(l)}
+  }
+  apply();
+  return {S:S,F:F,A:A,get:get,apply:apply};
+})();</script><!--ui:end-->
+  <meta name="apple-mobile-web-app-title" content="BCC" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="application-name" content="BCC" />
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/lexend-latin-wght-normal.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/lexend-vietnamese-wght-normal.woff2" crossorigin />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/shared/css/app.css" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png" />
+</head>
+<body data-page="home">
+  <div id="boot" class="boot"><div class="boot-mark"><img src="/img/logo.svg" alt="" /></div></div>
+
+  <div id="app" hidden>
+    <header class="appbar">
+      <button type="button" class="icon-btn" id="back" data-ic="back" aria-label="Quay lại" hidden></button>
+      <h1 id="abTitle">Tổng quan</h1>
+      <span class="grow"></span>
+      <button type="button" class="sync" id="sync" data-s="ok"><i></i><span id="syncTxt"></span></button>
+    </header>
+
+    <div id="view" class="view"></div>
+    <p class="by pg-by">BCC · Design by <b>Huỳnh Trần Tuấn Kiệt</b><br />© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.</p>
+
+    <div class="selbar" id="selBar" hidden>
+      <span class="sel-n"><b id="selN">0</b> ca</span>
+      <button type="button" class="btn sm" data-act="selChk">Check</button>
+      <button type="button" class="btn sm" data-act="selDup">Nhân đôi</button>
+      <button type="button" class="btn sm danger" data-act="selDel">Xóa</button>
+      <button type="button" class="btn sm ghost" data-act="selDone">Xong</button>
+    </div>
+
+    <nav class="tabbar" id="tabbar" aria-label="Điều hướng">
+      <button type="button" data-tab="home"><i data-ic="home"></i><span>Tổng quan</span></button>
+      <button type="button" data-tab="cal"><i data-ic="cal"></i><span>Lịch</span></button>
+      <button type="button" data-tab="up"><i data-ic="up"></i><span>Sắp tới</span><em id="upN" hidden></em></button>
+      <button type="button" class="tab-add" id="tabAdd" aria-label="Thêm ca"><i data-ic="plus"></i></button>
+      <button type="button" data-tab="profile"><i data-ic="me"></i><span>Hồ sơ</span></button>
+      <button type="button" data-tab="recon"><i data-ic="recon"></i><span>Đối soát</span></button>
+      <button type="button" data-tab="set"><i data-ic="set"></i><span>Cài đặt</span></button>
+    </nav>
+  </div>
+
+  <dialog id="dlg" class="sheet" aria-labelledby="dTitle">
+    <form id="f" novalidate>
+      <div class="sh-head"><h2 id="dTitle">Thêm ca</h2><button type="button" class="icon-btn" id="fClose" data-ic="close" aria-label="Đóng"></button></div>
+      <div class="sh-body">
+        <div class="sal-strip"><span>Lương dự kiến</span><strong id="fSal"></strong></div>
+        <div class="f" id="mailBox"><span>Dán mail Office Hour</span><textarea id="fMail" rows="3"></textarea><em class="mail-msg" id="mailMsg"></em></div>
+        <div class="f" id="quickBox" hidden><span>Dùng lại</span><div class="chips" id="quickChips"></div></div>
+        <section class="grp"><h3 class="grp-t">Thời gian &amp; địa điểm</h3>
+        <div class="f" data-f="type"><span>Loại trực</span><div class="pills" id="fType"></div></div>
+        <div class="row2">
+          <label class="f" data-f="date"><span>Ngày</span><input type="text" data-pk="date" id="fDate" /></label>
+          <label class="f" data-f="bu"><span>Cơ sở</span><select id="fBu"></select></label>
+        </div>
+        <label class="f" data-f="shift"><span>Ca / Shift</span><select id="fShift"></select></label>
+        <div class="row2">
+          <label class="f"><span>Bắt đầu</span><input type="text" data-pk="time" id="fStart" /></label>
+          <label class="f"><span>Kết thúc</span><input type="text" data-pk="time" id="fEnd" /></label>
+        </div>
+        </section>
+        <section class="grp"><h3 class="grp-t">Chi tiết ca</h3>
+        <label class="f" id="classWrap" data-f="class" hidden><span>Mã lớp</span><input type="text" id="fClass" maxlength="40" autocomplete="off" /></label>
+        <div class="row2 center">
+          <div class="f" data-f="students"><span>Số học viên</span>
+            <div class="stepper"><button type="button" id="fMinus" aria-label="Giảm">−</button><input type="number" id="fStudents" min="0" max="50" value="0" inputmode="numeric" /><button type="button" id="fPlus" aria-label="Tăng">+</button></div>
+          </div>
+          <label class="switch" id="cancelWrap"><input type="checkbox" id="fCancelled" /><i></i><span>Cancel</span></label>
+        </div>
+        <div class="f" data-f="link"><span>Link LMS</span><div class="lnk-row"><input type="url" id="fLink" inputmode="url" autocomplete="off" /><a class="btn" id="fOpen" target="_blank" rel="noopener" hidden>Mở LMS ↗</a></div></div>
+        <label class="f" id="noteField"><span>Ghi chú</span><textarea id="fNote" rows="2"></textarea></label>
+        <label class="switch" id="chkWrap" hidden><input type="checkbox" id="fCheck" /><i></i><span>Đã check</span></label>
+        </section>
+        <section class="grp" id="coBox" hidden><h3 class="grp-t">Checkout, CRM &amp; TPS</h3>
+        <div class="co-list" id="coList"></div>
+        </section>
+        <div class="f grp" id="repeatBox">
+          <label class="switch"><input type="checkbox" id="fRepeat" /><i></i><span>Lặp theo tuần</span></label>
+          <div class="repeat" id="repeatFields" hidden>
+            <div class="row2">
+              <label class="f"><span>Buổi bắt đầu</span><input type="number" id="fSess" min="1" max="999" value="1" inputmode="numeric" /></label>
+              <label class="f"><span>Đến ngày</span><input type="text" data-pk="date" id="fUntil" /></label>
+            </div>
+            <div class="f"><span>Các thứ</span><div class="pills" id="fDows"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="sh-foot">
+        <div class="st-info"><span id="fSt"></span><span id="fClash" class="clash"></span></div>
+        <div class="actions">
+          <button type="button" class="btn" id="fDup" hidden>Nhân đôi</button>
+          <button type="button" class="btn danger" id="fDel" hidden>Xóa</button>
+          <button type="button" class="btn" id="fNext">Lưu &amp; thêm</button>
+          <button type="submit" class="btn primary" id="fSave">Lưu ca</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="monthDlg" class="sheet small" aria-label="Chọn tháng">
+    <div class="sh-head"><button type="button" class="icon-btn" id="mdPrev" data-ic="back" aria-label="Năm trước"></button><h2 id="mdYear"></h2><button type="button" class="icon-btn" id="mdNext" data-ic="chev" aria-label="Năm sau"></button></div>
+    <div class="sh-body"><div class="months" id="mdGrid"></div></div>
+  </dialog>
+
+  <dialog id="dupDlg" class="sheet small" aria-labelledby="dupTitle">
+    <form id="dupForm" novalidate>
+      <div class="sh-head"><h2 id="dupTitle">Nhân đôi ca</h2><button type="button" class="icon-btn" id="dupClose" data-ic="close" aria-label="Đóng"></button></div>
+      <div class="sh-body"><label class="f"><span>Ngày bắt đầu</span><input type="text" data-pk="date" id="dupFrom" /></label></div>
+      <div class="sh-foot end"><button type="submit" class="btn primary">Nhân đôi</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDlg" class="sheet small" aria-labelledby="confirmTitle">
+    <div class="sh-head"><h2 id="confirmTitle">Xác nhận</h2></div>
+    <div class="sh-body"><p id="confirmMsg"></p></div>
+    <div class="sh-foot end"><button type="button" class="btn" id="confirmCancel">Hủy</button><button type="button" class="btn primary" id="confirmOk">Đồng ý</button></div>
+  </dialog>
+
+  <dialog id="fltDlg" class="sheet" aria-labelledby="fltTitle">
+    <div class="sh-head"><h2 id="fltTitle">Bộ lọc</h2><button type="button" class="icon-btn" id="fltClose" data-ic="close" aria-label="Đóng"></button></div>
+    <div class="sh-body" id="fltBody"></div>
+    <div class="sh-foot"><button type="button" class="btn" id="fltReset">Xóa lọc</button><button type="button" class="btn primary" id="fltOk">Xong</button></div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/shared/js/core.js"></script>
+  <script src="/main/js/app.js"></script>
+</body>
+</html>

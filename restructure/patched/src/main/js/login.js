@@ -1,0 +1,196 @@
+const qs = new URLSearchParams(location.search);
+const reason = qs.get('r') || '';
+const next = qs.get('next') === 'settings.html' ? 'settings.html' : 'index.html';
+const CODE_RE = /^[a-z0-9._-]{3,30}$/;
+const MFA_ORDER = ['passkey', 'totp', 'recovery'];
+const MFA_LABEL = { passkey: 'Passkey', totp: 'Ứng dụng', recovery: 'Mã dự phòng' };
+let mode = location.hash === '#register' ? 'register' : 'login';
+let step = null;
+
+const REASONS = { lock: LOCK_MSG, expired: 'Phiên đăng nhập đã hết hạn' };
+
+function showError(m) {
+  $('loginError').hidden = !m;
+  $('loginError').textContent = m || '';
+}
+
+const ADMIN_PAGE = '/admin/';
+// admin vào trang quản trị, user vào trang người dùng
+const dest = role => (role === 'admin' ? ADMIN_PAGE : next);
+
+const errText = e => (e instanceof Api.ApiError ? e.message : Fido.msg(e));
+
+function done(res, fallbackCode) {
+  Auth.login(res.code || fallbackCode);
+  markSeen();
+  location.replace(dest(res.role));
+}
+
+function paintPk() {
+  $('pkBox').hidden = !!step || mode === 'register' || !Fido.ok();
+}
+
+function setMode(m) {
+  mode = m;
+  const reg = m === 'register';
+  document.querySelectorAll('#authTabs [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('pin2Box').hidden = !reg;
+  $('pinInput').autocomplete = reg ? 'new-password' : 'current-password';
+  $('btnLogin').textContent = reg ? 'Tạo tài khoản' : 'Đăng nhập';
+  $('loginTitle').textContent = reg ? 'Tạo tài khoản' : 'Bảng Công Giáo Viên';
+  showError('');
+  paintPk();
+  const saved = lsGet('gv_code') || '', cv = $('codeInput').value;
+  if (reg) { if (cv === saved) $('codeInput').value = ''; }
+  else if (!cv) $('codeInput').value = saved;
+  history.replaceState(null, '', location.pathname + location.search + (reg ? '#register' : ''));
+}
+
+function pickMethod(m) {
+  step.method = m;
+  const tabs = $('mfaTabs');
+  tabs.hidden = step.methods.length < 2;
+  tabs.innerHTML = step.methods.map(x => '<button type="button" data-m="' + x + '"' + (x === m ? ' class="on"' : '') + '>' + MFA_LABEL[x] + '</button>').join('');
+  tabs.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { showError(''); pickMethod(b.dataset.m); }; });
+  const pk = m === 'passkey';
+  $('mfaCodeBox').hidden = pk;
+  $('mfaCodeLb').textContent = m === 'recovery' ? 'Mã dự phòng' : 'Mã 6 số';
+  $('mfaCode').value = '';
+  $('mfaCode').inputMode = m === 'recovery' ? 'text' : 'numeric';
+  $('btnLogin').textContent = pk ? 'Dùng passkey' : 'Xác nhận';
+  $('btnLogin').disabled = false;
+  if (!pk) setTimeout(() => $('mfaCode').focus(), 50);
+}
+
+function setStep(s) {
+  step = s;
+  const on = !!s;
+  $('authTabs').hidden = on;
+  $('codeInput').closest('label').hidden = on;
+  $('pinInput').closest('label').hidden = on;
+  $('mfaBox').hidden = !on;
+  $('mfaBack').hidden = !on;
+  if (on) {
+    $('pin2Box').hidden = true;
+    $('loginTitle').textContent = 'Xác thực 2 lớp';
+    paintPk();
+    pickMethod(s.methods[0]);
+  } else {
+    $('mfaCode').value = '';
+    setMode(mode);
+  }
+}
+
+document.querySelectorAll('#authTabs [data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+
+$('pwEye').onclick = () => {
+  const show = $('pinInput').type === 'password';
+  [$('pinInput'), $('pin2Input')].forEach(i => { i.type = show ? 'text' : 'password'; });
+  $('pwEye').innerHTML = ico(show ? 'eyeOff' : 'eye');
+  $('pwEye').setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+};
+
+$('mfaBack').onclick = () => {
+  setStep(null);
+  $('pinInput').value = '';
+  $('pinInput').focus();
+};
+
+async function submitMfa() {
+  const m = step.method, btn = $('btnLogin'), code = $('mfaCode').value.trim();
+  if (m !== 'passkey' && !code) {
+    showError('Vui lòng nhập mã');
+    $('mfaCode').focus();
+    return;
+  }
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Đang kiểm tra...';
+  showError('');
+  try {
+    const body = { token: step.token, method: m };
+    if (m === 'passkey') {
+      const o = await Api.mfaOptions(step.token);
+      body.ctoken = o.token;
+      body.credential = await Fido.get(o.options);
+    } else body.code = code;
+    const res = await Api.mfaVerify(body);
+    done(res, step.code);
+  } catch (err) {
+    if (err.code === 'MFA_EXPIRED') {
+      setStep(null);
+      $('pinInput').value = '';
+      showError(err.message);
+      return;
+    }
+    showError(errText(err));
+    btn.disabled = false;
+    btn.textContent = label;
+    if (m !== 'passkey') $('mfaCode').select();
+  }
+}
+
+$('btnPasskey').innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg><span>Tiếp tục bằng passkey</span>';
+$('btnPasskey').onclick = async () => {
+  const btn = $('btnPasskey');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  showError('');
+  try {
+    const o = await Api.passkeyBegin();
+    const credential = await Fido.get(o.options);
+    const res = await Api.passkeyLogin({ ctoken: o.token, credential });
+    done(res);
+  } catch (err) {
+    showError(errText(err));
+    btn.disabled = false;
+    btn.classList.remove('loading');
+  }
+};
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (step) return submitMfa();
+  const reg = mode === 'register';
+  const code = $('codeInput').value.trim().toLowerCase();
+  const pin = $('pinInput').value.trim();
+  const fail = (m, id) => { showError(m); $(id).focus(); };
+  if (!code) return fail('Vui lòng nhập mã giáo viên', 'codeInput');
+  if (!pin) return fail('Vui lòng nhập mật khẩu', 'pinInput');
+  if (reg) {
+    if (!CODE_RE.test(code)) return fail('Mã giáo viên gồm 3 đến 30 ký tự: chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang', 'codeInput');
+    if (pin.length < 8 || pin.length > 100) return fail('Mật khẩu phải từ 8 đến 100 ký tự', 'pinInput');
+    if (pin !== $('pin2Input').value.trim()) return fail('Mật khẩu nhập lại không khớp', 'pin2Input');
+  }
+  const btn = $('btnLogin'), label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = reg ? 'Đang tạo tài khoản...' : 'Đang kiểm tra...';
+  showError('');
+  try {
+    const res = reg ? await Api.register(code, pin) : await Api.login(code, pin);
+    if (res && res.mfa) {
+      btn.disabled = false;
+      setStep({ token: res.token, code: res.code || code, methods: MFA_ORDER.filter(x => (res.methods || []).includes(x)) });
+      return;
+    }
+    if (reg) {
+      Auth.login(res.code || code);
+      markSeen();
+      location.replace('profile.html');
+      return;
+    }
+    done(res, code);
+  } catch (err) {
+    showError(err.message || (reg ? 'Không tạo được tài khoản' : 'Sai mật khẩu hoặc mã giáo viên'));
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+});
+
+setMode(mode);
+showError(qs.get('m') || REASONS[reason] || '');
+setTimeout(() => ($('codeInput').value ? $('pinInput') : $('codeInput')).focus(), 80);
+
+if (!reason && UID && !lockDue()) {
+  Api.session(true).then(s => { if (s && s.code === UID) location.replace(dest(s.role)); }).catch(() => {});
+}

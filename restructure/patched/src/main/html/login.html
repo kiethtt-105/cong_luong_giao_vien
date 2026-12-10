@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Đăng nhập · Bảng Công Giáo Viên</title>
+  <meta name="author" content="Huỳnh Trần Tuấn Kiệt" />
+  <meta name="copyright" content="© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền." />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#150e11" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <script src="/shared/js/ui.js"></script>
+  <meta name="apple-mobile-web-app-title" content="BCC" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="application-name" content="BCC" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" /></noscript>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/shared/css/app.css" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png" />
+</head>
+<body>
+  <main id="login" class="login">
+    <aside class="login-aside" aria-hidden="true"><img src="/img/logo.svg" alt="" /><b>BCC</b><span>Bảng chấm công &amp; lương giáo viên</span></aside>
+    <form class="login-card" id="loginForm" novalidate>
+      <div class="login-ban"><img src="/img/logo.svg" alt="" class="login-logo" /><h1 id="loginTitle">Bảng Công Giáo Viên</h1></div>
+      <div class="login-body">
+      <div class="seg wide" id="authTabs"><button type="button" data-mode="login" class="on">Đăng nhập</button><button type="button" data-mode="register">Đăng ký</button></div>
+      <label class="f"><span>Mã GV hoặc mã LMS</span><input type="text" id="codeInput" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" /></label>
+      <label class="f"><span>Mật khẩu</span><div class="pw"><input type="password" id="pinInput" autocomplete="current-password" /><button type="button" class="pw-eye" id="pwEye" data-ic="eye" aria-label="Hiện mật khẩu"></button></div></label>
+      <label class="f" id="pin2Box" hidden><span>Nhập lại mật khẩu</span><input type="password" id="pin2Input" autocomplete="new-password" /></label>
+      <div id="mfaBox" hidden>
+        <div class="seg wide" id="mfaTabs"></div>
+        <label class="f" id="mfaCodeBox"><span id="mfaCodeLb">Mã 6 số</span><input type="text" id="mfaCode" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="20" /></label>
+      </div>
+      <p id="loginError" class="login-error" hidden></p>
+      <button type="submit" class="btn primary lg block" id="btnLogin">Đăng nhập</button>
+      <div class="pk-box" id="pkBox" hidden>
+        <div class="or"><span>hoặc</span></div>
+        <button type="button" class="btn lg block" id="btnPasskey"></button>
+      </div>
+      <button type="button" class="btn block" id="mfaBack" hidden>Quay lại</button>
+      <p class="by">Design by <b>Huỳnh Trần Tuấn Kiệt</b><br />© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.</p>
+      </div>
+    </form>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/shared/js/core.js"></script>
+  <script src="/main/js/login.js"></script>
+</body>
+</html>
