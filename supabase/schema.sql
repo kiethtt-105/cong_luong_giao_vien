@@ -13,37 +13,10 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 
+CREATE SCHEMA IF NOT EXISTS "public";
 
 
 ALTER SCHEMA "public" OWNER TO "postgres";
-
-
-CREATE EXTENSION IF NOT EXISTS "pg_stat_statements" WITH SCHEMA "extensions";
-
-
-
-
-
-
-CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA "extensions";
-
-
-
-
-
-
-CREATE EXTENSION IF NOT EXISTS "supabase_vault" WITH SCHEMA "vault";
-
-
-
-
-
-
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA "extensions";
-
-
-
-
 
 
 CREATE OR REPLACE FUNCTION "public"."change_user_code"("p_old" "text", "p_new" "text", "p_totp" "text", "p_rec" "jsonb") RETURNS "void"
@@ -135,6 +108,9 @@ CREATE TABLE IF NOT EXISTS "public"."accounts" (
     "deleted_at" timestamp with time zone,
     "sessions_valid_after" timestamp with time zone,
     "sessions_keep_sid" "text",
+    "email" "text",
+    "email_verified_at" timestamp with time zone,
+    CONSTRAINT "accounts_email_check" CHECK ((("email" IS NULL) OR (("email" = "lower"("email")) AND ("length"("email") <= 254) AND ("email" ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'::"text")))),
     CONSTRAINT "accounts_hash_check" CHECK (("hash" ~ '^scrypt\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$'::"text")),
     CONSTRAINT "accounts_role_check" CHECK (("role" = ANY (ARRAY['user'::"text", 'admin'::"text"]))),
     CONSTRAINT "accounts_status_check" CHECK (("status" = ANY (ARRAY['ACTIVE'::"text", 'DISABLED'::"text"]))),
@@ -236,6 +212,22 @@ CREATE TABLE IF NOT EXISTS "public"."catalog_types" (
 
 
 ALTER TABLE "public"."catalog_types" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."email_codes" (
+    "user_id" "text" NOT NULL,
+    "purpose" "text" NOT NULL,
+    "email" "text" NOT NULL,
+    "code_hash" "text" NOT NULL,
+    "data" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "attempts" integer DEFAULT 0 NOT NULL,
+    "sent_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "expires_at" timestamp with time zone NOT NULL,
+    CONSTRAINT "email_codes_purpose_check" CHECK (("purpose" = ANY (ARRAY['register'::"text", 'reset'::"text", 'mfa'::"text", 'email'::"text"])))
+);
+
+
+ALTER TABLE "public"."email_codes" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."login_fail" (
@@ -384,6 +376,11 @@ ALTER TABLE "public"."visit_log" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENT
 
 
 ALTER TABLE ONLY "public"."accounts"
+    ADD CONSTRAINT "accounts_email_key" UNIQUE ("email") DEFERRABLE INITIALLY DEFERRED;
+
+
+
+ALTER TABLE ONLY "public"."accounts"
     ADD CONSTRAINT "accounts_pkey" PRIMARY KEY ("user_id");
 
 
@@ -420,6 +417,11 @@ ALTER TABLE ONLY "public"."catalog_shifts"
 
 ALTER TABLE ONLY "public"."catalog_types"
     ADD CONSTRAINT "catalog_types_pkey" PRIMARY KEY ("type");
+
+
+
+ALTER TABLE ONLY "public"."email_codes"
+    ADD CONSTRAINT "email_codes_pkey" PRIMARY KEY ("user_id", "purpose");
 
 
 
@@ -574,6 +576,9 @@ ALTER TABLE "public"."catalog_shifts" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."catalog_types" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."email_codes" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."login_fail" ENABLE ROW LEVEL SECURITY;
 
 
@@ -601,162 +606,10 @@ ALTER TABLE "public"."user_sessions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."visit_log" ENABLE ROW LEVEL SECURITY;
 
 
-
-
-ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";
-
-
 REVOKE USAGE ON SCHEMA "public" FROM PUBLIC;
 GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
 GRANT ALL ON SCHEMA "public" TO "service_role";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -777,21 +630,6 @@ GRANT ALL ON FUNCTION "public"."mfa_fail_hit"("p_uid" "text", "p_win_sec" intege
 
 REVOKE ALL ON FUNCTION "public"."touch_updated_at"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."touch_updated_at"() TO "service_role";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -828,6 +666,10 @@ GRANT ALL ON TABLE "public"."catalog_shifts" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."catalog_types" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."email_codes" TO "service_role";
 
 
 
@@ -871,12 +713,6 @@ GRANT ALL ON SEQUENCE "public"."visit_log_id_seq" TO "service_role";
 
 
 
-
-
-
-
-
-
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
 
@@ -889,30 +725,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
