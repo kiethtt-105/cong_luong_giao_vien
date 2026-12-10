@@ -1240,7 +1240,7 @@ function vUp() {
   }).join('') + '</div>';
 }
 
-function vProfile() { return emailCard() + vProfileBody(); }
+function vProfile() { return vProfileBody(); }
 function vProfileBody() {
   const t = today(), now = rankAt(t), h = parseHist();
   const fields = FIELDS.map(([k, l, ty]) => {
@@ -1249,7 +1249,8 @@ function vProfileBody() {
     const lock = LOCK_KEYS.includes(k) && saved;
     const v = !lock && open && Object.hasOwn(cfgDraft, k) ? cfgDraft[k] : saved;
     const ro = lock || !open;
-    return `<label class="f"><span>${l}</span><input data-k="${k}" type="text"${ty === 'date' && open ? ' data-pk="date"' : ''} value="${esc(v)}"${ro ? ' readonly' : ''}${lock ? ' class="ro"' : ''} autocomplete="off" tabindex="${open ? 0 : -1}" /></label>`;
+    const lb = k === 'emailMindx' ? `<span class="lb">${l}${mailBadge()}</span>` : `<span>${l}</span>`;
+    return `<label class="f">${lb}<input data-k="${k}" type="text"${ty === 'date' && open ? ' data-pk="date"' : ''} value="${esc(v)}"${ro ? ' readonly' : ''}${lock ? ' class="ro"' : ''} autocomplete="off" tabindex="${open ? 0 : -1}" /></label>`;
   }).join('');
   const shown = rkPick || now;
   const rankOpts = [...new Set(allRanks().map(r => r.rank))].map(n => `<option value="${esc(n)}"${n === shown ? ' selected' : ''}>${esc(n)}</option>`).join('');
@@ -2781,17 +2782,16 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 /* Xác thực email (trong Hồ sơ): xác thực xong thì khóa, không đổi được */
 var mailSt, mailBusy;
-function emailCard() {
+function mailBadge() {
   if (mailSt === undefined && !mailBusy) {
     mailBusy = true;
     Api.emailStatus().then(s => { mailSt = s; }, () => { mailSt = null; }).then(() => { mailBusy = false; renderAll(); });
   }
   const s = mailSt;
-  const body = s === undefined ? '<p class="hint">Đang tải…</p>'
-    : !s ? '<button type="button" class="btn block" data-mail="reload">Không tải được, thử lại</button>'
-    : s.verified ? `<p><b>${esc(s.email)}</b></p><p class="hint">Email đã xác thực nên không thể đổi.</p>`
-    : '<button type="button" class="btn primary block" data-mail="open">Xác thực email</button>';
-  return `<section class="card" style="grid-column:1/-1"><div class="head"><h3>Email</h3><span class="rk">${s ? (s.verified ? 'Đã xác thực' : 'Chưa xác thực') : ''}</span></div>${body}</section>`;
+  if (s === undefined) return '';
+  if (!s) return '<button type="button" class="btn sm" data-mail="reload">Thử lại</button>';
+  return s.verified ? '<span class="rk ok">Đã xác thực</span>'
+    : '<span class="rk warn">Chưa xác thực</span><button type="button" class="btn sm primary" data-mail="open">Xác thực</button>';
 }
 function mailDialog() {
   const d = document.createElement('dialog');

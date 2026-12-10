@@ -1728,3 +1728,10 @@ dialog.busy[open]{display:flex;align-items:center;gap:12px;padding:18px 22px;bor
 dialog.busy::backdrop{background:rgba(0,0,0,.35)}
 dialog.busy i{width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:busy .8s linear infinite}
 @keyframes busy{to{transform:rotate(360deg)}}
+/* Huy hiệu xác thực ngay trên nhãn Email MindX */
+.f>span.lb{display:flex;align-items:center;gap:8px;min-height:28px}
+.f>span.lb .rk{margin-left:auto;padding:2px 10px;font-size:calc(12px*var(--fs,1))}
+.f>span.lb .rk.ok{background:var(--ok-bg);color:var(--ok)}
+.f>span.lb .rk.warn{background:var(--warn-bg);color:var(--warn)}
+.f>span.lb .rk+.btn{margin-left:0}
+.f>span.lb>.btn:only-child{margin-left:auto}
