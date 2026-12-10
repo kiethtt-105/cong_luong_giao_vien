@@ -1,6 +1,8 @@
-// Gửi mail xác thực và mail cảnh báo bảo mật. Dùng Resend qua REST (không cần cài thêm package).
-// Biến môi trường: RESEND_API_KEY, MAIL_FROM (vd: "BCC <no-reply@ten-mien-cua-ban.com>"), APP_URL (vd: https://bcc.vercel.app)
-// Chưa có RESEND_API_KEY thì chỉ in ra console (tiện chạy local, mã xác thực hiện trong terminal).
+// Gửi mail xác thực và mail cảnh báo bảo mật. Hai cách gửi, ưu tiên theo thứ tự:
+//   1) SMTP (Gmail...): cần SMTP_USER, SMTP_PASS (và package nodemailer). Tùy chọn: SMTP_HOST, SMTP_PORT.
+//   2) Resend qua REST: cần RESEND_API_KEY.
+// Chung: MAIL_FROM (tùy chọn), APP_URL (vd: https://bcc.vercel.app)
+// Không cấu hình gì thì chỉ in ra console (tiện chạy local, mã xác thực hiện trong terminal).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -62,12 +64,27 @@ function render(event, v) {
   return { subject: '[BCC] ' + e.subject, html, text };
 }
 
+let tx = null;
+const smtp = () => tx || (tx = require('nodemailer').createTransport({
+  host: process.env.SMTP_HOST || 'smtp.gmail.com',
+  port: Number(process.env.SMTP_PORT) || 465,
+  secure: (Number(process.env.SMTP_PORT) || 465) === 465,
+  auth: { user: process.env.SMTP_USER, pass: String(process.env.SMTP_PASS || '').replace(/\s+/g, '') },
+  connectionTimeout: 6000, greetingTimeout: 6000, socketTimeout: 8000
+}));
+
 async function send(to, event, vars) {
   const m = render(event, vars);
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    try {
+      await smtp().sendMail({ from: process.env.MAIL_FROM || 'BCC <' + process.env.SMTP_USER + '>', to, subject: m.subject, html: m.html, text: m.text });
+      return true;
+    } catch (e) { console.error('[mail smtp]', e.message); return false; }
+  }
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     // Local: bỏ qua và in mã ra terminal. Trên Vercel: coi là lỗi để không báo "đã gửi" sai sự thật.
-    console.warn('[mail] Chưa có RESEND_API_KEY:', event, '->', to, vars.code ? '(mã ' + vars.code + ')' : '');
+    console.warn('[mail] Chưa cấu hình SMTP hoặc RESEND_API_KEY:', event, '->', to, vars.code && !process.env.VERCEL ? '(mã ' + vars.code + ')' : '');
     return process.env.VERCEL ? false : null;
   }
   const ac = new AbortController();
