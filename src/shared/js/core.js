@@ -819,3 +819,28 @@ document.addEventListener('click', e => {
   if (d.id === 'confirmDlg') $('confirmCancel').click();
   else d.close();
 }, true);
+
+/* Tài khoản admin: nút sang trang quản trị + phím Q */
+(function () {
+  const bar = document.getElementById('tabbar');
+  if (!bar) return;
+  const open = () => location.assign('/admin/');
+  Api.session(true).then(s => {
+    if (!s || s.role !== 'admin') return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'adm-btn';
+    b.title = 'Trang quản trị (Q)';
+    b.innerHTML = '<span>Quản trị</span><kbd class="kh">Q</kbd>';
+    b.onclick = open;
+    document.getElementById('app').appendChild(b);
+    if (matchMedia('(min-width:1024px)').matches) bar.appendChild(b);
+    document.addEventListener('keydown', e => {
+      if (String(e.key).toLowerCase() !== 'q' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const t = e.target;
+      if (document.getElementById('app').hidden || document.querySelector('dialog[open]') || (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) return;
+      e.preventDefault();
+      open();
+    });
+  }).catch(() => {});
+})();

@@ -1240,7 +1240,8 @@ function vUp() {
   }).join('') + '</div>';
 }
 
-function vProfile() {
+function vProfile() { return emailCard() + vProfileBody(); }
+function vProfileBody() {
   const t = today(), now = rankAt(t), h = parseHist();
   const fields = FIELDS.map(([k, l, ty]) => {
     const saved = cfg[k] || '';
@@ -2778,3 +2779,62 @@ document.addEventListener('DOMContentLoaded', () => {
   const v = document.getElementById('view');
   if (v) new MutationObserver(() => { if (!t) t = requestAnimationFrame(label); }).observe(v, { childList: true, subtree: true });
 })();
+/* Xác thực email (trong Hồ sơ): xác thực xong thì khóa, không đổi được */
+var mailSt, mailBusy;
+function emailCard() {
+  if (mailSt === undefined && !mailBusy) {
+    mailBusy = true;
+    Api.emailStatus().then(s => { mailSt = s; }, () => { mailSt = null; }).then(() => { mailBusy = false; renderAll(); });
+  }
+  const s = mailSt;
+  const body = s === undefined ? '<p class="hint">Đang tải…</p>'
+    : !s ? '<button type="button" class="btn block" data-mail="reload">Không tải được, thử lại</button>'
+    : s.verified ? `<p><b>${esc(s.email)}</b></p><p class="hint">Email đã xác thực nên không thể đổi.</p>`
+    : '<button type="button" class="btn primary block" data-mail="open">Xác thực email</button>';
+  return `<section class="card" style="grid-column:1/-1"><div class="head"><h3>Email</h3><span class="rk">${s ? (s.verified ? 'Đã xác thực' : 'Chưa xác thực') : ''}</span></div>${body}</section>`;
+}
+function mailDialog() {
+  const d = document.createElement('dialog');
+  d.className = 'sheet small';
+  d.innerHTML = '<form novalidate><div class="sh-head"><h2>Xác thực email</h2></div><div class="sh-body">'
+    + '<label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" maxlength="254"></label>'
+    + '<label class="f" hidden><span></span><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label></div>'
+    + '<div class="sh-foot end"><button type="button" class="btn">Đóng</button><button type="button" class="btn" hidden>Gửi mã khác</button><button type="submit" class="btn primary">Gửi mã</button></div></form>';
+  const f = d.firstChild, [eBox, cBox] = f.querySelectorAll('label'), [no, again, ok] = f.querySelectorAll('.sh-foot button');
+  let coding = false;
+  const step = to => {
+    coding = !!to;
+    eBox.hidden = coding;
+    cBox.hidden = again.hidden = !coding;
+    if (coding) cBox.firstChild.textContent = 'Mã 6 số gửi tới ' + to;
+    ok.textContent = coding ? 'Xác thực' : 'Gửi mã';
+  };
+  no.onclick = () => d.close();
+  again.onclick = () => step('');
+  d.onclose = () => d.remove();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const email = f.elements.email.value.trim().toLowerCase(), code = f.elements.code.value.replace(/\D/g, '');
+    if (!coding && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return toast('Email không hợp lệ');
+    if (coding && code.length !== 6) return toast('Mã gồm 6 số');
+    const label = ok.textContent;
+    ok.disabled = true;
+    ok.textContent = coding ? 'Đang kiểm tra…' : 'Đang gửi…';
+    try {
+      if (coding) {
+        await Api.verifyEmail(code);
+        mailSt = undefined; d.close(); renderAll(); toast('Đã xác thực email');
+      } else { await Api.sendEmailCode(email); step(email); }
+    } catch (err) { toast(err.message); ok.textContent = label; }
+    ok.disabled = false;
+  };
+  document.body.appendChild(d);
+  if (mailSt && mailSt.pending) step(mailSt.pending);
+  d.showModal();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mail]');
+  if (!b) return;
+  if (b.dataset.mail === 'open') mailDialog();
+  else { mailSt = undefined; renderAll(); }
+});

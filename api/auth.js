@@ -218,9 +218,8 @@ const ACTIONS = {
       if (!last) throw new HttpError(400, 'NO_EMAIL', 'Vui lòng nhập email');
       email = last.email;
     }
-    if (cur.email_verified_at && cur.email === email) throw new HttpError(409, 'EXISTS', 'Email này đã được xác thực');
-    if (cur.email_verified_at && cur.email) await needPw(uid, body.pin);
-    await issueEmailCode(uid, email, cur.email_verified_at ? 'email' : 'register');
+    if (cur.email_verified_at) throw new HttpError(403, 'EMAIL_LOCKED', 'Email đã xác thực, không thể đổi');
+    await issueEmailCode(uid, email, 'register');
     return { email: maskMail(email) };
   }),
 
@@ -228,6 +227,7 @@ const ACTIONS = {
     const uid = req.session.uid;
     const code = String(readBody(req).code || '').replace(/\D/g, '');
     if (code.length !== 6) throw new HttpError(400, 'BAD_CODE', 'Mã gồm 6 số');
+    if ((await accMail(uid)).email_verified_at) throw new HttpError(403, 'EMAIL_LOCKED', 'Email đã xác thực, không thể đổi');
     const row = await pendingRow(uid);
     if (!row || Date.parse(row.expires_at) < Date.now()) throw new HttpError(400, 'CODE_EXPIRED', 'Mã đã hết hạn, hãy gửi mã mới');
     if (row.attempts >= 5) throw new HttpError(429, 'TOO_MANY', 'Nhập sai quá nhiều lần, hãy gửi mã mới');
@@ -295,4 +295,4 @@ module.exports = (req, res) => {
   const h = Object.hasOwn(ACTIONS, a) ? ACTIONS[a] : null;
   if (!h) return res.status(404).json({ ok: false, code: 'NOT_FOUND', error: 'Không tìm thấy' });
   return h(req, res);
-};
+};

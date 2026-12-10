@@ -1719,3 +1719,12 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .cl-it b{flex:none;font-size:calc(13.5px*var(--fs,1))}
 .cl-it span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(13px*var(--fs,1));color:var(--mut)}
 .cl-act{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}
+
+/* Nút Quản trị (chỉ admin) */
+.adm-btn{position:fixed;right:12px;bottom:calc(96px + var(--sb,0px));z-index:39;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--pri);background:var(--card);color:var(--pri);font-weight:600}
+.adm-btn .kh{display:none}
+@media(min-width:1024px){.tabbar button.adm-btn{position:static;order:11;flex:none;flex-direction:row!important;width:auto!important;height:40px!important;margin-left:8px;padding:0 14px!important}.tabbar button.adm-btn .kh{display:inline;position:static}}
+dialog.busy[open]{display:flex;align-items:center;gap:12px;padding:18px 22px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit}
+dialog.busy::backdrop{background:rgba(0,0,0,.35)}
+dialog.busy i{width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:busy .8s linear infinite}
+@keyframes busy{to{transform:rotate(360deg)}}

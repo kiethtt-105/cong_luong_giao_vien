@@ -132,6 +132,7 @@ function askPw(title, msg, ok = 'Xác nhận', danger = false) {
       e.preventDefault();
       const v = $('pwIn').value;
       if (!v) { toast('Nhập mật khẩu hiện tại để tiếp tục', { kind: 'err' }); $('pwIn').focus(); return; }
+      if (devRunning) busy(true);
       fin(v);
     };
     $('pwIn').onkeydown = e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault(); };
@@ -235,9 +236,9 @@ function menuHtml(active) {
   const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
   const em = emailSt ? (emailSt.verified ? ['Đã xong', true] : ['Nên làm', false]) : ['', false];
-  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu') + row('go', 'email', 'info', 'Xác thực email', { badge: em[0], ok: em[1] }))
+  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
-    + grp('Hỗ trợ', row('go', 'keys', 'kbd', 'Phím tắt') + row('go', 'trash', 'trash', 'Thùng rác'))
+    + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
 }
 
@@ -318,12 +319,28 @@ function vDev() {
   return `<div class="card"><div class="head"><h3>Đang đăng nhập</h3><span class="rk">${devList.length} thiết bị</span></div>${items || '<p class="hint">Chưa ghi nhận thiết bị nào.</p>'}</div>` + all;
 }
 
+// Lớp chờ: hiện ngay sau khi nhập mật khẩu để biết máy đang xử lý
+let devRunning = 0;
+function busy(on) {
+  let d = $('busyDlg');
+  if (!on) { if (d && d.open) d.close(); return; }
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'busyDlg';
+    d.className = 'busy';
+    d.innerHTML = '<i></i><span role="status">Đang xử lý, chờ chút…</span>';
+    d.addEventListener('cancel', e => e.preventDefault());
+    document.body.appendChild(d);
+  }
+  if (!d.open) d.showModal();
+}
 async function devDo(b, fn) {
   if (!navigator.onLine) return toast('Đang offline');
   b.disabled = true;
+  devRunning++;
   try { await fn(); }
   catch (e) { if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message); }
-  finally { b.disabled = false; }
+  finally { devRunning--; busy(false); b.disabled = false; }
 }
 
 function renderChrome() {
@@ -344,7 +361,7 @@ function render(top = false) {
   $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, email: vEmail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
   if (cur === 'mfa') afterMfa();
-  if ((cur === 'email' || cur === 'set' || isWide()) && emailSt === null && !emailBusy && !emailErr) loadEmail();
+  if (cur === 'email' && emailSt === null && !emailBusy && !emailErr) loadEmail();
   if ((cur === 'dev' || cur === 'set' || isWide()) && devList === null && !devBusy && !devErr) loadDev();
   window.scrollTo(0, top ? 0 : y);
 }
