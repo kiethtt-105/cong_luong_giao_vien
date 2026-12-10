@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Sắp tới · Bảng Công Giáo Viên</title>
+  <title>Lịch · Bảng Công Giáo Viên</title>
   <meta name="author" content="Huỳnh Trần Tuấn Kiệt" />
   <meta name="copyright" content="© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền." />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
@@ -11,7 +11,7 @@
   <meta name="color-scheme" content="light dark" />
   <script>try{if(!localStorage.getItem("gv_uid"))location.replace("login.html")}catch(e){}</script>
   <script>try{if(sessionStorage.getItem("gv_nav"))document.documentElement.classList.add("nav")}catch(e){}</script>
-  <script src="/shared/js/ui.js"></script>
+  <script src="/shared/ui.js"></script>
   <meta name="apple-mobile-web-app-title" content="BCC" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -22,13 +22,13 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" /></noscript>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/shared/css/app.css" />
+  <link rel="stylesheet" href="/shared/app.css" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" />
   <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png" />
 </head>
-<body data-page="up">
+<body data-page="cal">
   <div id="boot" class="boot"><div class="boot-mark"><img src="/img/logo.svg" alt="" /></div></div>
 
   <div id="app" hidden>
@@ -144,7 +144,7 @@
   </dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/shared/js/core.js"></script>
-  <script src="/main/js/app.js"></script>
+  <script src="/shared/core.js"></script>
+  <script src="/app/app.js"></script>
 </body>
 </html>

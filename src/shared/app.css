@@ -1112,7 +1112,7 @@ html.is-busy::after{opacity:1;transition-delay:.12s;animation:busybar 1s linear 
 @media(min-width:1024px){
   #app{max-width:1400px!important;width:auto!important;margin:60px auto 0!important;padding-left:0!important}
   .tabbar{left:0!important;right:0!important;top:0!important;bottom:auto!important;transform:none!important;width:100%!important;height:60px!important;padding:0 max(20px,calc(50% - 680px))!important;display:flex!important;flex-direction:row!important;align-items:center!important;gap:4px!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:var(--card)!important;box-shadow:none!important}
-  .tabbar::before{order:-2;flex:none;content:'BCC';display:flex;align-items:center;min-height:40px;margin:0 22px 0 0;padding-left:44px;background:url(img/logo.svg) no-repeat left center/34px 34px;font-size:calc(20px*var(--fs,1));font-weight:800;letter-spacing:.04em;color:var(--ink)}
+  .tabbar::before{order:-2;flex:none;content:'BCC';display:flex;align-items:center;min-height:40px;margin:0 22px 0 0;padding-left:44px;background:url(/img/logo.svg) no-repeat left center/34px 34px;font-size:calc(20px*var(--fs,1));font-weight:800;letter-spacing:.04em;color:var(--ink)}
   .tabbar::after{content:none!important}
   .tabbar button,.tabbar button:not(.tab-add){flex:none;flex-direction:row!important;justify-content:center!important;gap:8px!important;width:auto!important;height:40px!important;padding:0 14px!important;border-radius:10px!important;font-size:calc(14px*min(var(--fs,1),1.15))!important;font-weight:600!important;white-space:nowrap;letter-spacing:0}
   .tabbar button:not(.tab-add) span{display:inline!important}
