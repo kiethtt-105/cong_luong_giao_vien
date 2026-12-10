@@ -14,7 +14,7 @@ function showError(m) {
   $('loginError').textContent = m || '';
 }
 
-const ADMIN_PAGE = 'admin.html';
+const ADMIN_PAGE = '/admin/';
 // admin vào trang quản trị, user vào trang người dùng
 const dest = role => (role === 'admin' ? ADMIN_PAGE : next);
 

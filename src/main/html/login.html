@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#150e11" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
-  <script src="js/ui.js"></script>
+  <script src="/shared/js/ui.js"></script>
   <meta name="apple-mobile-web-app-title" content="BCC" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" /></noscript>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/app.css" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/shared/css/app.css" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" />
   <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
@@ -28,9 +28,9 @@
 </head>
 <body>
   <main id="login" class="login">
-    <aside class="login-aside" aria-hidden="true"><img src="img/logo.svg" alt="" /><b>BCC</b><span>Bảng chấm công &amp; lương giáo viên</span></aside>
+    <aside class="login-aside" aria-hidden="true"><img src="/img/logo.svg" alt="" /><b>BCC</b><span>Bảng chấm công &amp; lương giáo viên</span></aside>
     <form class="login-card" id="loginForm" novalidate>
-      <div class="login-ban"><img src="img/logo.svg" alt="" class="login-logo" /><h1 id="loginTitle">Bảng Công Giáo Viên</h1></div>
+      <div class="login-ban"><img src="/img/logo.svg" alt="" class="login-logo" /><h1 id="loginTitle">Bảng Công Giáo Viên</h1></div>
       <div class="login-body">
       <div class="seg wide" id="authTabs"><button type="button" data-mode="login" class="on">Đăng nhập</button><button type="button" data-mode="register">Đăng ký</button></div>
       <label class="f"><span>Mã GV hoặc mã LMS</span><input type="text" id="codeInput" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" /></label>
@@ -53,7 +53,7 @@
   </main>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="js/core.js"></script>
-  <script src="js/login.js"></script>
+  <script src="/shared/js/core.js"></script>
+  <script src="/main/js/login.js"></script>
 </body>
 </html>

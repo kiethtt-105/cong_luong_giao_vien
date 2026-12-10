@@ -1,8 +1,8 @@
-// Sinh các trang tab từ src/index.html (khung chung). Chạy: node tools/gen-pages.js
-// Sửa giao diện khung (dialog, thanh tab...) trong src/index.html rồi chạy lại lệnh này.
+// Sinh các trang tab từ src/main/html/index.html (khung chung). Chạy: node tools/gen-pages.js
+// Sửa giao diện khung (dialog, thanh tab...) trong src/main/html/index.html rồi chạy lại lệnh này.
 const fs = require('fs');
 const path = require('path');
-const SRC = path.join(__dirname, '..', 'src');
+const SRC = path.join(__dirname, '..', 'src', 'main', 'html');
 const tpl = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
 const PAGES = { cal: 'Lịch', up: 'Sắp tới', profile: 'Hồ sơ', recon: 'Đối soát' };
 const clean = tpl.replace(/<body[^>]*>/, '<body data-page="home">');

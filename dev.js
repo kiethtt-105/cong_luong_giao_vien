@@ -28,6 +28,14 @@ const MIME = {
   '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8'
 };
 
+// Giống rewrites trong vercel.json: URL cũ -> file thật trong src/main/html và src/admin/html
+const REWRITES = {
+  '/': '/main/html/index.html',
+  '/admin/': '/admin/html/index.html',
+  '/admin/index.html': '/admin/html/index.html'
+};
+for (const n of ['index', 'cal', 'up', 'profile', 'recon', 'login', 'settings']) REWRITES['/' + n + '.html'] = '/main/html/' + n + '.html';
+
 const notFound = res => { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end('Not found'); };
 
 async function runApi(req, res, u) {
@@ -58,7 +66,8 @@ async function runApi(req, res, u) {
 function serveStatic(res, u) {
   let p;
   try { p = decodeURIComponent(u.pathname); } catch { return notFound(res); }
-  if (p.endsWith('/')) p += 'index.html';
+  if (REWRITES[p]) p = REWRITES[p];
+  else if (p.endsWith('/')) p += 'index.html';
   const file = path.join(SRC, p);
   if (!file.startsWith(SRC + path.sep)) { res.statusCode = 403; return res.end('Forbidden'); }
   fs.readFile(file, (err, buf) => {
