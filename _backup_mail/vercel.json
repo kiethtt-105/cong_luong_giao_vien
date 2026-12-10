@@ -1,0 +1,28 @@
+{
+  "outputDirectory": "src",
+  "redirects": [
+    { "source": "/admin.html", "destination": "/admin/", "permanent": true },
+    { "source": "/admin", "destination": "/admin/", "permanent": true }
+  ],
+  "rewrites": [
+    { "source": "/",                 "destination": "/main/html/index.html" },
+    { "source": "/index.html",       "destination": "/main/html/index.html" },
+    { "source": "/cal.html",         "destination": "/main/html/cal.html" },
+    { "source": "/up.html",          "destination": "/main/html/up.html" },
+    { "source": "/profile.html",     "destination": "/main/html/profile.html" },
+    { "source": "/recon.html",       "destination": "/main/html/recon.html" },
+    { "source": "/login.html",       "destination": "/main/html/login.html" },
+    { "source": "/settings.html",    "destination": "/main/html/settings.html" },
+    { "source": "/admin/",           "destination": "/admin/html/index.html" },
+    { "source": "/admin/index.html", "destination": "/admin/html/index.html" }
+  ],
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 15,
+      "includeFiles": "api/_mail/**"
+    }
+  },
+  "crons": [
+    { "path": "/api/cron", "schedule": "0 20 * * *" }
+  ]
+}

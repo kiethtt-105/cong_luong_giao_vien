@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { route, readBody, HttpError, hashPassword, sessions, loadSettings, getAll, cfg, q, db } = require('./_lib');
 const M = require('./_mfa');
+const Mail = require('./_mail');
 const { sweep, hardDeleteUser, backup, insights } = require('./_ops');
 
 const bad = m => new HttpError(400, 'BAD_REQUEST', m);
@@ -272,7 +273,7 @@ const ACTIONS = {
     }
     const got = await patchAcc('user_id=eq.' + q(id), body);
     if (!got.length) throw bad('Tài khoản không tồn tại hoặc đang nằm trong thùng rác');
-    if (body.status === 'DISABLED') await kick(id);
+    if (body.status === 'DISABLED') { await kick(id); await Mail.notify(null, id, 'disabled'); }
     return true;
   },
 
@@ -282,6 +283,7 @@ const ACTIONS = {
     await db.accSetPass(id, await hashPassword(pw));
     await kick(id, id === me ? ses.sid : '');
     await db.failClear(id).catch(() => {});
+    await Mail.notify(null, id, 'password_reset_admin');
     return { password: pw };
   },
 
@@ -290,6 +292,7 @@ const ACTIONS = {
     await db.sbq('DELETE', 'mfa_totp?user_id=eq.' + q(id), { prefer: 'return=minimal' });
     await db.sbq('DELETE', 'mfa_credentials?user_id=eq.' + q(id), { prefer: 'return=minimal' });
     await M.cleanup(id);
+    await Mail.notify(null, id, 'mfa_off_admin');
     return true;
   },
 
@@ -303,7 +306,9 @@ const ACTIONS = {
     const id = uidOf(b.uid);
     const st = await M.status(id);
     if (!st.totp && !st.passkeys.length) throw bad('Tài khoản này chưa bật xác thực 2 lớp');
-    return { codes: await M.makeRecovery(id) };
+    const codes = await M.makeRecovery(id);
+    await Mail.notify(null, id, 'recovery_regen');
+    return { codes };
   },
 
   userBulk: async (b, me) => {
@@ -318,6 +323,8 @@ const ACTIONS = {
     if (b.op === 'lock' || b.op === 'unlock') {
       const got = await patchAcc(inList, { status: b.op === 'lock' ? 'DISABLED' : 'ACTIVE' });
       if (b.op === 'lock') for (const a of got) await kick(a.user_id);
+      // Khóa hàng loạt: chỉ gửi mail khi số tài khoản nhỏ, tránh treo yêu cầu và vượt giới hạn gửi của nhà cung cấp
+      if (b.op === 'lock' && got.length <= 20) for (const a of got) await Mail.notify(null, a.user_id, 'disabled');
       return { done: got.length };
     }
     if (b.op === 'logout') {

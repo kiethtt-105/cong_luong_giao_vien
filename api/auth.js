@@ -245,6 +245,7 @@ const ACTIONS = {
     }
     await db.sbq('DELETE', 'email_codes?user_id=eq.' + q(uid) + '&purpose=in.(register,email)', { prefer: 'return=minimal' });
     if (prev.email_verified_at && prev.email && prev.email !== row.email) await Mail.notify(req, uid, 'email_changed', { to: prev.email, newEmail: row.email });
+    else if (!prev.email_verified_at) await Mail.notify(req, uid, 'welcome');
     return { email: maskMail(row.email) };
   }),
 
@@ -270,18 +271,20 @@ const ACTIONS = {
     const sid = str(readBody(req).id, 64);
     if (!/^[a-f0-9]{32}$/.test(sid)) throw new HttpError(400, 'BAD_REQUEST', 'Phiên không hợp lệ');
     if (sid === req.session.sid) throw new HttpError(400, 'BAD_REQUEST', 'Dùng nút Đăng xuất để thoát thiết bị này');
-    return { done: await sessions.revokeOne(req.session.uid, sid) };
+    const done = await sessions.revokeOne(req.session.uid, sid);
+    if (done) await Mail.notify(req, req.session.uid, 'sessions_revoked', { scope: 'Một thiết bị vừa bị đăng xuất khỏi tài khoản' });
+    return { done };
   }),
 
   revokeOthers: route(['POST'], async req => {
     const r = await sessions.revokeAll(req.session.uid, req.session.sid);
-    await Mail.notify(req, req.session.uid, 'sessions_revoked');
+    await Mail.notify(req, req.session.uid, 'sessions_revoked', { scope: 'Tất cả thiết bị khác vừa bị đăng xuất khỏi tài khoản' });
     return r;
   }),
 
   revokeAll: route(['POST'], async (req, res) => {
     await sessions.revokeAll(req.session.uid);
-    await Mail.notify(req, req.session.uid, 'sessions_revoked');
+    await Mail.notify(req, req.session.uid, 'sessions_revoked', { scope: 'Mọi thiết bị vừa bị đăng xuất khỏi tài khoản' });
     await session.end(req, res);
     return true;
   })

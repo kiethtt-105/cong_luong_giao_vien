@@ -2,7 +2,8 @@
   "outputDirectory": "src",
   "redirects": [
     { "source": "/admin.html", "destination": "/admin/", "permanent": true },
-    { "source": "/admin", "destination": "/admin/", "permanent": true }
+    { "source": "/admin", "destination": "/admin/", "permanent": true },
+    { "source": "/mail/:path*", "destination": "/", "permanent": false }
   ],
   "rewrites": [
     { "source": "/",                 "destination": "/main/html/index.html" },
@@ -19,7 +20,7 @@
   "functions": {
     "api/*.js": {
       "maxDuration": 15,
-      "includeFiles": "api/_mail/**"
+      "includeFiles": "src/mail/**"
     }
   },
   "crons": [

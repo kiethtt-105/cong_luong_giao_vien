@@ -1,32 +1,35 @@
-// Gửi mail xác thực và mail cảnh báo bảo mật. Hai cách gửi, ưu tiên theo thứ tự:
-//   1) SMTP (Gmail...): cần SMTP_USER, SMTP_PASS (và package nodemailer). Tùy chọn: SMTP_HOST, SMTP_PORT.
-//   2) Resend qua REST: cần RESEND_API_KEY.
-// Chung: MAIL_FROM (tùy chọn), APP_URL (vd: https://bcc.vercel.app)
+// Gửi mail xác thực và mail cảnh báo bảo mật. Template nằm riêng từng file trong src/mail/ (base.html, partials/, <sự-kiện>.html).
+// Hai cách gửi (chọn bằng MAIL_PROVIDER = smtp | resend | auto, mặc định auto):
+//   smtp   : cần SMTP_USER, SMTP_PASS (và package nodemailer). Tùy chọn: SMTP_HOST (mặc định smtp.gmail.com), SMTP_PORT (mặc định 465).
+//   resend : cần RESEND_API_KEY và MAIL_FROM thuộc domain đã xác thực (không có thì chỉ gửi được tới chủ tài khoản Resend).
+//   auto   : thử SMTP trước, lỗi thì thử Resend (chỉ khi cả hai đã cấu hình).
+// Chung: MAIL_FROM (tùy chọn), APP_URL (vd: https://bcc.vercel.app, dùng cho logo và nút trong mail).
 // Không cấu hình gì thì chỉ in ra console (tiện chạy local, mã xác thực hiện trong terminal).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { db, getEnv } = require('./_lib');
 
-const BASE = fs.readFileSync(path.join(__dirname, '_mail', 'base.html'), 'utf8');
+// Thư mục template: src/mail (cần includeFiles trong vercel.json để deploy kèm), lùi về api/_mail nếu có.
+const DIRS = [path.join(process.cwd(), 'src', 'mail'), path.join(__dirname, '..', 'src', 'mail'), path.join(__dirname, '_mail')];
+const DIR = DIRS.find(d => fs.existsSync(path.join(d, 'base.html')));
+const cache = new Map();
+const readT = rel => {
+  if (!DIR) throw new Error('Không tìm thấy thư mục template mail (src/mail)');
+  if (!cache.has(rel)) cache.set(rel, fs.readFileSync(path.join(DIR, rel), 'utf8').replace(/\r/g, ''));
+  return cache.get(rel);
+};
+
 const RED = '#a81019', AMBER = '#b45309';
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const appUrl = () => String(process.env.APP_URL || '').replace(/\/+$/, '');
 
-// Danh sách mail. warn = true: hiện khối "Không phải bạn?" và dùng màu cam.
+// Mỗi sự kiện là một file src/mail/<tên>.html. Ở đây chỉ khai báo biến mặc định.
 const EVENTS = {
-  verify:           { subject: 'Mã xác thực email', title: 'Xác thực email của bạn', intro: v => `Xin chào <b>${esc(v.name)}</b>, nhập mã dưới đây để xác thực email cho tài khoản BCC.`, code: true },
-  login_new:        { subject: 'Đăng nhập mới vào tài khoản', title: 'Có đăng nhập mới', intro: v => `Tài khoản <b>${esc(v.name)}</b> vừa đăng nhập từ một thiết bị.`, details: true, warn: true },
-  password_changed: { subject: 'Mật khẩu đã được đổi', title: 'Mật khẩu đã được đổi', intro: v => `Mật khẩu của tài khoản <b>${esc(v.name)}</b> vừa được thay đổi. Các thiết bị khác đã bị đăng xuất.`, details: true, warn: true },
-  code_changed:     { subject: 'Mã giáo viên đã được đổi', title: 'Mã giáo viên đã được đổi', intro: v => `Mã đăng nhập của bạn đổi từ <b>${esc(v.oldCode)}</b> thành <b>${esc(v.name)}</b>.`, details: true, warn: true },
-  email_changed:    { subject: 'Email tài khoản đã được đổi', title: 'Email tài khoản đã được đổi', intro: v => `Email nhận thông báo của tài khoản <b>${esc(v.name)}</b> vừa đổi sang <b>${esc(v.newEmail)}</b>. Bạn nhận thư này vì đây là email cũ.`, details: true, warn: true },
-  mfa_enabled:      { subject: 'Đã bật xác thực 2 lớp', title: 'Đã bật xác thực 2 lớp', intro: v => `Phương thức <b>${esc(v.method)}</b> vừa được bật cho tài khoản <b>${esc(v.name)}</b>.`, details: true, warn: true },
-  mfa_disabled:     { subject: 'Đã tắt xác thực 2 lớp', title: 'Đã tắt xác thực 2 lớp', intro: v => `Phương thức <b>${esc(v.method)}</b> vừa bị tắt trên tài khoản <b>${esc(v.name)}</b>. Tài khoản của bạn đang kém an toàn hơn.`, details: true, warn: true },
-  recovery_used:    { subject: 'Mã dự phòng đã được dùng', title: 'Một mã dự phòng đã được dùng', intro: v => `Một mã dự phòng vừa dùng để đăng nhập vào <b>${esc(v.name)}</b>.`, details: true, warn: true },
-  recovery_regen:   { subject: 'Đã tạo lại mã dự phòng', title: 'Đã tạo lại mã dự phòng', intro: v => `Bộ mã dự phòng của <b>${esc(v.name)}</b> vừa được tạo mới. Các mã cũ không còn dùng được.`, details: true, warn: true },
-  sessions_revoked: { subject: 'Đã đăng xuất các thiết bị', title: 'Đã đăng xuất các thiết bị khác', intro: v => `Các phiên đăng nhập của <b>${esc(v.name)}</b> vừa bị thu hồi.`, details: true, warn: true },
-  locked:           { subject: 'Nhiều lần đăng nhập sai', title: 'Nhiều lần đăng nhập sai', intro: v => `Tài khoản <b>${esc(v.name)}</b> bị khóa tạm thời vì nhập sai nhiều lần.`, details: true, warn: true },
-  disabled:         { subject: 'Tài khoản đã bị vô hiệu hóa', title: 'Tài khoản đã bị vô hiệu hóa', intro: v => `Tài khoản <b>${esc(v.name)}</b> đã bị quản trị viên vô hiệu hóa. Liên hệ quản trị viên nếu bạn cần hỗ trợ.` }
+  verify: {}, welcome: { btnText: 'Mở BCC', btnPath: '/index.html' }, login_new: {}, locked: {},
+  password_changed: {}, password_reset_admin: {}, code_changed: {}, email_changed: {},
+  mfa_enabled: {}, mfa_disabled: {}, mfa_off_admin: { btnText: 'Mở cài đặt', btnPath: '/settings.html' },
+  recovery_used: {}, recovery_regen: {}, sessions_revoked: { scope: 'Các phiên đăng nhập vừa bị thu hồi' }, disabled: {}
 };
 
 function deviceOf(ua) {
@@ -35,33 +38,39 @@ function deviceOf(ua) {
   const br = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Trình duyệt';
   return br + ' trên ' + os;
 }
+// Không có req (thao tác của admin, hệ thống): chỉ có giờ, không có thiết bị/vị trí để khỏi hiển thị sai.
 function ctxOf(req) {
-  const h = (req && req.headers) || {};
+  const time = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' (GMT+7)';
+  if (!req || !req.headers) return { time };
+  const h = req.headers;
   const dec = v => { try { return decodeURIComponent(v); } catch { return v; } };
   const place = [h['x-vercel-ip-city'], h['x-vercel-ip-country']].filter(Boolean).map(dec).join(', ');
-  return { time: new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }), device: deviceOf(h['user-agent']), place: place || 'Không xác định' };
+  return { time, device: deviceOf(h['user-agent']), place: place || 'Không xác định' };
 }
 
-const row = (k, v) => `<tr><td style="padding:6px 0;font-size:13px;color:#7a6a6e;width:90px;">${esc(k)}</td><td style="padding:6px 0;font-size:14px;color:#2a1a1e;"><b>${esc(v)}</b></td></tr>`;
+// {{> partial}}, {{#if k}}...{{/if}} (không lồng nhau), {{{raw}}}, {{escaped}}
+function fill(tpl, v) {
+  let o = tpl.replace(/\{\{> (\w+)\}\}/g, (_, n) => readT('partials/' + n + '.html'));
+  o = o.replace(/\{\{#if (\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g, (_, k, inner) => (v[k] ? inner : ''));
+  o = o.replace(/\{\{\{(\w+)\}\}\}/g, (_, k) => String(v[k] == null ? '' : v[k]));
+  return o.replace(/\{\{(\w+)\}\}/g, (_, k) => esc(v[k]));
+}
 
-function render(event, v) {
-  const e = EVENTS[event];
-  if (!e) throw new Error('Mail không tồn tại: ' + event);
-  let block = '';
-  if (e.code) {
-    block = `<div style="text-align:center;margin:0 0 12px;"><span style="display:inline-block;padding:14px 26px;background:#fbeff0;border:1px dashed #d9a3a8;border-radius:12px;font-family:Consolas,'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:${RED};">${esc(v.code)}</span></div>`
-      + `<p style="margin:0 0 20px;font-size:13px;color:#7a6a6e;text-align:center;">Mã hết hạn sau <b>${esc(v.expiresMin || 10)} phút</b>.</p>`;
-  } else if (e.details) {
-    block = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;width:100%;background:#faf6f7;border-radius:10px;padding:8px 14px;">${row('Thời gian', v.time)}${row('Thiết bị', v.device)}${row('Vị trí', v.place)}</table>`;
-  }
-  const url = appUrl() + '/settings.html';
-  const warn = e.warn ? `<div style="margin:0 0 20px;padding:14px 16px;background:#fff7ed;border-left:4px solid ${AMBER};border-radius:6px;font-size:13px;line-height:1.6;color:#7c2d12;"><b>Không phải bạn?</b> Hãy đổi mật khẩu và đăng xuất các thiết bị ngay.${appUrl() ? ` <a href="${esc(url)}" style="color:${AMBER};font-weight:600;">Mở cài đặt</a>` : ''}</div>` : '';
-  const note = e.code ? 'Nếu bạn không yêu cầu mã này, hãy bỏ qua email. Không chia sẻ mã với bất kỳ ai, kể cả người tự xưng là quản trị viên.' : 'Thông báo này gửi tự động để bạn nắm được hoạt động trên tài khoản.';
-  const intro = e.intro(v);
-  const map = { title: esc(e.title), preheader: esc(e.code ? 'Mã của bạn là ' + v.code : e.title), accent: e.warn ? AMBER : RED, intro, block, warn, note };
-  const html = BASE.replace(/\{\{(\w+)\}\}/g, (_, k) => (k in map ? map[k] : ''));
-  const text = [e.title, intro.replace(/<[^>]+>/g, ''), e.code ? 'Mã: ' + v.code : e.details ? `Thời gian: ${v.time}\nThiết bị: ${v.device}\nVị trí: ${v.place}` : '', e.warn ? 'Không phải bạn? Hãy đổi mật khẩu và đăng xuất các thiết bị ngay.' : ''].filter(Boolean).join('\n\n');
-  return { subject: '[BCC] ' + e.subject, html, text };
+function render(event, vars = {}) {
+  if (!Object.hasOwn(EVENTS, event)) throw new Error('Mail không tồn tại: ' + event);
+  const raw = readT(event + '.html');
+  const meta = k => ((raw.match(new RegExp('<!--' + k + ': ([\\s\\S]*?)-->')) || [])[1] || '').trim();
+  const def = EVENTS[event];
+  const v = { expiresMin: 10, appUrl: appUrl(), ...def, ...vars };
+  v.accent = meta('tone') === 'warn' ? AMBER : RED;
+  if (def.btnPath) v.btnUrl = v.appUrl + def.btnPath;
+  const body = raw.replace(/<!--[a-z]+: [\s\S]*?-->\n?/g, '');
+  const title = fill(meta('subject'), v);
+  const html = fill(readT('base.html'), { ...v, title, preheader: fill(meta('preheader'), v), content: fill(body, v) });
+  const text = html.replace(/<(style|title)[\s\S]*?<\/\1>/g, '').replace(/<\/td>/g, ': ').replace(/<\/(p|tr|h1|table)>|<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&middot;/g, '·').replace(/&copy;/g, '©').replace(/&#8203;|&zwnj;/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/: \n/g, '\n').split('\n').map(s => s.trim()).filter(Boolean).join('\n');
+  return { subject: '[BCC] ' + title, html, text };
 }
 
 let tx = null;
@@ -73,36 +82,51 @@ const smtp = () => tx || (tx = require('nodemailer').createTransport({
   connectionTimeout: 6000, greetingTimeout: 6000, socketTimeout: 8000
 }));
 
-async function send(to, event, vars) {
-  const m = render(event, vars);
-  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
-    try {
-      await smtp().sendMail({ from: process.env.MAIL_FROM || 'BCC <' + process.env.SMTP_USER + '>', to, subject: m.subject, html: m.html, text: m.text });
-      return true;
-    } catch (e) { console.error('[mail smtp]', e.message); return false; }
-  }
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    // Local: bỏ qua và in mã ra terminal. Trên Vercel: coi là lỗi để không báo "đã gửi" sai sự thật.
-    console.warn('[mail] Chưa cấu hình SMTP hoặc RESEND_API_KEY:', event, '->', to, vars.code && !process.env.VERCEL ? '(mã ' + vars.code + ')' : '');
-    return process.env.VERCEL ? false : null;
-  }
+const viaSmtp = (to, m) => smtp().sendMail({ from: process.env.MAIL_FROM || 'BCC <' + process.env.SMTP_USER + '>', to, subject: m.subject, html: m.html, text: m.text });
+
+async function viaResend(to, m) {
+  if (!process.env.MAIL_FROM) console.warn('[mail] Resend chưa có MAIL_FROM: đang dùng onboarding@resend.dev, chỉ gửi được tới email chủ tài khoản Resend');
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), 6000);
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: ac.signal,
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: process.env.MAIL_FROM || 'BCC <onboarding@resend.dev>', to: [to], subject: m.subject, html: m.html, text: m.text })
     });
-    if (!r.ok) console.error('[mail]', r.status, (await r.text()).slice(0, 200));
-    return r.ok;
+    if (!r.ok) throw new Error('resend ' + r.status + ' ' + (await r.text()).slice(0, 200));
   } finally { clearTimeout(t); }
 }
 
+// Thứ tự thử các cách gửi theo MAIL_PROVIDER và những gì đã cấu hình
+function providers() {
+  const hasS = !!(process.env.SMTP_USER && process.env.SMTP_PASS), hasR = !!process.env.RESEND_API_KEY;
+  const p = String(process.env.MAIL_PROVIDER || 'auto').toLowerCase();
+  const list = [];
+  if (p === 'resend') { if (hasR) list.push(['resend', viaResend]); }
+  else if (p === 'smtp') { if (hasS) list.push(['smtp', viaSmtp]); }
+  else { if (hasS) list.push(['smtp', viaSmtp]); if (hasR) list.push(['resend', viaResend]); }
+  return list;
+}
+
 // send() trả true (đã gửi), null (bỏ qua vì chạy local chưa có key), false (lỗi).
+async function send(to, event, vars = {}) {
+  const m = render(event, vars);
+  const list = providers();
+  if (!list.length) {
+    // Local: bỏ qua và in mã ra terminal. Trên Vercel: coi là lỗi để không báo "đã gửi" sai sự thật.
+    console.warn('[mail] Chưa cấu hình SMTP hoặc RESEND_API_KEY:', event, '->', to, vars.code && !process.env.VERCEL ? '(mã ' + vars.code + ')' : '');
+    return process.env.VERCEL ? false : null;
+  }
+  for (const [name, fn] of list) {
+    try { await fn(to, m); return true; }
+    catch (e) { console.error('[mail ' + name + ']', e.message); }
+  }
+  return false;
+}
+
 // Gửi cho email ĐÃ XÁC THỰC của tài khoản. Không bao giờ ném lỗi để không làm hỏng luồng chính.
-// Phải await trên Vercel, vì tiến trình bị dừng ngay sau khi trả response.
+// req có thể là null (thao tác của admin/hệ thống). Phải await trên Vercel, vì tiến trình bị dừng ngay sau khi trả response.
 async function notify(req, uid, event, vars = {}) {
   try {
     const r = (await db.sbq('GET', 'accounts?select=email,email_verified_at&user_id=eq.' + encodeURIComponent(uid)))[0];

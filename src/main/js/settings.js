@@ -1,5 +1,5 @@
 let cur = 'set', rows = [], ranks = [], savedAt = 0;
-const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', keys: 'Phím tắt' };
+const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Email thông báo', keys: 'Phím tắt' };
 const isWide = () => window.matchMedia('(min-width:1024px)').matches;
 
 let mfa = null, mfaErr = '', mfaSetup = null, mfaCodes = null, mfaPwVal = '';
@@ -140,6 +140,38 @@ function askPw(title, msg, ok = 'Xác nhận', danger = false) {
     $('pwIn').focus();
   });
 }
+/* Email nhận thông báo bảo mật: xem trạng thái, thêm hoặc đổi email, nhập mã xác thực */
+let emailSt = null, emailErr = '', emailBusy = false, emailStep = '';
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+async function loadEmail() {
+  emailBusy = true;
+  emailErr = '';
+  try { emailSt = await Api.emailStatus(); }
+  catch (e) {
+    if (e.code === 'SESSION_EXPIRED') { emailBusy = false; return; }
+    emailErr = e.message || 'Không tải được trạng thái email';
+  }
+  emailBusy = false;
+  if (cur === 'email' || cur === 'set' || isWide()) render();
+}
+function vEmail() {
+  if (emailErr) return `<div class="empty"><b>${esc(emailErr)}</b><button type="button" class="btn" data-act="emailReload">Thử lại</button></div>`;
+  if (emailSt === null) return '<p class="hint more">Đang tải…</p>';
+  const st = emailSt;
+  let h = `<div class="card" style="max-width:560px"><div class="head"><h3>Email nhận thông báo</h3><span class="rk ${st.verified ? 'ok' : 'mut'}">${st.verified ? 'Đã xác thực' : 'Chưa xác thực'}</span></div>`
+    + `<p class="hint">${st.email ? 'Email hiện tại: <b>' + esc(st.email) + '</b>. ' : ''}Cảnh báo bảo mật (đăng nhập mới, đổi mật khẩu, bật hoặc tắt xác thực 2 lớp, ...) chỉ được gửi tới email đã xác thực.</p>`;
+  if (emailStep === 'code') {
+    h += `<p class="hint">Nhập mã 6 số vừa gửi tới ${esc(st.pending || 'email của bạn')}. Kiểm tra cả hộp thư rác.</p>`
+      + `<label class="f"><span>Mã 6 số</span><input type="text" id="emCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></label>`
+      + `<div class="mfa-act"><button type="button" class="btn" data-act="emailResend">Gửi lại mã</button><button type="button" class="btn primary" data-act="emailVerify">Xác thực</button></div>`
+      + `<button type="button" class="btn block" data-act="emailBack" style="margin-top:8px">Dùng email khác</button>`;
+  } else {
+    h += `<label class="f"><span>${st.verified ? 'Đổi sang email khác' : 'Email của bạn'}</span><input type="email" id="emEmail" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" /></label>`
+      + `<button type="button" class="btn primary lg block" data-act="emailSend">Gửi mã xác thực</button>`
+      + (st.pending ? `<button type="button" class="btn block" data-act="emailHave" style="margin-top:8px">Tôi đã có mã gửi tới ${esc(st.pending)}</button>` : '');
+  }
+  return h + '</div>';
+}
 const dispName = () => cfg.hoTen || 'Giáo viên';
 const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
@@ -202,7 +234,8 @@ function menuHtml(active) {
   const row = (act, v, ic, label, o = {}) => `<button type="button" class="${o.cls || ''}${active === v && v ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="mi">${ico(ic)}</span>${label}${o.badge ? `<em class="mfa-b${o.ok ? ' on' : ''}" style="margin-left:auto">${o.badge}</em>` : ''}<span class="chev"${o.badge ? ' style="margin-left:8px"' : ''}>${ico('chev')}</span></button>`;
   const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
-  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
+  const em = emailSt ? (emailSt.verified ? ['Đã xác thực', true] : ['Chưa xác thực', false]) : ['', false];
+  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu') + row('go', 'email', 'info', 'Email thông báo', { badge: em[0], ok: em[1] }))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
     + grp('Hỗ trợ', row('go', 'keys', 'kbd', 'Phím tắt') + row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
@@ -216,7 +249,7 @@ function vSet() {
 
 /* Màn hình rộng: thanh chọn bên trái, nội dung bên phải, bấm mục nào chỉ đổi nội dung, không chuyển trang */
 function vWide() {
-  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
+  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
 }
 
 function vPass() {
@@ -308,9 +341,10 @@ function render(top = false) {
   Dd.close();
   if (isWide() && cur === 'set') cur = 'mfa';
   renderChrome();
-  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, dev: vDev, keys: vKeys })[cur]()) + '</div>';
+  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, email: vEmail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
   if (cur === 'mfa') afterMfa();
+  if ((cur === 'email' || cur === 'set' || isWide()) && emailSt === null && !emailBusy && !emailErr) loadEmail();
   if ((cur === 'dev' || cur === 'set' || isWide()) && devList === null && !devBusy && !devErr) loadDev();
   window.scrollTo(0, top ? 0 : y);
 }
@@ -322,6 +356,7 @@ function go(v, opts = {}) {
   if (v !== 'set' && !opts.pop && was !== v && !isWide()) history.pushState({ v }, '');
   if (v === 'trash' && was !== 'trash') { trashList = null; trashErr = ''; }
   if (v === 'dev' && was !== 'dev') { devList = null; devErr = ''; }
+  if (v === 'email' && was !== 'email') { emailSt = null; emailErr = ''; emailStep = ''; }
   if (v === 'mfa' && was !== 'mfa') { mfaErr = ''; mfaSetup = null; mfaCodes = null; loadMfa(); }
   if (v !== 'mfa') { mfaPwVal = ''; mfaSetup = null; mfaCodes = null; }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -397,6 +432,36 @@ const ACT = {
   },
   mfaCodesDone: () => { mfaCodes = null; render(true); },
   go: b => go(b.dataset.v),
+  emailReload: () => { emailSt = null; emailErr = ''; render(); },
+  emailHave: () => { emailStep = 'code'; render(); },
+  emailBack: () => { emailStep = ''; render(); },
+  emailSend: b => devDo(b, async () => {
+    const v = (($('emEmail') || {}).value || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(v)) return toast('Email không hợp lệ', { kind: 'err' });
+    // Đã có email xác thực thì đổi sang email khác phải nhập mật khẩu
+    let pin;
+    if (emailSt && emailSt.verified) { pin = await askPw('Đổi email', 'Nhập mật khẩu hiện tại để tiếp tục.'); if (!pin) return; }
+    await Api.sendEmailCode(v, pin);
+    emailSt = await Api.emailStatus();
+    emailStep = 'code';
+    render();
+    toast('Đã gửi mã xác thực');
+  }),
+  emailResend: b => devDo(b, async () => {
+    let pin;
+    if (emailSt && emailSt.verified) { pin = await askPw('Gửi lại mã', 'Nhập mật khẩu hiện tại để tiếp tục.'); if (!pin) return; }
+    await Api.sendEmailCode(undefined, pin);
+    toast('Đã gửi lại mã');
+  }),
+  emailVerify: b => devDo(b, async () => {
+    const code = (($('emCode') || {}).value || '').replace(/\D/g, '');
+    if (code.length !== 6) return toast('Mã gồm 6 số', { kind: 'err' });
+    await Api.verifyEmail(code);
+    emailStep = '';
+    emailSt = await Api.emailStatus();
+    render();
+    toast('Đã xác thực email');
+  }),
   devReload: () => { devList = null; devErr = ''; render(); },
   devOne: b => devDo(b, async () => {
     if (!(await showConfirm('Đăng xuất thiết bị này?', 'Đăng xuất thiết bị'))) return;

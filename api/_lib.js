@@ -850,7 +850,11 @@ async function tryPassword(uid, pw) {
   if (acc.found) {
     await failHit(uid);
     const st = await failState(uid);
-    if (st.n > cfg.LOGIN_MAX_FAILS) throw tooMany(st.wait || cfg.LOGIN_WINDOW_MIN);
+    if (st.n > cfg.LOGIN_MAX_FAILS) {
+      // Báo chủ tài khoản đúng một lần khi bắt đầu bị khóa (các lần sau bị chặn ở dòng trên, không tới đây)
+      if (st.n === cfg.LOGIN_MAX_FAILS + 1) await require('./_mail').notify(null, uid, 'locked', { minutes: st.wait || cfg.LOGIN_WINDOW_MIN });
+      throw tooMany(st.wait || cfg.LOGIN_WINDOW_MIN);
+    }
   }
   const ok = (await checkPassword(String(pw || ''), acc.found ? acc.hash : '')) && acc.found;
   if (ok) await failClear(uid).catch(() => {});
