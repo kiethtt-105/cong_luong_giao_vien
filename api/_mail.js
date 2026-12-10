@@ -1,10 +1,6 @@
-// Gửi mail xác thực và mail cảnh báo bảo mật. Template nằm riêng từng file trong src/mail/ (base.html, partials/, <sự-kiện>.html).
-// Hai cách gửi (chọn bằng MAIL_PROVIDER = smtp | resend | auto, mặc định auto):
-//   smtp   : cần SMTP_USER, SMTP_PASS (và package nodemailer). Tùy chọn: SMTP_HOST (mặc định smtp.gmail.com), SMTP_PORT (mặc định 465).
-//   resend : cần RESEND_API_KEY và MAIL_FROM thuộc domain đã xác thực (không có thì chỉ gửi được tới chủ tài khoản Resend).
-//   auto   : thử SMTP trước, lỗi thì thử Resend (chỉ khi cả hai đã cấu hình).
-// Chung: MAIL_FROM (tùy chọn), APP_URL (vd: https://bcc.vercel.app, dùng cho logo và nút trong mail).
-// Không cấu hình gì thì chỉ in ra console (tiện chạy local, mã xác thực hiện trong terminal).
+// Gửi mail xác thực và mail cảnh báo bảo mật qua SMTP (Gmail / Google Workspace...). Template nằm riêng từng file trong src/mail/ (base.html, partials/, <sự-kiện>.html).
+// Cần: SMTP_USER, SMTP_PASS (mật khẩu ứng dụng) và package nodemailer. Tùy chọn: SMTP_HOST (mặc định smtp.gmail.com), SMTP_PORT (mặc định 465), MAIL_FROM, APP_URL (vd: https://bcc.vercel.app, dùng cho logo và nút trong mail).
+// Không cấu hình SMTP thì chỉ in ra console (tiện chạy local, mã xác thực hiện trong terminal).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -82,47 +78,20 @@ const smtp = () => tx || (tx = require('nodemailer').createTransport({
   connectionTimeout: 6000, greetingTimeout: 6000, socketTimeout: 8000
 }));
 
-const viaSmtp = (to, m) => smtp().sendMail({ from: process.env.MAIL_FROM || 'BCC <' + process.env.SMTP_USER + '>', to, subject: m.subject, html: m.html, text: m.text });
-
-async function viaResend(to, m) {
-  if (!process.env.MAIL_FROM) console.warn('[mail] Resend chưa có MAIL_FROM: đang dùng onboarding@resend.dev, chỉ gửi được tới email chủ tài khoản Resend');
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), 6000);
-  try {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST', signal: ac.signal,
-      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.MAIL_FROM || 'BCC <onboarding@resend.dev>', to: [to], subject: m.subject, html: m.html, text: m.text })
-    });
-    if (!r.ok) throw new Error('resend ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  } finally { clearTimeout(t); }
-}
-
-// Thứ tự thử các cách gửi theo MAIL_PROVIDER và những gì đã cấu hình
-function providers() {
-  const hasS = !!(process.env.SMTP_USER && process.env.SMTP_PASS), hasR = !!process.env.RESEND_API_KEY;
-  const p = String(process.env.MAIL_PROVIDER || 'auto').toLowerCase();
-  const list = [];
-  if (p === 'resend') { if (hasR) list.push(['resend', viaResend]); }
-  else if (p === 'smtp') { if (hasS) list.push(['smtp', viaSmtp]); }
-  else { if (hasS) list.push(['smtp', viaSmtp]); if (hasR) list.push(['resend', viaResend]); }
-  return list;
-}
+const configured = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
 
 // send() trả true (đã gửi), null (bỏ qua vì chạy local chưa có key), false (lỗi).
 async function send(to, event, vars = {}) {
   const m = render(event, vars);
-  const list = providers();
-  if (!list.length) {
+  if (!configured()) {
     // Local: bỏ qua và in mã ra terminal. Trên Vercel: coi là lỗi để không báo "đã gửi" sai sự thật.
-    console.warn('[mail] Chưa cấu hình SMTP hoặc RESEND_API_KEY:', event, '->', to, vars.code && !process.env.VERCEL ? '(mã ' + vars.code + ')' : '');
+    console.warn('[mail] Chưa cấu hình SMTP_USER / SMTP_PASS:', event, '->', to, vars.code && !process.env.VERCEL ? '(mã ' + vars.code + ')' : '');
     return process.env.VERCEL ? false : null;
   }
-  for (const [name, fn] of list) {
-    try { await fn(to, m); return true; }
-    catch (e) { console.error('[mail ' + name + ']', e.message); }
-  }
-  return false;
+  try {
+    await smtp().sendMail({ from: process.env.MAIL_FROM || 'BCC <' + process.env.SMTP_USER + '>', to, subject: m.subject, html: m.html, text: m.text });
+    return true;
+  } catch (e) { console.error('[mail smtp]', e.message); return false; }
 }
 
 // Gửi cho email ĐÃ XÁC THỰC của tài khoản. Không bao giờ ném lỗi để không làm hỏng luồng chính.
