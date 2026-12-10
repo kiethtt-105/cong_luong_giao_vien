@@ -9,6 +9,9 @@ const userCode = v => {
   return c;
 };
 
+// Quyền thật của tài khoản: 'admin' hoặc 'user'
+const roleOf = a => (String((a && a.role) || '').toLowerCase() === 'admin' ? 'admin' : 'user');
+
 const newPin = v => {
   const pin = String(v || '');
   if (pin.length < 8 || pin.length > 100) throw new HttpError(400, 'WEAK_PIN', 'Mật khẩu phải từ 8 đến 100 ký tự');
@@ -33,7 +36,7 @@ const ACTIONS = {
     limiter.reset(req);
     const s = await session.start(req, res, code);
     await logVisit(req, code, 'login');
-    return { code, role: 'owner', expiresAt: s.exp };
+    return { code, role: roleOf(acc), expiresAt: s.exp };
   }, { auth: false }),
 
   passkeyBegin: route(['POST'], async req => {
@@ -53,7 +56,7 @@ const ACTIONS = {
     limiter.reset(req);
     const s = await session.start(req, res, uid);
     await logVisit(req, uid, 'login');
-    return { code: uid, role: 'owner', expiresAt: s.exp };
+    return { code: uid, role: roleOf(acc), expiresAt: s.exp };
   }, { auth: false }),
 
   mfaOptions: route(['POST'], async req => {
@@ -86,7 +89,7 @@ const ACTIONS = {
     await db.failClear(uid).catch(() => {});
     const s = await session.start(req, res, uid);
     await logVisit(req, uid, 'login');
-    return { code: uid, role: 'owner', expiresAt: s.exp };
+    return { code: uid, role: roleOf(acc), expiresAt: s.exp };
   }, { auth: false }),
 
   register: route(['POST'], async (req, res) => {
@@ -101,7 +104,7 @@ const ACTIONS = {
     await db.accCreate(code, hash);
     const s = await session.start(req, res, code);
     await logVisit(req, code, 'register');
-    return { code, role: 'owner', expiresAt: s.exp };
+    return { code, role: 'user', expiresAt: s.exp };
   }, { auth: false }),
 
   password: route(['POST'], async req => {
@@ -138,7 +141,7 @@ const ACTIONS = {
     const s = await session.start(req, res, code);
     await sessions.revokeAll(code, s.sid).catch(e => console.error('[revoke]', e.detail || e.message));
     await logVisit(req, code, 'rename');
-    return { code, role: 'owner', expiresAt: s.exp, recoveryLost: mfa.lost };
+    return { code, role: roleOf(await db.accInfo(code)), expiresAt: s.exp, recoveryLost: mfa.lost };
   }),
 
   logout: route(['POST'], async (req, res) => {
@@ -146,7 +149,7 @@ const ACTIONS = {
     return true;
   }, { auth: false }),
 
-  session: route(['GET'], async req => ({ expiresAt: req.session.exp, code: req.session.uid })),
+  session: route(['GET'], async req => ({ expiresAt: req.session.exp, code: req.session.uid, role: roleOf(await db.accInfo(req.session.uid)) })),
 
   sessions: route(['GET'], async req => sessions.list(req.session.uid, req.session.sid)),
 
@@ -171,4 +174,4 @@ module.exports = (req, res) => {
   const h = Object.hasOwn(ACTIONS, a) ? ACTIONS[a] : null;
   if (!h) return res.status(404).json({ ok: false, code: 'NOT_FOUND', error: 'Không tìm thấy' });
   return h(req, res);
-};
+};

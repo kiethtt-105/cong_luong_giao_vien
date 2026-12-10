@@ -14,12 +14,16 @@ function showError(m) {
   $('loginError').textContent = m || '';
 }
 
+const ADMIN_PAGE = 'admin.html';
+// admin vào trang quản trị, user vào trang người dùng
+const dest = role => (role === 'admin' ? ADMIN_PAGE : next);
+
 const errText = e => (e instanceof Api.ApiError ? e.message : Fido.msg(e));
 
-function done(code) {
-  Auth.login(code);
+function done(res, fallbackCode) {
+  Auth.login(res.code || fallbackCode);
   markSeen();
-  location.replace(next);
+  location.replace(dest(res.role));
 }
 
 function paintPk() {
@@ -111,7 +115,7 @@ async function submitMfa() {
       body.credential = await Fido.get(o.options);
     } else body.code = code;
     const res = await Api.mfaVerify(body);
-    done(res.code || step.code);
+    done(res, step.code);
   } catch (err) {
     if (err.code === 'MFA_EXPIRED') {
       setStep(null);
@@ -136,7 +140,7 @@ $('btnPasskey').onclick = async () => {
     const o = await Api.passkeyBegin();
     const credential = await Fido.get(o.options);
     const res = await Api.passkeyLogin({ ctoken: o.token, credential });
-    done(res.code);
+    done(res);
   } catch (err) {
     showError(errText(err));
     btn.disabled = false;
@@ -169,9 +173,13 @@ $('loginForm').addEventListener('submit', async e => {
       setStep({ token: res.token, code: res.code || code, methods: MFA_ORDER.filter(x => (res.methods || []).includes(x)) });
       return;
     }
-    Auth.login(res.code || code);
-    markSeen();
-    location.replace(reg ? 'profile.html' : next);
+    if (reg) {
+      Auth.login(res.code || code);
+      markSeen();
+      location.replace('profile.html');
+      return;
+    }
+    done(res, code);
   } catch (err) {
     showError(err.message || (reg ? 'Không tạo được tài khoản' : 'Sai mật khẩu hoặc mã giáo viên'));
     btn.disabled = false;
@@ -184,5 +192,5 @@ showError(qs.get('m') || REASONS[reason] || '');
 setTimeout(() => ($('codeInput').value ? $('pinInput') : $('codeInput')).focus(), 80);
 
 if (!reason && UID && !lockDue()) {
-  Api.session(true).then(s => { if (s && s.code === UID) location.replace(next); }).catch(() => {});
+  Api.session(true).then(s => { if (s && s.code === UID) location.replace(dest(s.role)); }).catch(() => {});
 }
