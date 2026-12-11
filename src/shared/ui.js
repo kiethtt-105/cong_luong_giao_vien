@@ -6,7 +6,7 @@ var GV_FIXED = {
   font: "default",     // "default" (Lexend) | "system" | "be" (Be Vietnam Pro) | "serif"
   accent: "red",       // "red" | "blue" | "teal" | "violet"
   density: "normal",   // "normal" | "compact" | "roomy"
-  hideSalary: true,    // tự ẩn lương khi rời app
+  hideSalary: false,   // (không còn dùng) lương chỉ ẩn/hiện khi bấm nút mắt hoặc phím S
   lockMin: 0           // khóa khi quay lại sau N phút: 0 (tắt) | 1 | 5 | 15
 };
 if (GV_FIXED.theme === "dark" || GV_FIXED.theme === "light") document.documentElement.setAttribute("data-theme", GV_FIXED.theme);

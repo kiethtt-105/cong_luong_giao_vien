@@ -664,7 +664,7 @@ function item(r) {
   const url = safeUrl(r.link);
   const fut = r.date > today();
   const exp = calcSalary(r);
-  const warn = exp && exp !== r.salary ? `<span class="warn" title="Lương đã lưu khác đơn giá theo rank">!</span>` : '';
+  const warn = '';
   const shiftTxt = r.shift && r.shift.replace(/\s/g, '') !== (r.start || '') + '-' + (r.end || '') ? r.shift : '';
   const sub = [shiftTxt, r.classCode, r.students ? r.students + ' HV' : '', coStat(r)].filter(Boolean).join(' · ');
   return `<div class="it${r.cancel ? ' is-cancel' : ''}${sel.has(r.id) ? ' picked' : ''}${isOpened(r) ? ' opened' : ''}" data-id="${esc(r.id)}" style="--th:${hue(r.type)}">
@@ -684,7 +684,7 @@ function item(r) {
 function cvShift(r) {
   const url = safeUrl(r.link), fut = r.date > today();
   const exp = calcSalary(r);
-  const warn = exp && exp !== r.salary ? '<span class="warn" title="Lương đã lưu khác đơn giá theo rank">!</span>' : '';
+  const warn = '';
   const shiftTxt = r.shift && r.shift.replace(/\s/g, '') !== (r.start || '') + '-' + (r.end || '') ? r.shift : '';
   const f = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
   const cls = r.classCode ? esc(r.classCode) + (url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : '') : (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : '');
@@ -780,7 +780,7 @@ const byTps = (a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCo
 function tRow(r) {
   const url = safeUrl(r.link);
   const exp = calcSalary(r);
-  const warn = exp && exp !== r.salary ? `<span class="warn" title="Lương đã lưu khác đơn giá theo rank">!</span>` : '';
+  const warn = '';
   return `<tr class="rw${r.cancel ? ' is-cancel' : ''}${sel.has(r.id) ? ' picked' : ''}${isOpened(r) ? ' opened' : ''}" data-id="${esc(r.id)}">`
     + `<td class="c ic-c"><span class="pick-box" role="checkbox" aria-checked="${sel.has(r.id)}" aria-label="Chọn ca">${ico('check')}</span></td>`
     + `<td class="tm">${esc(r.start) || '—'} ${fmtFull(r.date)}${rsHtml(r.id)}</td>`
@@ -829,7 +829,7 @@ function showRowInfo(id) {
   const paintSal = () => {
     const tx = $('infoSalTx'), bt = $('infoSalBtn');
     if (!tx) return;
-    tx.textContent = salOn ? money(r.salary) + (exp && exp !== r.salary ? '  ·  theo đơn giá: ' + money(exp) : '') : MASK;
+    tx.textContent = salOn ? money(r.salary) : MASK;
     bt.innerHTML = ico(salOn ? 'eye' : 'eyeOff');
     bt.setAttribute('aria-label', salOn ? 'Ẩn lương' : 'Xem lương');
   };
@@ -2614,7 +2614,6 @@ Api.onExpired(() => gotoLogin('expired'));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     markSeen();
-    if (showSal && GVUI.get('gv_hide') !== '0') { showSal = false; saveSal(); renderAll(); }
     return;
   }
   if (openedId) {
