@@ -561,16 +561,6 @@ function kbButton() {
   b.innerHTML = ico('kbd') + '<span>Phím tắt</span><kbd class="kh on">?</kbd>';
   b.onclick = showKeys;
   bar.appendChild(b);
-  if (!matchMedia('(hover:hover) and (min-width:1024px)').matches) return;
-  let seen = '1';
-  try { seen = localStorage.getItem('gv_kbhint'); } catch {}
-  if (seen) return;
-  setTimeout(() => {
-    const app = document.getElementById('app');
-    if (!app || app.hidden) return;
-    try { localStorage.setItem('gv_kbhint', '1'); } catch {}
-    toast('Mẹo: bấm ? hoặc nút Phím tắt ở thanh trên cùng', { ms: 7000 });
-  }, 3000);
 }
 function keyFootHint() {
   document.querySelectorAll('.pg-by .kb-hint').forEach(el => { if (el.previousSibling && el.previousSibling.nodeName === 'BR') el.previousSibling.remove(); el.remove(); });

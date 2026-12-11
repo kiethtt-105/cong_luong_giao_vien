@@ -240,6 +240,8 @@ $('loginForm').addEventListener('submit', async e => {
     }
     if (reg) {
       Auth.login(res.code || code);
+      // Nhớ email vừa đăng ký để trang Hồ sơ hiện sẵn (kể cả khi bấm "Để sau")
+      lsSet('gv_regmail:' + (res.code || code), $('emailInput').value.trim().toLowerCase());
       markSeen();
       btn.disabled = false;
       btn.textContent = label;

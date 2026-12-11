@@ -39,9 +39,8 @@ const setRules = a => {
 const ruleOf = t => (RULES || DEFAULT_RULES)[String(t || '').trim().toUpperCase()] || {};
 const DOW_PILLS = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [0, 'CN']];
 const FIELDS = [
-  ['maLms', 'Mã giáo viên (LMS)'],
   ['hoTen', 'Họ và tên'],
-  ['username', 'Username'],
+  ['username', 'Mã giáo viên (LMS)'],
   ['emailMindx', 'Email MindX'],
   ['emailCaNhan', 'Email cá nhân'],
   ['chiNhanh', 'Chi nhánh'],
@@ -1248,7 +1247,7 @@ function vProfile() { return vProfileBody(); }
 function vProfileBody() {
   const t = today(), now = rankAt(t), h = parseHist();
   const fields = FIELDS.map(([k, l, ty]) => {
-    const saved = cfg[k] || (k === 'username' ? UID : k === 'emailMindx' && mailSt && mailSt.email ? mailSt.email : '');
+    const saved = cfg[k] || (k === 'username' ? UID : k === 'emailMindx' ? (mailSt && (mailSt.email || mailSt.pending)) || lsGet(uk('gv_regmail')) || '' : '');
     const open = pfOpen();
     const lock = LOCK_KEYS.includes(k) && saved;
     const v = !lock && open && Object.hasOwn(cfgDraft, k) ? cfgDraft[k] : saved;

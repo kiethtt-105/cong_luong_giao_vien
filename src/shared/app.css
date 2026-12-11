@@ -1795,3 +1795,6 @@ input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;
 .login-switch[hidden],.login-switch .on{display:none}
 .login-switch button{padding:6px;font-size:calc(14px*var(--fs,1));color:var(--mut)}
 .login-switch b{color:var(--pri)}
+
+/* Nhãn "Chưa xác thực": không dính kiểu chấm tròn 16px của .warn */
+.f>span.lb .rk{display:inline-block;width:auto;height:auto;white-space:nowrap}
