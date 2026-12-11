@@ -587,6 +587,7 @@ const ACT = {
     b.disabled = true;
     try {
       const out = await Api.restoreShifts([r.id]);
+      lsDel(uk('gv_pulled'));
       trashList = trashList.filter(x => x.id !== r.id);
       const { deletedAt, ...shift } = r;
       shift.updatedAt = (out && out.stamps && out.stamps[r.id]) || '';

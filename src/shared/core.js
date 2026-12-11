@@ -906,7 +906,12 @@ document.addEventListener('click', e => {
   const bar = document.getElementById('tabbar');
   if (!bar || location.pathname.startsWith('/admin')) return; // đang ở trang quản trị thì không tạo nút Quản trị
   const open = () => { window.open('/admin/', '_blank', 'noopener'); };
-  Api.session(true).then(s => {
+  // Nhớ quyền trong phiên của tab để không hỏi máy chủ mỗi lần chuyển trang
+  const key = 'gv_role:' + UID;
+  let role = '';
+  try { role = sessionStorage.getItem(key) || ''; } catch {}
+  (role ? Promise.resolve({ role }) : Api.session(true)).then(s => {
+    try { if (s && s.role) sessionStorage.setItem(key, s.role); } catch {}
     if (!s || s.role !== 'admin') return;
     const b = document.createElement('button');
     b.type = 'button';

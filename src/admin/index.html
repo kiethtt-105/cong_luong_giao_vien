@@ -290,7 +290,15 @@
     });
   }
 
+  /* Bộ nhớ tạm 5 phút (chỉ trong RAM, F5 là mất): chuyển thẻ không gọi lại máy chủ.
+     Mọi thao tác ghi đều xóa bộ nhớ này để không thấy số liệu cũ. */
+  const READS = new Set(['users', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'catalog', 'shifts', 'shiftSearch', 'feedbackList']);
+  const memo = new Map();
   async function api(action, body) {
+    const read = READS.has(action), key = action + JSON.stringify(body || {});
+    const hit = read && memo.get(key);
+    if (hit && Date.now() - hit.at < 300000) return JSON.parse(hit.json);
+    if (!read && action !== 'health' && action !== 'userSessions') memo.clear();
     sync('busy', 'Đang xử lý');
     try {
       const r = await fetch('/api/admin', {
@@ -307,6 +315,8 @@
       }
       if (!j || !j.ok) throw new Error((j && j.error) || 'Lỗi không xác định');
       sync('ok', 'Đã đồng bộ');
+      if (read) memo.set(key, { at: Date.now(), json: JSON.stringify(j.data === undefined ? null : j.data) });
+      else if (action !== 'health' && action !== 'userSessions') memo.clear();
       return j.data;
     } catch (e) {
       if (e.message !== 'forbidden' && e.message !== 'Phiên đã hết hạn') sync('err', 'Lỗi');
@@ -1204,6 +1214,11 @@
     if (k) b.title = (b.textContent.trim() || b.dataset.t) + ' (' + k + ')';
   });
   $('goApp').title = 'Về ứng dụng (A)';
+  // Bấm chấm đồng bộ (hoặc nút Tải lại) để lấy số liệu mới ngay
+  $('sync').title = 'Tải lại từ máy chủ (R)';
+  $('sync').style.cursor = 'pointer';
+  $('sync').onclick = () => { memo.clear(); show(tab); };
+  document.addEventListener('click', e => { if (e.target.closest('[data-d="reload"]')) memo.clear(); }, true);
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const t = e.target;
@@ -1212,7 +1227,7 @@
     const k = normKey(e);
     if (!k) return;
     if (ADM_KEYS[k]) { e.preventDefault(); show(ADM_KEYS[k]); }
-    else if (k === 'R') { e.preventDefault(); show(tab); }
+    else if (k === 'R') { e.preventDefault(); memo.clear(); show(tab); }
     else if (k === 'A') { e.preventDefault(); location.href = '/index.html'; }
     else if (k === 'F') { const q = $('q') || $('dbQ') || $('lgWho'); if (q) { e.preventDefault(); q.focus(); q.select(); } }
   });

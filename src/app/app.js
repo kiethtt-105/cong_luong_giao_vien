@@ -158,7 +158,7 @@ function loadCache() {
     KEYS = d.keys || {};
     // buộc lần tải kế tiếp gán lại toàn bộ dữ liệu từ máy chủ
     lastSig = '';
-    lastPullAt = 0;
+    lastPullAt = Number(lsGet(uk('gv_pulled'))) || 0; // giữ mốc tải gần nhất khi chuyển trang
     lastSyncAt = d.savedAt || 0;
     return true;
   } catch {
@@ -377,6 +377,7 @@ async function pull() {
     }
     const sig = JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys, d.types, d.rankVersions]);
     lastPullAt = lastSyncAt = Date.now();
+    lsSet(uk('gv_pulled'), String(lastPullAt));
     flushShifts();
     if (sig === lastSig && !queue.length) { setSync('ok'); return true; }
     lastSig = sig;
@@ -409,7 +410,8 @@ async function pull() {
 let loading = null;
 function loadAll(force = false) {
   if (!rows.length && loadCache()) renderAll();
-  if (!force && rows.length && !queue.length && Date.now() - lastPullAt < 45000) { setSync('ok'); return Promise.resolve(); }
+  // Dữ liệu còn mới (dưới 5 phút) thì dùng bản trong máy. Trang Hồ sơ cần hồ sơ đầy đủ nên vẫn tải.
+  if (!force && rows.length && !queue.length && (cfgReady || document.body.dataset.page !== 'profile') && Date.now() - lastPullAt < 300000) { setSync('ok'); return Promise.resolve(); }
   if (loading) return loading;
   loading = (async () => {
     try {
@@ -2722,7 +2724,7 @@ document.addEventListener('visibilitychange', () => {
   if (!$('app').hidden && lockDue()) { gotoLogin('lock'); return; }
   markSeen();
   ping();
-  if (!$('app').hidden && Date.now() - lastPullAt > 120000) loadAll();
+  if (!$('app').hidden && Date.now() - lastPullAt > 300000) loadAll();
 });
 setInterval(() => { if (!document.hidden) ping(); }, 5 * 60 * 1000);
 setInterval(() => { if (!document.hidden && !$('app').hidden) markSeen(); }, 20000);
@@ -2821,7 +2823,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
-    if (!UID || !navigator.onLine || document.hidden) return;
+    if (!UID || !navigator.onLine || document.hidden || lsGet('gv_mfa_' + UID)) return;
     Api.mfa('status').then(v => { if (v && Array.isArray(v.passkeys)) lsSet('gv_mfa_' + UID, JSON.stringify(v)); }).catch(() => {});
   }, 3000);
 });
