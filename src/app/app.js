@@ -39,10 +39,9 @@ const setRules = a => {
 const ruleOf = t => (RULES || DEFAULT_RULES)[String(t || '').trim().toUpperCase()] || {};
 const DOW_PILLS = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [0, 'CN']];
 const FIELDS = [
+  ['maLms', 'Mã giáo viên (LMS)'],
   ['hoTen', 'Họ và tên'],
-  ['username', 'Mã giáo viên (LMS)'],
   ['emailMindx', 'Email MindX'],
-  ['emailCaNhan', 'Email cá nhân'],
   ['chiNhanh', 'Chi nhánh'],
   ['khoi', 'Khối'],
   ['viTri', 'Vị trí'],
@@ -980,7 +979,7 @@ function tsData(onlyChk, withSal) {
   const line = (name, g) => [name, g.n, fmtSt(g.h), ...(withSal ? [g.s] : [])];
   const sum = Object.keys(by).sort().map(k => line(k, by[k]));
   sum.push(line('Tổng cộng', { n: list.length, h: list.reduce((a, r) => a + hours(r), 0), s: sumSal(list) }));
-  const info = [['Giáo viên', cfg.hoTen || UID], ['Mã', cfg.username || cfg.maLms || UID], ['Kỳ', monthLabel(month)], ['Phạm vi', onlyChk ? 'Chỉ ca đã check' : 'Tất cả ca'], ['Ngày xuất', fmtFull(today())]];
+  const info = [['Giáo viên', cfg.hoTen || UID], ['Mã', cfg.maLms || UID], ['Kỳ', monthLabel(month)], ['Phạm vi', onlyChk ? 'Chỉ ca đã check' : 'Tất cả ca'], ['Ngày xuất', fmtFull(today())]];
   return { list, head, body, sumHead, sum, info };
 }
 function tsCsv(d) {
@@ -1102,7 +1101,7 @@ function vHome() {
   const typeOpts = '<option value="">Tất cả dữ liệu</option>' + TYPES.map(t => `<option value="${esc(t)}"${flt.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const tab = (act, v, ic, label, on) => `<button type="button" class="ptab${on ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ico(ic)}${label}</button>`;
   return '<div class="tps">'
-    + `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(String(nm).trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.username || cfg.maLms || UID)}</span></div><button type="button" class="btn sm pf-up" data-act="rkReload">Cập nhật</button></div>`
+    + `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(String(nm).trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.maLms || UID)}</span></div><button type="button" class="btn sm pf-up" data-act="rkReload">Cập nhật</button></div>`
     + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}${tab('closeOpen', '', 'check', 'Chốt công', false)}${tab('tsOpen', '', 'list', 'Xuất bảng công', false)}</div>`
     + periodBar(monthLabel(month), { today: 'Tháng này' }).replace('class="period"', 'class="period pf-period"') + '</div></section>'
     + '<section class="next" id="nx" hidden></section>'
@@ -1247,7 +1246,7 @@ function vProfile() { return vProfileBody(); }
 function vProfileBody() {
   const t = today(), now = rankAt(t), h = parseHist();
   const fields = FIELDS.map(([k, l, ty]) => {
-    const saved = cfg[k] || (k === 'username' ? UID : k === 'emailMindx' ? (mailSt && (mailSt.email || mailSt.pending)) || lsGet(uk('gv_regmail')) || '' : '');
+    const saved = cfg[k] || (k === 'maLms' ? UID : k === 'emailMindx' ? (mailSt && (mailSt.email || mailSt.pending)) || lsGet(uk('gv_regmail')) || '' : '');
     const open = pfOpen();
     const lock = LOCK_KEYS.includes(k) && saved;
     const v = !lock && open && Object.hasOwn(cfgDraft, k) ? cfgDraft[k] : saved;
