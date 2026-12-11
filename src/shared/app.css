@@ -1798,3 +1798,10 @@ input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;
 
 /* Nhãn "Chưa xác thực": không dính kiểu chấm tròn 16px của .warn */
 .f>span.lb .rk{display:inline-block;width:auto;height:auto;white-space:nowrap}
+
+/* Đếm ngược hạn mã xác thực */
+.vf-time{margin:10px 0 12px}
+.vf-track{height:4px;border-radius:99px;background:var(--seg);overflow:hidden}
+.vf-track i{display:block;height:100%;background:var(--pri);transition:width 1s linear}
+.vf-time p{margin-top:6px;font-size:calc(13px*var(--fs,1));color:var(--mut);text-align:center;font-variant-numeric:tabular-nums}
+#vfResend:disabled{opacity:.45;cursor:not-allowed}

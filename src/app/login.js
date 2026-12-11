@@ -119,6 +119,24 @@ $('mfaBack').onclick = () => {
   $('pinInput').focus();
 };
 
+// Đếm ngược hạn mã: nút "Gửi lại mã" chỉ bật khi mã đã hết hạn
+const CODE_TTL = 300; // giây, phải khớp hạn mã trên máy chủ
+let vfTimer = 0;
+function countdown() {
+  clearInterval(vfTimer);
+  const end = Date.now() + CODE_TTL * 1000;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    $('vfTime').textContent = left ? 'Mã hết hạn sau ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Mã đã hết hạn, hãy gửi lại mã';
+    $('vfBar').style.width = (left / CODE_TTL * 100) + '%';
+    $('vfResend').disabled = left > 0;
+    if (!left) clearInterval(vfTimer);
+  };
+  $('vfTimeBox').hidden = false;
+  tick();
+  vfTimer = setInterval(tick, 1000);
+}
+
 function setVerify(v, sent) {
   vf = v;
   $('authTabs').hidden = true;
@@ -132,6 +150,7 @@ function setVerify(v, sent) {
   $('btnLogin').textContent = 'Xác thực';
   $('vfMsg').textContent = (sent ? 'Đã gửi mã 6 số tới ' : 'Chưa gửi được mã tới ') + v.email + (sent ? '. Kiểm tra cả hộp thư rác.' : '. Bấm "Gửi lại mã".');
   paintPk();
+  if (sent) countdown(); // gửi lỗi thì để nút gửi lại bấm được ngay
   setTimeout(() => $('vfCode').focus(), 50);
 }
 
@@ -163,9 +182,7 @@ $('vfResend').onclick = async () => {
   try {
     await Api.sendEmailCode();
     $('vfMsg').textContent = 'Đã gửi lại mã tới ' + vf.email + '.';
-    let n = 60;
-    const tick = () => { b.textContent = n > 0 ? 'Gửi lại mã (' + n-- + 's)' : 'Gửi lại mã'; if (n >= 0) setTimeout(tick, 1000); else b.disabled = false; };
-    tick();
+    countdown();
   } catch (err) {
     showError(errText(err));
     b.disabled = false;
