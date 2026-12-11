@@ -1259,44 +1259,6 @@ const parseDateAny = (s, y) => {
 };
 const numOf = v => Number(String(v ?? '').replace(/[^\d]/g, '')) || 0;
 
-function parseHr(text, y) {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 2) throw new Error('Cần dán cả dòng tiêu đề và ít nhất 1 dòng dữ liệu');
-  const sep = lines[0].includes('\t') ? '\t' : lines[0].includes(';') ? ';' : ',';
-  const cells = l => l.split(sep).map(x => x.trim().replace(/^"|"$/g, ''));
-  const head = cells(lines[0]).map(normS), used = new Set(), idx = {};
-  ['date', 'start', 'end', 'time', 'bu', 'type', 'salary'].forEach(k => {
-    idx[k] = head.findIndex((h, i) => !used.has(i) && RC.aliases[k].some(a => h === a || h.includes(a)));
-    if (idx[k] >= 0) used.add(idx[k]);
-  });
-  if (idx.date < 0) throw new Error('Không thấy cột ngày');
-  return lines.slice(1).map(l => {
-    const c = cells(l), date = parseDateAny(c[idx.date], y);
-    if (!date) return null;
-    const t = idx.start >= 0 ? { start: parseOne(c[idx.start]), end: idx.end >= 0 ? parseOne(c[idx.end]) : '' } : idx.time >= 0 ? parseTime(c[idx.time]) : null;
-    return { date, start: t ? t.start : '', end: t ? t.end : '', bu: idx.bu >= 0 ? c[idx.bu] : '', type: idx.type >= 0 ? c[idx.type] : '', salary: idx.salary >= 0 ? numOf(c[idx.salary]) : 0 };
-  }).filter(Boolean);
-}
-
-function compareHr(hr) {
-  if (!hr.length) return [];
-  const dates = hr.map(h => h.date).sort(), lo = dates[0], hi = dates[dates.length - 1];
-  const pool = rows.filter(r => r.date >= lo && r.date <= hi), used = new Set(), out = [];
-  hr.forEach(h => {
-    const cand = pool.filter(r => !used.has(r.id) && r.date === h.date);
-    const m = h.start ? cand.find(r => r.start === h.start) || cand.find(r => r.start && Math.abs(toMin(r.start) - toMin(h.start)) <= RC.timeToleranceMin) : (cand.length === 1 ? cand[0] : null);
-    if (!m) return out.push({ s: 'hr', h, why: ['HR có, sổ chưa có'] });
-    used.add(m.id);
-    const why = [];
-    if (h.end && m.end && h.end !== m.end) why.push('Giờ kết thúc: HR ' + h.end + ' ≠ ' + m.end);
-    if (h.bu && m.bu && !normS(h.bu).includes(normS(m.bu)) && !normS(m.bu).includes(normS(h.bu))) why.push('Cơ sở: HR ' + h.bu + ' ≠ ' + m.bu);
-    if (h.salary && Math.abs(h.salary - m.salary) > RC.salaryTolerance) why.push('Lương: HR ' + h.salary.toLocaleString('vi-VN') + ' ≠ ' + m.salary.toLocaleString('vi-VN'));
-    out.push({ s: why.length ? 'diff' : 'ok', h, m, why });
-  });
-  pool.filter(r => !used.has(r.id)).forEach(m => out.push({ s: 'mine', h: { date: m.date, start: m.start, end: m.end, bu: m.bu }, m, why: [m.cancel ? 'Ca cancel, HR không tính' : 'Sổ có, HR chưa tính'] }));
-  return out.sort((a, b) => a.h.date.localeCompare(b.h.date) || (a.h.start || '').localeCompare(b.h.start || ''));
-}
-
 const TPS_HEAD = /^\s*(\d{1,2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/;
 const tpsState = s => { const v = String(s).trim().toLowerCase(); return /^(checked|đã xác nhận)$/.test(v) ? 'checked' : /^(unchecked|chưa xác nhận)$/.test(v) ? 'unchecked' : ''; };
 function parseTps(text) {
@@ -1323,6 +1285,49 @@ function parseTps(text) {
   }).filter(Boolean);
 }
 
+// ---- Mail HR: bảng tab-separated, cột "Slot time" là chuỗi Date của JS (đã theo giờ VN, đọc thẳng chữ, không đổi múi giờ)
+const HR_MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const HR_SLOT = /([A-Za-z]{3})\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?/;
+function parseHrMail(text) {
+  const lines = text.split(/\r?\n/);
+  const hi = lines.findIndex(l => /slot\s*time|centre\s*shortname/i.test(l));
+  const split = l => (l.includes('\t') ? l.split('\t') : l.split(/\s{2,}/)).map(x => x.trim());
+  const head = hi >= 0 ? split(lines[hi]).map(x => x.toLowerCase()) : [];
+  const at = (def, ...names) => { const i = head.findIndex(h => names.some(n => h === n || (n.length > 5 && h.includes(n)))); return i >= 0 ? i : def; };
+  const ix = {
+    bu: at(1, 'centre shortname', 'centre'), kind: at(2, 'type'), lop: at(3, 'class name'),
+    role: at(7, 'class role/office hour type', 'class role'), status: at(8, 'status'), slot: at(9, 'slot time'),
+    dur: at(10, 'slot duration'), stu: at(11, 'student count'), total: at(14, 'total')
+  };
+  return lines.slice(hi + 1).map(l => {
+    const c = split(l), m = (c[ix.slot] || '').match(HR_SLOT) || l.match(HR_SLOT);
+    const mo = m && HR_MON[m[2].toLowerCase()];
+    if (!mo) return null;
+    const role = c[ix.role] || '', st = String(c[ix.status] || '').trim().toLowerCase();
+    const kind = String(c[ix.kind] || '').toUpperCase();
+    return {
+      date: m[4] + '-' + pad(mo) + '-' + pad(m[3]), start: hmS(m[5], m[6]), end: '',
+      kind: kind === 'CLASS' || kind === 'OFFICE_HOURS' ? kind : (normS(role) === 'ta' || normS(role) === 'lec' ? 'CLASS' : 'OFFICE_HOURS'),
+      role, lop: c[ix.lop] || (normS(role) === 'fixed' ? 'Trực trải nghiệm' : ''), bu: c[ix.bu] || '',
+      students: Number(c[ix.stu]) || 0, cong: Number(String(c[ix.dur] || '').replace(',', '.')) || 0,
+      tps: st === 'checked' ? 'checked' : st ? 'unchecked' : '', salary: numOf(c[ix.total]), salTxt: ''
+    };
+  }).filter(Boolean);
+}
+
+// Tự nhận dạng nguồn dữ liệu đã dán: 'hr' (mail HR) | 'tps' | ''
+let rcSrc = '';
+const rcNm = () => (rcSrc === 'hr' ? 'Mail HR' : 'TPS');
+function rcDetect(t) {
+  if (/slot\s*time|centre\s*shortname|teacher\s*email/i.test(t) || (/GMT[+-]\d{4}/.test(t) && HR_SLOT.test(t))) return 'hr';
+  return t.split(/\r?\n/).some(l => TPS_HEAD.test(l)) ? 'tps' : '';
+}
+function rcRead() {
+  const src = rcDetect(hrText);
+  rcTps = src === 'hr' ? parseHrMail(hrText) : src === 'tps' ? parseTps(hrText) : [];
+  rcSrc = rcTps.length ? src : '';
+  return rcTps;
+}
 const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
 const rcMonths = () => [...new Set(rcResult.map(x => x.h.date.slice(0, 7)))].sort();
 
@@ -1333,7 +1338,7 @@ function compareTps(list) {
   list.forEach(h => {
     const same = pool.filter(r => !used.has(r.id) && r.date === h.date && r.start === h.start);
     const m = same.find(r => normS(r.type) === normS(h.role) && (normS(h.role) === 'fixed' || normS(r.classCode) === normS(h.lop))) || same[0];
-    if (!m) return out.push({ s: 'hr', h, bad: {}, alt: {}, why: ['TPS có, sổ chưa có ca này'] });
+    if (!m) return out.push({ s: 'hr', h, bad: {}, alt: {}, why: [rcNm() + ' có, sổ chưa có ca này'] });
     used.add(m.id);
     h.end = m.end;
     const why = [], bad = {}, alt = {};
@@ -1347,11 +1352,11 @@ function compareTps(list) {
     if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', 'Sai công', String(c).replace('.', ','));
     if (h.salary && h.salary !== m.salary) flag('salary', 'Sai lương', mny(m.salary));
     if (m.cancel) why.push('Sổ đang đánh dấu Cancel');
-    if (h.tps === 'unchecked') why.push('TPS chưa check');
+    if (h.tps === 'unchecked') why.push(rcNm() + ' chưa check');
     out.push({ s: why.length ? 'diff' : 'ok', h, m, bad, alt, why });
   });
   pool.filter(r => !used.has(r.id) && r.date <= today()).forEach(m => out.push({
-    s: 'mine', m, bad: {}, alt: {}, why: [m.cancel ? 'Ca cancel, TPS không có' : 'Sổ có, TPS chưa có'],
+    s: 'mine', m, bad: {}, alt: {}, why: [m.cancel ? 'Ca cancel, ' + rcNm() + ' không có' : 'Sổ có, ' + rcNm() + ' chưa có'],
     h: { date: m.date, start: m.start, end: m.end, kind: kindOf(m), role: roleOf(m), lop: ohOf(m), bu: m.bu, students: m.cancel ? 0 : Number(m.students) || 0, cong: Math.round(stOf(m.start, m.end) * 10) / 10, tps: '', salary: m.salary, salTxt: '' }
   }));
   return out.sort((a, b) => b.h.date.localeCompare(a.h.date) || (b.h.start || '').localeCompare(a.h.start || ''));
@@ -1384,7 +1389,7 @@ function rcPatch(x, cols) {
 function rcApply(items) {
   const list = items.map(it => rcPatch(it.x, it.cols)).filter(Boolean);
   if (!list.length) { toast('Không có gì để sửa (lương ca Fixed tự tính theo công thức)', { kind: 'info' }); return; }
-  commitRows(list, 'Đã sửa ' + list.length + ' ca theo TPS');
+  commitRows(list, 'Đã sửa ' + list.length + ' ca theo ' + rcNm());
   rcResult = compareTps(rcTps);
   const okIds = new Set(rcOkIds());
   const ids = list.map(r => r.id).filter(id => okIds.has(id));
@@ -1413,7 +1418,7 @@ const csvCell = v => {
 function rcCsv() {
   const bad = rcResult.filter(x => x.s && x.s !== 'ok');
   if (!bad.length) return toast('Không có dòng lệch nào để xuất', { kind: 'info' });
-  const head = ['Ngày', 'Bắt đầu', 'Kết thúc', 'Loại', 'Vai trò', 'Lớp/OH', 'Cơ sở', 'Số học viên', 'Công', 'Lương TPS', 'Lương sổ', 'Chênh lệch (TPS - sổ)', 'Kết quả', 'Giá trị trong sổ', 'Chi tiết'];
+  const head = ['Ngày', 'Bắt đầu', 'Kết thúc', 'Loại', 'Vai trò', 'Lớp/OH', 'Cơ sở', 'Số học viên', 'Công', 'Lương ' + rcNm(), 'Lương sổ', 'Chênh lệch (' + rcNm() + ' - sổ)', 'Kết quả', 'Giá trị trong sổ', 'Chi tiết'];
   const lines = bad.map(x => {
     const h = x.h, m = x.m;
     const ts = x.s === 'mine' ? 0 : h.salary || 0, ms = m ? m.salary || 0 : 0;
@@ -1424,9 +1429,9 @@ function rcCsv() {
   });
   const t = rcMoney();
   lines.push([]);
-  lines.push(['Tổng TPS', '', '', '', '', '', '', '', '', t.tps, '', '', '', '', '']);
+  lines.push(['Tổng ' + rcNm(), '', '', '', '', '', '', '', '', t.tps, '', '', '', '', '']);
   lines.push(['Tổng sổ', '', '', '', '', '', '', '', '', '', t.mine, '', '', '', '']);
-  lines.push(['Chênh lệch (TPS - sổ)', '', '', '', '', '', '', '', '', '', '', t.d, '', '', '']);
+  lines.push(['Chênh lệch (' + rcNm() + ' - sổ)', '', '', '', '', '', '', '', '', '', '', t.d, '', '', '']);
   const csv = '\ufeff' + [head, ...lines].map(r => r.map(csvCell).join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
@@ -1443,7 +1448,7 @@ const RC_BADGE = { ok: ['s-ok', 'Khớp'], diff: ['s-diff', 'Chưa khớp'], hr:
 
 function rcRowHtml(x) {
   const h = x.h, b = x.bad || {}, alt = x.alt || {};
-  const c = (k, v, cls = '') => (b[k] ? `<td class="${cls} x">${v}<small>sổ: ${esc(alt[k])}</small>${x.m ? `<button type="button" class="rc-fix" data-act="rcFix" data-id="${esc(x.m.id)}" data-k="${k}">Sửa theo TPS</button>` : ''}</td>` : `<td class="${cls}">${v}</td>`);
+  const c = (k, v, cls = '') => (b[k] ? `<td class="${cls} x">${v}<small>sổ: ${esc(alt[k])}</small>${x.m ? `<button type="button" class="rc-fix" data-act="rcFix" data-id="${esc(x.m.id)}" data-k="${k}">Sửa theo ${rcNm()}</button>` : ''}</td>` : `<td class="${cls}">${v}</td>`);
   const cur = x.m && findRow(x.m.id);
   const editBtn = x.s && x.s !== 'ok'
     ? (cur ? `<button type="button" class="btn sm rc-edit" data-act="rcOpen" data-id="${esc(cur.id)}">Sửa ca</button>`
@@ -1453,16 +1458,10 @@ function rcRowHtml(x) {
   return `<tr class="${x.s ? 'r-' + x.s : ''}"><td class="tm">${esc(h.start)} ${fmtFull(h.date)}</td><td>${esc(h.kind)}</td>${c('role', esc(h.role))}${c('lop', esc(h.lop))}${c('bu', esc(h.bu) || '—')}${c('students', h.students, 'c')}${c('cong', String(h.cong).replace('.', ','), 'c')}${c('salary', h.salary ? mny(h.salary) : esc(h.salTxt || '—'), 'sal')}<td class="c">${tpsCell}</td>${x.s ? `<td class="rc-res">${res}</td>` : ''}</tr>`;
 }
 
-function legacyHtml() {
-  const cnt = k => rcResult.filter(x => x.s === k).length;
-  const items = rcResult.map(x => `<div class="rc-item"><div class="top"><span>${fmtDate(x.h.date)}</span><span>${esc(x.h.start)}${x.h.end ? ' – ' + esc(x.h.end) : ''}</span><span class="badge ${RC_BADGE[x.s][0]}">${RC_BADGE[x.s][1]}</span></div><div class="why">${[x.h.bu, ...x.why].filter(Boolean).map(esc).join(' · ')}</div></div>`).join('');
-  return `<div class="card"><div class="rc-sum"><b class="s-ok">Khớp ${cnt('ok')}</b><b class="s-diff">Chưa khớp ${cnt('diff')}</b><b class="s-hr">Thiếu ${cnt('hr')}</b><b class="s-mine">Thừa ${cnt('mine')}</b></div>${items}</div>`;
-}
-
 function fillRc() {
   const el = $('rcOut');
   if (!el) return;
-  if (!rcTps.length) { el.innerHTML = rcResult.length ? legacyHtml() : ''; return; }
+  if (!rcTps.length) { el.innerHTML = ''; return; }
   const cmp = rcResult.length > 0;
   const cnt = k => rcResult.filter(x => x.s === k).length;
   const list = cmp ? rcResult.filter(x => !rcFilter || x.s === rcFilter) : rcTps.map(h => ({ s: '', h, bad: {}, alt: {}, why: [] }));
@@ -1476,31 +1475,22 @@ function fillRc() {
   let money$ = '';
   if (cmp && rcTps.length) {
     const t = rcMoney(), sg = t.d > 0 ? '+' : t.d < 0 ? '−' : '';
-    money$ = `<div class="rc-money"><div><span>Tổng TPS</span><b>${mny(t.tps)}</b></div><div><span>Tổng sổ</span><b>${mny(t.mine)}</b></div><div class="${t.d ? 'bad' : 'ok'}"><span>Chênh lệch (TPS − sổ)</span><b>${t.d ? sg : ''}${mny(Math.abs(t.d))}</b></div>`
-      + (rcResult.some(x => x.m && Object.keys(x.bad || {}).length) ? '<button type="button" class="btn sm primary" data-act="rcFixAll">Sửa ' + rcResult.filter(x => x.m && Object.keys(x.bad || {}).length).length + ' ca lệch theo TPS</button>' : '')
+    money$ = `<div class="rc-money"><div><span>Tổng ${rcNm()}</span><b>${mny(t.tps)}</b></div><div><span>Tổng sổ</span><b>${mny(t.mine)}</b></div><div class="${t.d ? 'bad' : 'ok'}"><span>Chênh lệch (${rcNm()} − sổ)</span><b>${t.d ? sg : ''}${mny(Math.abs(t.d))}</b></div>`
+      + (rcResult.some(x => x.m && Object.keys(x.bad || {}).length) ? '<button type="button" class="btn sm primary" data-act="rcFixAll">Sửa ' + rcResult.filter(x => x.m && Object.keys(x.bad || {}).length).length + ' ca lệch theo ' + rcNm() + '</button>' : '')
       + (rcResult.some(x => x.s && x.s !== 'ok') ? '<button type="button" class="btn sm" data-act="rcCsv">Xuất CSV dòng lệch</button>' : '') + '</div>';
   }
   const chips = cmp ? '<div class="chips">' + [['', 'Tất cả', rcResult.length], ['ok', 'Khớp', cnt('ok')], ['diff', 'Chưa khớp', cnt('diff')], ['hr', 'Thiếu ở sổ', cnt('hr')], ['mine', 'Thừa ở sổ', cnt('mine')]]
     .map(([v, l, n]) => `<button type="button" class="chip${rcFilter === v ? ' on' : ''}" data-act="rcF" data-v="${v}">${l} · ${n}</button>`).join('') + '</div>' : '';
-  el.innerHTML = `<section class="tps-card"><div class="tps-head"><div><h2>${cmp ? 'Kết quả đối soát' : 'Dữ liệu đã dán từ TPS'}</h2><p>${rcTps.length} dòng${cmp ? ' · ô đỏ là ô không khớp, "sổ" là giá trị đang có trong sổ' : ''}</p></div></div>${done}${money$}${chips}`
-    + `<div class="tps-scroll"><table class="tps-tbl rc-tbl"><thead><tr><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Students</th><th class="c">Công</th><th>Lương</th><th class="c">TPS</th>${cmp ? '<th>Kết quả</th>' : ''}</tr></thead><tbody>${list.map(rcRowHtml).join('') || `<tr><td colspan="10" class="c">Không có dòng nào</td></tr>`}</tbody></table></div></section>`;
-}
-
-const TPS_COLS = ['Thời gian', 'Loại', 'Vai trò', 'Lớp/OH', 'Cơ sở', 'Students', 'Công', 'Lương', 'Trạng thái'];
-const TPS_SAMPLE = ['14:00 29/11/2026', 'OFFICE_HOURS', 'Fixed', 'Trực trải nghiệm', '01TK', '2', '3', '••••••', 'Đã xác nhận'];
-function rcGuide() {
-  return '<div class="rc-guide"><ol class="rc-steps"><li>Vào TPS, mở <b>Kiểm tra công &amp; lương</b>, chọn tháng cần đối soát.</li>'
-    + '<li>Bôi đen bảng <b>từ dòng tiêu đề đến dòng cuối</b>, rồi copy.</li>'
-    + '<li>Dán vào ô bên dưới.Sau đó bấm "So sánh &amp; check"</li></ol>'
-    + '<div class="rc-sample" aria-label="Ví dụ bảng cần dán"><table><thead><tr>' + TPS_COLS.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody><tr>' + TPS_SAMPLE.map(c => `<td>${esc(c)}</td>`).join('') + '</tr></tbody></table><span class="rc-sample-tag"></span></div></div>';
+  el.innerHTML = `<section class="tps-card"><div class="tps-head"><div><h2>${cmp ? 'Kết quả đối soát' : 'Dữ liệu đã dán từ ' + rcNm()}</h2><p>${rcTps.length} dòng${cmp ? ' · ô đỏ là ô không khớp, "sổ" là giá trị đang có trong sổ' : ''}</p></div></div>${done}${money$}${chips}`
+    + `<div class="tps-scroll"><table class="tps-tbl rc-tbl"><thead><tr><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Students</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th>${cmp ? '<th>Kết quả</th>' : ''}</tr></thead><tbody>${list.map(rcRowHtml).join('') || `<tr><td colspan="10" class="c">Không có dòng nào</td></tr>`}</tbody></table></div></section>`;
 }
 
 function vRecon() {
+  const folded = rcTps.length && !rcEdit;
   return '<div class="tps"><div class="rc-grid">'
-    + `<section class="card"><div class="head"><h3>Dán bảng công từ TPS</h3></div>`
-    + (rcTps.length && !rcEdit ? '' : rcGuide())
-    + `<label class="f" ${rcTps.length && !rcEdit ? 'hidden' : ''}><span>Dữ liệu TPS</span><textarea id="rcText" class="rc-text" placeholder="${esc(TPS_COLS.join('\t') + '\n' + TPS_SAMPLE.join('\t'))}">${esc(hrText)}</textarea></label>`
-    + (rcTps.length && !rcEdit ? `<div class="rc-fold"><span>Đã đọc <b>${rcTps.length}</b> dòng từ TPS</span><button type="button" class="btn sm" data-act="rcEdit">Xem/sửa văn bản</button><button type="button" class="btn sm" data-act="rcClear">Dán lại</button></div>` : '')
+    + `<section class="card">`
+    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu">${esc(hrText)}</textarea></label>`
+    + (folded ? `<div class="rc-fold"><span>Đã đọc <b>${rcTps.length}</b> dòng từ ${rcNm()}</span><button type="button" class="btn sm" data-act="rcEdit">Xem/sửa văn bản</button><button type="button" class="btn sm" data-act="rcClear">Dán lại</button></div>` : '')
     + `<div class="rc-actions"><button type="button" class="btn lg" data-act="rcPaste">Dán từ clipboard</button><button type="button" class="btn primary lg" data-act="rcRun">So sánh &amp; check</button>${rcOkIds().length ? `<button type="button" class="btn lg" data-act="rcCheck">Check ${rcOkIds().length} ca khớp</button>` : ''}</div></section>`
     + '</div><div id="rcOut"></div></div>';
 }
@@ -2297,20 +2287,15 @@ const ACT = {
   rcRun: () => {
     hrText = $('rcText').value;
     rcEdit = false;
-    try {
-      rcTps = /OFFICE_HOURS|CLASS/.test(hrText) ? parseTps(hrText) : [];
-      rcFilter = '';
-      rcResult = rcTps.length ? compareTps(rcTps) : compareHr(parseHr(hrText, rcYm.slice(0, 4)));
-      if (!rcResult.length) toast('Không đọc được dòng dữ liệu nào');
-      else if (rcTps.length) {
-        const ids = rcOkIds();
-        if (ids.length) setChecked(ids, true);
-        const n = k => rcResult.filter(x => x.s === k).length;
-        toast('Đã check ' + ids.length + ' ca · Chưa khớp ' + n('diff') + ' · Thiếu ở sổ ' + n('hr') + ' · Thừa ở sổ ' + n('mine'), { ms: 5000 });
-      }
-    } catch (er) {
-      rcResult = [];
-      toast(er.message, { ms: 4500 });
+    rcFilter = '';
+    rcRead();
+    rcResult = rcTps.length ? compareTps(rcTps) : [];
+    if (!rcTps.length) toast('Không nhận dạng được dữ liệu. Hãy dán bảng từ TPS hoặc mail HR, gồm cả dòng tiêu đề', { ms: 4500 });
+    else {
+      const ids = rcOkIds();
+      if (ids.length) setChecked(ids, true);
+      const n = k => rcResult.filter(x => x.s === k).length;
+      toast(rcNm() + ': đã check ' + ids.length + ' ca · Chưa khớp ' + n('diff') + ' · Thiếu ở sổ ' + n('hr') + ' · Thừa ở sổ ' + n('mine'), { ms: 5000 });
     }
     $('rcText').blur();
     renderAll();
@@ -2343,11 +2328,11 @@ const ACT = {
   rcFixAll: async () => {
     const items = rcResult.filter(x => x.m && Object.keys(x.bad || {}).length).map(x => ({ x, cols: Object.keys(x.bad) }));
     if (!items.length) return;
-    if (!(await showConfirm('Sửa ' + items.length + ' ca trong sổ theo dữ liệu TPS? Giá trị ở các cột đang lệch sẽ bị thay bằng giá trị của TPS.', 'Sửa tất cả'))) return;
+    if (!(await showConfirm('Sửa ' + items.length + ' ca trong sổ theo dữ liệu ' + rcNm() + '? Giá trị ở các cột đang lệch sẽ bị thay bằng giá trị của ' + rcNm() + '.', 'Sửa tất cả'))) return;
     rcApply(items);
   },
   rcEdit: () => { rcEdit = true; renderAll(); const t = $('rcText'); if (t) t.focus(); },
-  rcClear: () => { hrText = ''; rcTps = []; rcResult = []; rcFilter = ''; rcEdit = true; renderAll(); const t = $('rcText'); if (t) t.focus(); },
+  rcClear: () => { hrText = ''; rcTps = []; rcSrc = ''; rcResult = []; rcFilter = ''; rcEdit = true; renderAll(); const t = $('rcText'); if (t) t.focus(); },
   rcCheck: () => {
     const ids = rcOkIds();
     if (ids.length) { setChecked(ids, true); toast('Đã check ' + ids.length + ' ca khớp'); }
@@ -2358,7 +2343,7 @@ const ACT = {
     const ids = rows.filter(r => set.has(r.date.slice(0, 7)) && !r.check).map(r => r.id);
     if (!ids.length) return;
     const bad = rcResult.filter(x => x.s !== 'ok').length;
-    if (!(await showConfirm('Check ' + ids.length + ' ca còn lại trong sổ của ' + [...set].map(monthLabel).join(', ') + (bad ? ' (còn ' + bad + ' dòng chưa khớp với TPS)' : '') + '?', 'Check tất cả'))) return;
+    if (!(await showConfirm('Check ' + ids.length + ' ca còn lại trong sổ của ' + [...set].map(monthLabel).join(', ') + (bad ? ' (còn ' + bad + ' dòng chưa khớp với ' + rcNm() + ')' : '') + '?', 'Check tất cả'))) return;
     setChecked(ids, true);
     toast('Đã check ' + ids.length + ' ca');
   },
@@ -2461,18 +2446,18 @@ document.addEventListener('paste', e => {
   if (!t || t.id !== 'rcText') return;
   setTimeout(() => {
     hrText = t.value;
-    rcTps = /OFFICE_HOURS|CLASS/.test(hrText) ? parseTps(hrText) : [];
+    rcRead();
     rcResult = [];
     rcFilter = '';
     rcEdit = false;
-    if (rcTps.length) { t.blur(); renderAll(); toast('Đã đọc ' + rcTps.length + ' dòng từ TPS'); }
+    if (rcTps.length) { t.blur(); renderAll(); toast('Đã đọc ' + rcTps.length + ' dòng từ ' + rcNm()); }
     else fillRc();
   }, 0);
 });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { flt.q = t.value; fillList(); }
-  else if (t.id === 'rcText') { hrText = t.value; rcTps = /OFFICE_HOURS|CLASS/.test(hrText) ? parseTps(hrText) : []; rcResult = []; rcFilter = ''; fillRc(); }
+  else if (t.id === 'rcText') { hrText = t.value; rcRead(); rcResult = []; rcFilter = ''; fillRc(); }
   else if (t.dataset && t.dataset.k && pfOpen()) {
     const k = t.dataset.k;
     if (t.value.trim() !== String(cfg[k] || '').trim()) cfgDraft[k] = t.value; else delete cfgDraft[k];

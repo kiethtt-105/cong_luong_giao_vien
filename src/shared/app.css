@@ -1789,3 +1789,26 @@ input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;
 @media(min-width:1024px){.fbw{right:24px;bottom:24px}.fb-pop{max-height:min(640px,calc(100dvh - 160px))}}
 @media(max-width:480px){.fbw{right:12px}.fb-pop{width:calc(100vw - 24px)}}
 @media print{.fbw{display:none}}
+/* Đối soát: nhận dạng nguồn dán (TPS / mail HR) */
+.rc-lead{margin:0;font-size:calc(13.5px*var(--fs,1));color:var(--mut);line-height:1.5}
+.rc-lead b{color:var(--ink)}
+.rc-how{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:10px}
+.rc-how>summary{cursor:pointer;font-weight:700;font-size:calc(14px*var(--fs,1));list-style:none}
+.rc-how>summary::-webkit-details-marker{display:none}
+.rc-how>summary::after{content:"▾";float:right;color:var(--mut)}
+.rc-how[open]>summary::after{content:"▴"}
+.rc-how[open]>summary{margin-bottom:10px}
+.rc-src{margin-left:auto}
+
+/* Đối soát: bố cục rộng, bảng kết quả vừa khung, không phải cuộn ngang */
+.view:has(.rc-grid){max-width:none!important;width:100%}
+.view>.tps:has(.rc-grid){max-width:1280px!important;width:100%}
+.rc-tbl{min-width:0!important;table-layout:auto}
+.rc-tbl th,.rc-tbl td{padding:10px 8px;white-space:normal;overflow-wrap:anywhere}
+.rc-tbl td.tm{white-space:nowrap}
+.rc-tbl th{white-space:nowrap}
+.rc-tbl td.rc-res{min-width:200px}
+@media(min-width:1024px){
+  .rc-grid .card{padding:18px 20px}
+  .rc-text{min-height:180px}
+}
