@@ -1168,7 +1168,7 @@ function vCal() {
   const cancelN = scope.length - live.length;
   const stats = '<section class="cv-stats">'
     + `<div class="cv-st main"><span class="cv-lb">${wk ? 'Lương tuần này' : 'Lương ' + esc(monthLabel(month).toLowerCase())}</span><strong>${mny(sumSal(past))}</strong><em>Dự kiến cả ${wk ? 'tuần' : 'tháng'}: ${mny(sumSal(scope))}</em></div>`
-    + `<div class="cv-st"><span class="cv-lb">Số ca</span><strong>${live.length}</strong><em>${cancelN ? cancelN + ' ca hủy' : past.length + ' ca đã diễn ra'}</em></div>`
+    + `<div class="cv-st"><span class="cv-lb">Số ca</span><strong>${live.length}</strong><em>${cancelN ? cancelN + ' ca cancel (PH không đến)' : past.length + ' ca đã diễn ra'}</em></div>`
     + `<div class="cv-st"><span class="cv-lb">Giờ dạy</span><strong>${fmtSt(sumSt(live))}</strong><em>giờ</em></div>`
     + `<div class="cv-st"><span class="cv-lb">Đã check</span><strong>${chk}<small>/${pastLive.length}</small></strong><span class="cv-bar" style="--p:${pct}%"><i></i></span></div>`
     + '</section>';
@@ -1345,19 +1345,20 @@ function compareTps(list) {
     const flag = (k, msg, a) => { bad[k] = 1; alt[k] = a; why.push(msg); };
     const stu = Number(m.cancel ? 0 : m.students) || 0;
     const c = Math.round(stOf(m.start, m.end) * 10) / 10;
-    if (normS(m.type) !== normS(h.role)) flag('role', 'Sai vai trò', m.type);
-    if (h.bu && normS(m.bu) !== normS(h.bu)) flag('bu', 'Sai cơ sở', m.bu || 'trống');
-    if (normS(h.role) !== 'fixed' && normS(h.lop) !== normS(m.classCode)) flag('lop', 'Sai mã lớp', m.classCode || 'trống');
-    if (h.students !== stu) flag('students', 'Sai số học viên', stu);
-    if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', 'Sai công', String(c).replace('.', ','));
-    if (h.salary && h.salary !== m.salary) flag('salary', 'Sai lương', mny(m.salary));
-    if (m.cancel) why.push('Sổ đang đánh dấu Cancel');
-    if (h.tps === 'unchecked') why.push(rcNm() + ' chưa check');
+    const nm = rcNm(), vs = (l, a, b) => l + ': ' + nm + ' ' + a + ', sổ ' + b;
+    if (normS(m.type) !== normS(h.role)) flag('role', vs('Vai trò', h.role || 'trống', m.type), m.type);
+    if (h.bu && normS(m.bu) !== normS(h.bu)) flag('bu', vs('Cơ sở', h.bu, m.bu || 'trống'), m.bu || 'trống');
+    if (normS(h.role) !== 'fixed' && normS(h.lop) !== normS(m.classCode)) flag('lop', vs('Mã lớp', h.lop || 'trống', m.classCode || 'trống'), m.classCode || 'trống');
+    // Cancel = PH không đến (0 học viên, vẫn tính lương cancel) nên chỉ so số học viên, không coi Cancel là lệch
+    if (h.students !== stu) flag('students', vs('Số học viên', h.students, stu + (m.cancel ? ' (Cancel)' : '')), stu);
+    if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', vs('Công', String(h.cong).replace('.', ','), String(c).replace('.', ',')), String(c).replace('.', ','));
+    if (h.salary && h.salary !== m.salary) flag('salary', vs('Lương', mny(h.salary), mny(m.salary)), mny(m.salary));
+    if (h.tps === 'unchecked') { bad.tps = 1; why.push(nm + ' đang Unchecked (HR chưa duyệt, sổ không cần sửa)'); }
     out.push({ s: why.length ? 'diff' : 'ok', h, m, bad, alt, why });
   });
   pool.filter(r => !used.has(r.id) && r.date <= today()).forEach(m => out.push({
-    s: 'mine', m, bad: {}, alt: {}, why: [m.cancel ? 'Ca cancel, ' + rcNm() + ' không có' : 'Sổ có, ' + rcNm() + ' chưa có'],
-    h: { date: m.date, start: m.start, end: m.end, kind: kindOf(m), role: roleOf(m), lop: ohOf(m), bu: m.bu, students: m.cancel ? 0 : Number(m.students) || 0, cong: Math.round(stOf(m.start, m.end) * 10) / 10, tps: '', salary: m.salary, salTxt: '' }
+    s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào cùng ngày, cùng giờ bắt đầu. Hỏi lại HR, hoặc sửa/xóa ca nếu nhập nhầm'],
+    h: { date: m.date, start: m.start, end: m.end, kind: kindOf(m), role: roleOf(m), lop: m.classCode || String(m.note || '').trim().split(/\r?\n/)[0] || ohOf(m), bu: m.bu, students: m.cancel ? 0 : Number(m.students) || 0, cong: Math.round(stOf(m.start, m.end) * 10) / 10, tps: '', book: m.check ? 'checked' : 'unchecked', salary: m.salary, salTxt: '' }
   }));
   return out.sort((a, b) => b.h.date.localeCompare(a.h.date) || (b.h.start || '').localeCompare(a.h.start || ''));
 }
@@ -1425,7 +1426,7 @@ function rcCsv() {
     const comparable = x.s === 'hr' || x.s === 'mine' || h.salary;
     return [fmtFull(h.date), h.start, h.end || '', h.kind, h.role, h.lop, h.bu, h.students, String(h.cong == null ? '' : h.cong).replace('.', ','),
       x.s === 'mine' ? '' : h.salary || '', m ? ms : '', comparable ? ts - ms : '', RC_BADGE[x.s][1],
-      Object.keys(x.bad || {}).map(k => RC_LABEL[k] + ': ' + x.alt[k]).join('; '), x.why.join('; ')];
+      fixKeys(x).map(k => RC_LABEL[k] + ': ' + x.alt[k]).join('; '), x.why.join('; ')];
   });
   const t = rcMoney();
   lines.push([]);
@@ -1444,6 +1445,7 @@ function rcCsv() {
   toast('Đã xuất ' + bad.length + ' dòng lệch');
 }
 
+const fixKeys = x => Object.keys(x.bad || {}).filter(k => k !== 'tps');
 const RC_BADGE = { ok: ['s-ok', 'Khớp'], diff: ['s-diff', 'Chưa khớp'], hr: ['s-hr', 'Thiếu ở sổ'], mine: ['s-mine', 'Thừa ở sổ'] };
 
 function rcRowHtml(x) {
@@ -1453,9 +1455,10 @@ function rcRowHtml(x) {
   const editBtn = x.s && x.s !== 'ok'
     ? (cur ? `<button type="button" class="btn sm rc-edit" data-act="rcOpen" data-id="${esc(cur.id)}">Sửa ca</button>`
       : x.s === 'hr' ? `<button type="button" class="btn sm rc-edit" data-act="rcAdd" data-i="${rcTps.indexOf(h)}">Thêm ca vào sổ</button>` : '') : '';
-  const tpsCell = h.tps ? `<span class="st-pill ${h.tps === 'checked' ? 'ok' : 'no'}">${h.tps === 'checked' ? 'Checked' : 'Unchecked'}</span>` : '—';
-  const res = x.s ? `<span class="badge ${RC_BADGE[x.s][0]}">${RC_BADGE[x.s][1]}</span>${x.s === 'ok' && cur && cur.check ? ' <span class="tag" style="--th:150">Đã check</span>' : ''}${x.why.length ? `<div class="rc-why">${x.why.map(esc).join(' · ')}</div>` : ''}${x.m && Object.keys(b).length > 1 ? `<button type="button" class="btn sm rc-fixrow" data-act="rcFixRow" data-id="${esc(x.m.id)}">Sửa ${Object.keys(b).length} cột</button>` : ''}${editBtn ? `<div class="rc-edit-row">${editBtn}</div>` : ''}` : '';
-  return `<tr class="${x.s ? 'r-' + x.s : ''}"><td class="tm">${esc(h.start)} ${fmtFull(h.date)}</td><td>${esc(h.kind)}</td>${c('role', esc(h.role))}${c('lop', esc(h.lop))}${c('bu', esc(h.bu) || '—')}${c('students', h.students, 'c')}${c('cong', String(h.cong).replace('.', ','), 'c')}${c('salary', h.salary ? mny(h.salary) : esc(h.salTxt || '—'), 'sal')}<td class="c">${tpsCell}</td>${x.s ? `<td class="rc-res">${res}</td>` : ''}</tr>`;
+  const pill = st => `<span class="st-pill ${st === 'checked' ? 'ok' : 'no'}">${st === 'checked' ? 'Checked' : 'Unchecked'}</span>`;
+  const tpsCell = h.tps ? pill(h.tps) + (b.tps ? `<small>${rcNm()} chưa duyệt</small>` : '') : h.book ? pill(h.book) + '<small>trạng thái trong sổ</small>' : '—';
+  const res = x.s ? `<span class="badge ${RC_BADGE[x.s][0]}">${RC_BADGE[x.s][1]}</span>${x.s === 'ok' && cur && cur.check ? ' <span class="tag" style="--th:150">Đã check</span>' : ''}${x.why.length ? `<div class="rc-why">${x.why.map(esc).join(' · ')}</div>` : ''}${x.m && fixKeys(x).length > 1 ? `<button type="button" class="btn sm rc-fixrow" data-act="rcFixRow" data-id="${esc(x.m.id)}">Sửa ${fixKeys(x).length} cột</button>` : ''}${editBtn ? `<div class="rc-edit-row">${editBtn}</div>` : ''}` : '';
+  return `<tr class="${x.s ? 'r-' + x.s : ''}"><td class="tm">${esc(h.start)} ${fmtFull(h.date)}</td><td>${esc(h.kind)}</td>${c('role', esc(h.role))}${c('lop', esc(h.lop))}${c('bu', esc(h.bu) || '—')}${c('students', h.students, 'c')}${c('cong', String(h.cong).replace('.', ','), 'c')}${c('salary', h.salary ? mny(h.salary) : esc(h.salTxt || '—'), 'sal')}<td class="c${b.tps ? ' x' : ''}">${tpsCell}</td>${x.s ? `<td class="rc-res">${res}</td>` : ''}</tr>`;
 }
 
 function fillRc() {
@@ -1476,7 +1479,7 @@ function fillRc() {
   if (cmp && rcTps.length) {
     const t = rcMoney(), sg = t.d > 0 ? '+' : t.d < 0 ? '−' : '';
     money$ = `<div class="rc-money"><div><span>Tổng ${rcNm()}</span><b>${mny(t.tps)}</b></div><div><span>Tổng sổ</span><b>${mny(t.mine)}</b></div><div class="${t.d ? 'bad' : 'ok'}"><span>Chênh lệch (${rcNm()} − sổ)</span><b>${t.d ? sg : ''}${mny(Math.abs(t.d))}</b></div>`
-      + (rcResult.some(x => x.m && Object.keys(x.bad || {}).length) ? '<button type="button" class="btn sm primary" data-act="rcFixAll">Sửa ' + rcResult.filter(x => x.m && Object.keys(x.bad || {}).length).length + ' ca lệch theo ' + rcNm() + '</button>' : '')
+      + (rcResult.some(x => x.m && fixKeys(x).length) ? '<button type="button" class="btn sm primary" data-act="rcFixAll">Sửa ' + rcResult.filter(x => x.m && fixKeys(x).length).length + ' ca lệch theo ' + rcNm() + '</button>' : '')
       + (rcResult.some(x => x.s && x.s !== 'ok') ? '<button type="button" class="btn sm" data-act="rcCsv">Xuất CSV dòng lệch</button>' : '') + '</div>';
   }
   const chips = cmp ? '<div class="chips">' + [['', 'Tất cả', rcResult.length], ['ok', 'Khớp', cnt('ok')], ['diff', 'Chưa khớp', cnt('diff')], ['hr', 'Thiếu ở sổ', cnt('hr')], ['mine', 'Thừa ở sổ', cnt('mine')]]
@@ -2324,9 +2327,9 @@ const ACT = {
   rcFix: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: [b.dataset.k] }]); },
   closeOpen: () => closeOpen(),
   tsOpen: () => tsOpen(),
-  rcFixRow: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: Object.keys(x.bad || {}) }]); },
+  rcFixRow: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: fixKeys(x) }]); },
   rcFixAll: async () => {
-    const items = rcResult.filter(x => x.m && Object.keys(x.bad || {}).length).map(x => ({ x, cols: Object.keys(x.bad) }));
+    const items = rcResult.filter(x => x.m && fixKeys(x).length).map(x => ({ x, cols: fixKeys(x) }));
     if (!items.length) return;
     if (!(await showConfirm('Sửa ' + items.length + ' ca trong sổ theo dữ liệu ' + rcNm() + '? Giá trị ở các cột đang lệch sẽ bị thay bằng giá trị của ' + rcNm() + '.', 'Sửa tất cả'))) return;
     rcApply(items);

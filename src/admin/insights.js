@@ -13,7 +13,7 @@ function AdminInsights(A) {
   const FQ = { status: '', kind: '', stars: '', q: '', page: 0 };
   let fbData = null;
   let rep = null, repTab = 'byUser', anom = null, file = null, plan = null;
-  const nf = n => Number(n || 0).toLocaleString('vi-VN');
+  const nf = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   const chips = () => '<div class="hv" role="tablist">' + VIEWS.map(([k, l]) => '<button type="button" class="chip' + (view === k ? ' on' : '') + '" data-hv="' + k + '">' + l + (k === 'fb' && fbNew ? ' <em class="tag wn">' + (fbNew > 99 ? '99+' : fbNew) + '</em>' : '') + '</button>').join('') + '</div>';
   const splitPage = r => {
     const m = /^\[Màn hình: ([^\]\n]{1,120})\]\n?/.exec(r.content || '');
@@ -48,6 +48,7 @@ function AdminInsights(A) {
 
   const keyLabel = (k, by) => by === 'month' ? k.slice(5) + '/' + k.slice(0, 4) : (by === 'week' ? 'Tuần ' : '') + k.slice(8) + '/' + k.slice(5, 7);
   function chart(title, pts, field, by, fmt, total) {
+    if (!pts || !pts.length) return '<section class="card"><div class="head"><h3>' + title + '</h3></div><p class="hint">Không có dữ liệu trong khoảng này.</p></section>';
     const max = Math.max(1, ...pts.map(p => p[field])), W = 1000, H = 150, step = W / pts.length, bw = Math.max(1, step * 0.7);
     const bars = pts.map((p, i) => {
       const h = p[field] ? Math.max(2, p[field] / max * (H - 4)) : 0, tip = '<title>' + keyLabel(p.key, by) + ': ' + fmt(p[field]) + '</title>';
@@ -64,6 +65,7 @@ function AdminInsights(A) {
     head(wait);
     const r = await api('trend', P.trend);
     if (!alive(n, 'trend')) return;
+    r.points = r.points || [];
     const sum = f => r.points.reduce((a, p) => a + p[f], 0), c = (t, f, fmt) => chart(t, r.points, f, r.by, fmt || nf, 'Tổng ' + (fmt || nf)(sum(f)));
     head('<div class="adm-grid">' + c('Số ca trực', 'shifts') + c('Tổng lương', 'salary', money) +
       chart('Giáo viên có ca', r.points, 'teachers', r.by, nf, 'theo từng cột') + c('Lượt đăng nhập', 'logins') + c('Đăng nhập sai', 'fails') + c('Tài khoản mới', 'signups') +
@@ -114,10 +116,10 @@ function AdminInsights(A) {
     const r = await api('health');
     if (!alive(n, 'health')) return;
     const cnt = lv => r.checks.filter(c => c.level === lv).length;
-    head('<div class="kpis">' + kpi('alert', cnt('bad'), 'Lỗi', 'wn') + kpi('info', cnt('wn'), 'Cảnh báo', 'wn') + kpi('check', cnt('ok'), 'Ổn', 'ok') + '</div>' +
+    head('<div class="kpis">' + kpi('alert', cnt('bad'), 'Lỗi', cnt('bad') ? 'bad' : 'ok') + kpi('info', cnt('wn'), 'Cảnh báo', 'wn') + kpi('check', cnt('ok'), 'Ổn', 'ok') + '</div>' +
       '<div class="adm-grid"><section class="card"><div class="head"><h3>Kiểm tra</h3><span class="rk">' + esc(short(r.at)) + '</span></div><div class="al-list">' +
       r.checks.map(c => '<div class="al-it ' + c.level + '">' + ico(c.level === 'ok' ? 'check' : 'alert') + '<span class="fnd"><b>' + esc(c.name) + '</b><br />' + esc(c.group + ' · ' + c.detail) + '</span></div>').join('') + '</div></section>' +
-      '<section class="card"><div class="head"><h3>Số dòng mỗi bảng</h3></div><table class="tbl"><tbody>' + r.tables.map(t => '<tr><td>' + esc(t.name) + '</td><td class="n">' + (t.count == null ? esc(t.error) : nf(t.count)) + '</td></tr>').join('') +
+      '<section class="card"><div class="head"><h3>Số dòng mỗi bảng</h3></div><table class="tbl wrap"><tbody>' + r.tables.map(t => '<tr><td>' + esc(t.name) + '</td><td class="n">' + (t.count == null ? esc(t.error) : nf(t.count)) + '</td></tr>').join('') +
       '</tbody></table><p class="hint">Node ' + esc(r.node) + (r.region ? ' · vùng ' + esc(r.region) : '') + (r.commit ? ' · bản ' + esc(r.commit) : '') + '</p></section></div>');
   }
 
@@ -154,7 +156,7 @@ function AdminInsights(A) {
           const sn = r.snap || {}, st = FSTAT[r.status] || FSTAT.new, pg = splitPage(r);
           return '<div class="card" data-fid="' + r.id + '"><div class="head"><h3>' + starStr(r.stars) + ' <span class="tag mu">' + esc(FKIND[r.kind] || r.kind) + '</span> <span class="tag ' + st[1] + '">' + st[0] + '</span></h3><span class="rk">' + esc(short(r.created_at)) + '</span></div>'
             + '<p style="white-space:pre-wrap;margin:8px 0 12px">' + esc(pg.text) + '</p>'
-            + '<table class="tbl"><tbody>'
+            + '<table class="tbl wrap"><tbody>'
             + (pg.page ? '<tr><td class="mu">Màn hình</td><td><b>' + esc(pg.page) + '</b></td></tr>' : '')
             + '<tr><td class="mu">Người gửi</td><td><b>' + esc(sn.name || '(chưa có họ tên)') + '</b> · @' + esc(r.user_id) + '</td></tr>'
             + '<tr><td class="mu">Email</td><td>' + (sn.email ? esc(sn.email) : '<span class="mu">Chưa xác thực email</span>') + '</td></tr>'
@@ -174,8 +176,6 @@ function AdminInsights(A) {
     const r = await api('feedbackList', FQ);
     if (!alive(n, 'fb')) return;
     fbData = r; fbNew = r.counts.new || 0; fbPaint();
-    const b = document.getElementById('homeN');
-    if (b) { b.hidden = !r.counts.new; b.textContent = r.counts.new > 99 ? '99+' : r.counts.new; }
   }
   const fid = b => Number(b.closest('[data-fid]').dataset.fid);
   const fbReload = async () => { fbData = await api('feedbackList', FQ); fbNew = fbData.counts.new || 0; fbPaint(); };

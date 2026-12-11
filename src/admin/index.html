@@ -49,8 +49,9 @@
     .kpi.ok .ki{background:var(--ok-bg);color:var(--ok-ink)}
     .kpi.wn .ki{background:var(--warn-bg);color:var(--warn)}
     .kpi.info .ki{background:var(--info-bg);color:var(--info)}
+    .kpi.bad .ki{background:var(--bad-bg);color:var(--bad)}
     .kpi div{display:grid;gap:0;min-width:0}
-    .kpi b{font-size:calc(24px*var(--fs,1));font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+    .kpi b{font-size:calc(clamp(18px,4.6vw,24px)*var(--fs,1));font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere}
     .kpi span{font-size:calc(13px*var(--fs,1));color:var(--mut);font-weight:600}
     button.kpi{cursor:pointer;transition:border-color .15s,transform .1s}
     button.kpi:hover{border-color:var(--pri)}
@@ -141,7 +142,8 @@
     .dbt .ck{width:44px;padding-right:0}
     .dbt input[type=checkbox]{width:18px;height:18px;accent-color:var(--pri);cursor:pointer}
     .nul{color:var(--mut2,var(--mut));opacity:.6}
-    .pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+    .pager{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+    #pane>.pager{border-top:0;padding-inline:2px}
     .pager .mu{margin-right:auto;font-size:calc(13px*var(--fs,1))}
     .empty-log{display:grid;gap:8px;justify-items:center;padding:34px 20px;text-align:center}
     .empty-log b{font-size:calc(16px*var(--fs,1))}
@@ -163,6 +165,10 @@
     .chart rect.h:hover{fill:var(--tint);opacity:.5}
     .chart-x{display:flex;justify-content:space-between;font-size:calc(12px*var(--fs,1));color:var(--mut)}
     .fnd{overflow-wrap:anywhere}
+    .hv .chip em,.adm-chips .chip em{font-style:normal;margin-left:2px}
+    .chip.on .tag.wn{background:#fff;color:var(--pri)}
+    .tbl.wrap td{white-space:normal;overflow-wrap:anywhere}
+    .tbl.wrap td:first-child{white-space:nowrap;width:1%;padding-right:14px}
     @media(max-width:700px){.intro h2{font-size:calc(20px*var(--fs,1))}.adm-grid{grid-template-columns:1fr}}
   </style>
 </head>
@@ -247,7 +253,10 @@
   function sync(s, txt) { $('sync').dataset.s = s; $('syncTxt').textContent = txt; }
 
   const TITLE = Object.fromEntries(TABS.map(([k, l]) => [k, l]));
+  let tabBadge = 0;
   function drawTabs(extra) {
+    if (extra !== undefined) tabBadge = extra;
+    extra = tabBadge;
     document.querySelectorAll('#tabbar [data-t]').forEach(b => {
       const on = b.dataset.t === tab;
       b.classList.toggle('on', on);
@@ -257,7 +266,7 @@
     $('homeN').hidden = !extra;
     $('homeN').textContent = extra || '';
   }
-  const intro = (t, d, right) => '<div class="intro"><div><h2>' + esc(t) + '</h2><p>' + d + '</p></div>' + (right || '') + '</div>';
+  const intro = (t, d, right) => '<div class="intro"><div><h2>' + esc(t) + '</h2>' + (d ? '<p>' + d + '</p>' : '') + '</div>' + (right || '') + '</div>';
 
   function ask(o) {
     return new Promise(resolve => {
@@ -486,7 +495,6 @@
         const pTo = pym + '-' + String(Math.min(t.getUTCDate(), pLast)).padStart(2, '0');
         const [c, p] = await Promise.all([api('report', { from: ym + '-01', to: today }), api('report', { from: pym + '-01', to: pTo })]);
         if (tab !== 'home' || !$('payBox')) return;
-        const money = n => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
         const cs = c.total.salary, ps = p.total.salary;
         const dl = ps > 0 ? Math.round((cs - ps) / ps * 100) : null;
         const top = c.byUser.slice(0, 5);
@@ -497,7 +505,7 @@
           kpi('', 'me', c.total.teachers, 'Giáo viên có ca') +
           kpi('', 'cal', c.total.shifts, 'Ca trực (' + c.total.cancel + ' cancel)') + '</div>' +
           (top.length ? '<div class="scroll-x"><table class="tbl"><thead><tr><th>Top giáo viên</th><th>Tên</th><th class="n">Ca</th><th class="n">Giờ</th><th class="n">Lương</th></tr></thead><tbody>' +
-            top.map(x => '<tr><td>' + esc(x.key) + '</td><td>' + esc(x.name || '—') + '</td><td class="n">' + x.shifts + '</td><td class="n">' + x.hours + '</td><td class="n">' + money(x.salary) + '</td></tr>').join('') + '</tbody></table></div>'
+            top.map(x => '<tr><td>' + esc(x.key) + '</td><td>' + esc(x.name || '—') + '</td><td class="n">' + x.shifts + '</td><td class="n">' + Number(x.hours || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '</td><td class="n">' + money(x.salary) + '</td></tr>').join('') + '</tbody></table></div>'
             : '<p class="hint">Tháng này chưa có ca nào.</p>');
       } catch (e) { if ($('payBox')) { $('payBox').className = 'hint'; $('payBox').textContent = 'Không tải được số liệu lương: ' + e.message; } }
     })();
