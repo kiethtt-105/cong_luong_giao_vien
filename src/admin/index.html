@@ -38,7 +38,6 @@
     @media(min-width:1024px){.adm .kpis:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
     .mu{color:var(--mut)}
 
-
     .intro{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:0 2px 16px}
     .intro h2{font-size:calc(22px*var(--fs,1));font-weight:800;letter-spacing:-.01em}
     .intro p{margin-top:2px;max-width:70ch;font-size:calc(14px*var(--fs,1));color:var(--mut);line-height:1.5}
@@ -290,8 +289,6 @@
     });
   }
 
-  /* Bộ nhớ tạm 5 phút (chỉ trong RAM, F5 là mất): chuyển thẻ không gọi lại máy chủ.
-     Mọi thao tác ghi đều xóa bộ nhớ này để không thấy số liệu cũ. */
   const READS = new Set(['users', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'catalog', 'shifts', 'shiftSearch', 'feedbackList']);
   const memo = new Map();
   async function api(action, body) {
@@ -385,7 +382,6 @@
   const rowTextRaw = (m, r) => m.cols.filter(c => c.t !== 'd' && !m.pk.includes(c.n) && r[c.n] != null && r[c.n] !== '').slice(0, 4)
     .map(c => c.n + ': ' + (typeof r[c.n] === 'object' ? JSON.stringify(r[c.n]) : String(r[c.n])).slice(0, 60)).join(' · ') || m.pk.map(k => r[k]).join(' ');
 
-  /* ---------- Nhật ký dễ đọc ---------- */
   const uaShort = ua => {
     ua = String(ua || ''); if (!ua) return '';
     const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
@@ -634,7 +630,6 @@
     $('shiftBox').scrollIntoView({ behavior: 'smooth' });
   }
 
-  /* ---------- Tìm ca xuyên người dùng ---------- */
   async function runFind() { fres = await api('shiftSearch', Object.assign({}, fq, { size: 50 })); }
   function readFind() { pane.querySelectorAll('[data-fq]').forEach(i => { fq[i.dataset.fq] = i.value.trim(); }); }
   function drawFind() {
@@ -664,7 +659,6 @@
     box.innerHTML = h + '</div>';
   }
 
-  /* ---------- Thiết bị đăng nhập ---------- */
   const devName = ua => {
     const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
     const o = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
@@ -691,7 +685,6 @@
     $('sessBox').scrollIntoView({ behavior: 'smooth' });
   }
 
-  /* ---------- Sửa ca ---------- */
   const SH_FIELDS = [['date', 'Ngày', 'date'], ['type', 'Loại trực', 'text'], ['bu', 'Cơ sở', 'text'], ['shift', 'Ca', 'text'], ['start_time', 'Giờ bắt đầu (HH:MM)', 'text'], ['end_time', 'Giờ kết thúc (HH:MM)', 'text'],
     ['class_code', 'Mã lớp', 'text'], ['students', 'Số học viên', 'number'], ['salary', 'Lương (VND)', 'number'], ['link', 'Link', 'text'], ['note', 'Ghi chú', 'text']];
   function openShiftEdit(r, uid) {
@@ -877,17 +870,12 @@
     };
     const val = k => (data.settings[k] != null && data.settings[k] !== '' ? data.settings[k] : String(data.effective[k]));
     const reg = String(val('REGISTER_ENABLED')).toUpperCase() !== 'FALSE';
-    const optOut = String(val('MAIL_USER_OPTOUT')).toUpperCase() !== 'FALSE';
     const mailOff = data.settings.MAIL_OFF != null ? String(data.settings.MAIL_OFF).split(',').map(x => x.trim()).filter(Boolean) : (data.effective.MAIL_OFF || []);
     const mev = data.mailEvents || [];
-    const mailCard = '<div class="card"><div class="head"><h3>Email thông báo</h3></div>'
-      + '<label class="switch"><input type="checkbox" id="setMailOpt"' + (optOut ? ' checked' : '') + ' /><i></i><span>Cho phép người dùng tự tắt các email tùy chọn</span></label>'
-      + '<p class="hint">Email liên quan an toàn tài khoản luôn được gửi. Bỏ chọn một loại bên dưới để tắt cho toàn hệ thống (người dùng không bật lại được).</p>'
-      + mev.filter(e => e.kind === 'opt').map(e => '<label class="switch" style="display:flex;margin:8px 0"><input type="checkbox" data-mo="' + esc(e.id) + '"' + (mailOff.includes(e.id) ? '' : ' checked') + ' /><i></i><span>' + esc(e.label) + ' <small class="mu">· ' + esc(e.when) + '</small></span></label>').join('')
-      + '<p class="hint" style="margin-top:14px"><b>Luôn gửi:</b> ' + mev.filter(e => e.kind === 'must').map(e => esc(e.label)).join(', ') + '.</p>'
+    const mailCard = '<div class="card"><div class="head"><h3>Email thông báo</h3><span class="rk ' + (mailOff.length ? 'warn' : 'ok') + '">' + (mev.length - mev.filter(e => mailOff.includes(e.id)).length) + '/' + mev.length + ' đang bật</span></div>'
+      + mev.map(e => '<div class="mfa-st"><div><b>' + esc(e.label) + '</b><span>' + esc(e.when) + '</span></div><label class="switch"><input type="checkbox" data-mo="' + esc(e.id) + '"' + (mailOff.includes(e.id) ? '' : ' checked') + ' aria-label="' + esc(e.label) + '" /><i></i></label></div>').join('')
       + '<div class="rg"><label class="f"><span>Gửi thử tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label>'
-      + '<button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>'
-      + '<p class="hint">Cần tài khoản admin của bạn đã có email xác thực. Bấm "Lưu cài đặt" ở thẻ phía trên để áp dụng các thay đổi bật/tắt.</p></div>';
+      + '<button type="button" class="btn" id="mailTestGo">Gửi thử</button></div></div>';
     pane.innerHTML = intro('Cài đặt hệ thống', 'Các thông số áp dụng cho toàn bộ người dùng. Máy chủ làm mới cài đặt mỗi 30 giây nên thay đổi có thể chậm một chút.')
       + '<div class="card"><div class="head"><h3>Đăng ký tài khoản</h3></div>'
       + '<label class="switch"><input type="checkbox" id="setReg"' + (reg ? ' checked' : '') + ' /><i></i><span>Cho phép người lạ tự đăng ký tài khoản mới</span></label>'
@@ -902,11 +890,11 @@
       const r = await api('sweepNow');
       toast('Đã dọn ' + r.shifts + ' ca, ' + r.accounts + ' tài khoản, ' + r.logs + ' dòng nhật ký');
     });
+    pane.querySelectorAll('[data-mo]').forEach(i => { i.onchange = () => { const b = $('setSave'); if (b) b.click(); }; });
     $('mailTestGo').onclick = () => run(async () => { await api('mailTest', { event: $('mailTestSel').value }); }, 'Đã gửi email thử, kiểm tra hộp thư của bạn');
     $('setSave').onclick = () => run(async () => {
       const values = {
         REGISTER_ENABLED: $('setReg').checked ? 'TRUE' : 'FALSE',
-        MAIL_USER_OPTOUT: $('setMailOpt').checked ? 'TRUE' : 'FALSE',
         MAIL_OFF: [...pane.querySelectorAll('[data-mo]')].filter(i => !i.checked).map(i => i.dataset.mo).join(',')
       };
       let bad = null;
@@ -1207,14 +1195,14 @@
   const Ins = AdminInsights({ pane, api, run, ask, intro, short, tab: () => tab, show, getCat: () => cat });
   $('tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
   $('goApp').onclick = () => { location.href = '/index.html'; };
-  /* Phím tắt quản trị: 1-6 chuyển mục · F tìm kiếm · R tải lại · A về ứng dụng · Ctrl+Enter lưu dòng · Enter xác nhận hộp thoại */
+
   const ADM_KEYS = { '1': 'home', '2': 'users', '3': 'log', '4': 'db', '5': 'catalog', '6': 'settings' };
   document.querySelectorAll('#tabbar [data-t]').forEach(b => {
     const k = Object.keys(ADM_KEYS).find(x => ADM_KEYS[x] === b.dataset.t);
     if (k) b.title = (b.textContent.trim() || b.dataset.t) + ' (' + k + ')';
   });
   $('goApp').title = 'Về ứng dụng (A)';
-  // Bấm chấm đồng bộ (hoặc nút Tải lại) để lấy số liệu mới ngay
+
   $('sync').title = 'Tải lại từ máy chủ (R)';
   $('sync').style.cursor = 'pointer';
   $('sync').onclick = () => { memo.clear(); show(tab); };

@@ -10,7 +10,6 @@ const FLAG_KEY = uk('gv_flags_v1');
 const NAV_KEY = uk('gv_nav');
 const SAL_KEY = 'gv_sal';
 
-// Cache chỉ giữ dữ liệu cần để hiển thị offline: bỏ các trường danh tính nhạy cảm và tự hết hạn sau 14 ngày
 const CACHE_PII = ['emailMindx', 'emailCaNhan', 'maHr', 'ngayVao'];
 const CACHE_TTL = 14 * 864e5;
 const stripPii = d => {
@@ -33,7 +32,7 @@ const readQueue = () => { try { const q = JSON.parse(lsGet(QUEUE_KEY) || '[]'); 
 const Auth = {
   login(uid) {
     const prev = lsGet('gv_uid');
-    // hàng chờ chưa gửi của tài khoản trước được giữ lại để chủ cũ đăng nhập lại còn gửi được
+
     if (prev && prev !== uid) {
       ['gv_cache_v4', 'gv_type', 'gv_bu', 'gv_nav'].forEach(k => lsDel(k + ':' + prev));
       lsDel('gv_mfa_' + prev);
@@ -133,13 +132,13 @@ const Api = (() => {
   }
 
   const call = (action, body = {}) => {
-    // Cookie phiên dùng chung giữa các tab: nếu tab khác đã đăng nhập/đăng xuất tài khoản khác thì không được gửi dữ liệu của tài khoản này
+
     if (UID && lsGet('gv_uid') !== UID) {
       const msg = 'Tài khoản đã thay đổi ở tab khác, hãy đăng nhập lại';
       expiredHandler(msg);
       return Promise.reject(new ApiError(msg, 'SESSION_EXPIRED', 401));
     }
-    // uid cho phép máy chủ đối chiếu với phiên (chặn gửi nhầm dữ liệu sang tài khoản khác)
+
     return request('POST', '/api/data', { action, uid: UID, ...body });
   };
 
@@ -147,7 +146,7 @@ const Api = (() => {
     ApiError,
     onExpired: fn => { expiredHandler = fn; },
     login: (code, pin) => request('POST', '/api/auth?action=login', { code, pin }),
-    // Kiểm tra mật khẩu không tạo phiên mới; máy chủ chưa hỗ trợ (404/405/501) thì quay về login
+
     verifyPassword: async (code, pin) => {
       try { return await request('POST', '/api/auth?action=verifyPassword', { code, pin }, { silent: true }); }
       catch (e) { if ([404, 405, 501].includes(e.status)) return request('POST', '/api/auth?action=login', { code, pin }, { silent: true }); throw e; }
@@ -192,11 +191,11 @@ const Fido = (() => {
   const ok = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
   async function create(o) {
     const pk = { ...o, challenge: dec(o.challenge), user: { ...o.user, id: dec(o.user.id) }, excludeCredentials: (o.excludeCredentials || []).map(x => ({ ...x, id: dec(x.id) })) };
-    // Mặc định thuật toán phổ biến nếu máy chủ không gửi (thiếu sẽ ném TypeError)
+
     if (!Array.isArray(pk.pubKeyCredParams) || !pk.pubKeyCredParams.length) pk.pubKeyCredParams = [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }];
-    // "direct"/"enterprise" bật hộp thoại xin chứng thực thiết bị, bấm Hủy hoặc không hỗ trợ sẽ báo NotAllowedError
+
     if (pk.attestation === 'direct' || pk.attestation === 'enterprise' || pk.attestation === 'indirect') pk.attestation = 'none';
-    // Máy chủ ép khóa gắn liền máy (Windows Hello, vân tay) nhưng máy không có thì bỏ ràng buộc để cho chọn khóa USB / điện thoại
+
     const sel = pk.authenticatorSelection;
     if (sel && sel.authenticatorAttachment === 'platform') {
       let has = false;
@@ -237,6 +236,8 @@ const IC = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   chev: '<path d="M9 5l7 7-7 7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  pin: '<path d="M12 21s-6-5.3-6-10.5a6 6 0 0 1 12 0C18 15.7 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/>',
+  chat: '<path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/><path d="M8.5 11h7M8.5 14h4"/>',
   check: '<path d="M5 12l4 4 10-10"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   caret: '<path d="M6 9l6 6 6-6"/>',
@@ -502,7 +503,7 @@ const DEFAULT_KEYS = [
   ['all', 'Chọn tất cả', 'A'], ['check', 'Check / bỏ check', 'C'], ['dup', 'Nhân đôi', 'D'], ['del', 'Xóa', 'Del']
 ];
 const keyOf = id => (DEFAULT_KEYS.find(x => x[0] === id) || [])[2] || '';
-/* Gợi ý phím tắt: chip nhỏ trên thanh tab + thẻ "Phím tắt" trong Cài đặt */
+
 function keyHints() {
   document.querySelectorAll('#tabbar button').forEach(b => {
     if (b.querySelector('.kh')) return;
@@ -524,7 +525,7 @@ const keysBody = () => '<p class="hint">Bấm phím khi không đang gõ vào ô
 function keysCard() {
   return '<div class="card keys-card" style="grid-column:1/-1"><div class="head"><h3>Phím tắt</h3><span class="rk">Bàn phím</span></div>' + keysBody() + '</div>';
 }
-/* Bảng phím tắt: bấm ? ở mọi trang trong app (phím tắt chỉ là tra cứu, không phải mục cài đặt) */
+
 function showKeys() {
   let d = document.getElementById('keysDlg');
   if (!d) {
@@ -548,7 +549,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (k && k.open) k.close(); else showKeys();
 });
-/* Nút "Phím tắt" trên thanh điều hướng (màn rộng, có chuột) + nhắc 1 lần để giáo viên biết có phím tắt */
+
 function kbButton() {
   const bar = document.querySelector('#app .appbar');
   if (!bar || document.getElementById('kbBtn')) return;
@@ -565,8 +566,7 @@ function kbButton() {
 function keyFootHint() {
   document.querySelectorAll('.pg-by .kb-hint').forEach(el => { if (el.previousSibling && el.previousSibling.nodeName === 'BR') el.previousSibling.remove(); el.remove(); });
 }
-/* Máy tính (>=1024px): đưa nút đồng bộ, Phím tắt, Quản trị vào CÙNG hàng với thanh điều hướng (flex, tự giãn),
-   không còn dùng thanh appbar nổi nên không thể đè lên nút "Thêm ca". Màn nhỏ: trả về chỗ cũ. */
+
 function dockTools() {
   const bar = document.getElementById('tabbar'), ab = document.querySelector('#app .appbar'), app = document.getElementById('app');
   if (!bar || !ab || !app) return;
@@ -669,7 +669,7 @@ const Pk = (() => {
   let pop = null, cur = null;
   const kind = el => el.dataset.pk;
   const disp = el => { const v = el._v || ''; desc.set.call(el, v ? (kind(el) === 'date' ? fmtFull(v) : v) : ''); };
-  // Gõ nhanh giờ: 1830, 830, 18, 8, 18:30, 18h30, 18.30 -> "HH:MM" (không hợp lệ trả về '')
+
   const parseTime = raw => {
     const t = String(raw || '').trim().toLowerCase();
     let h, m;
@@ -682,7 +682,7 @@ const Pk = (() => {
     return h >= 0 && h <= 23 && m >= 0 && m <= 59 ? pad(h) + ':' + pad(m) : '';
   };
   const fire = el => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-  // Áp giá trị đang gõ trong ô giờ: rỗng = xóa; hợp lệ = chuẩn hóa HH:MM; sai = trả về giá trị cũ
+
   function applyTyped(el) {
     const raw = desc.get.call(el);
     if (raw === (el._v || '')) return;
@@ -701,7 +701,7 @@ const Pk = (() => {
       let v = el.getAttribute('value') || '';
       if (kind(el) === 'date') v = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '';
       el._v = v;
-      // Ô giờ trên máy có chuột cho gõ thẳng; điện thoại giữ bộ chọn (khỏi bật bàn phím che form)
+
       const typed = kind(el) === 'time' && matchMedia('(hover:hover) and (pointer:fine)').matches;
       el.readOnly = !typed;
       el.classList.add('pk');
@@ -721,7 +721,7 @@ const Pk = (() => {
     if (below >= h) top = r.bottom + 6;
     else if (above >= h) top = r.top - 6 - h;
     else {
-      // Trên và dưới đều không đủ chỗ: đặt sang cạnh ô để không che ô đang chọn
+
       top = Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - 8);
       if (r.left - w - 8 >= 8) left = r.left - w - 8;
       else if (r.right + 8 + w <= window.innerWidth - 8) left = r.right + 8;
@@ -765,7 +765,7 @@ const Pk = (() => {
       + `<div><h4>Phút</h4><div class="pk-ms">${mins.map(i => c(i, i === mi, 'm')).join('')}</div></div></div>`
       + `<div class="pk-f"><button type="button" data-clear>Xóa</button><button type="button" data-ok>Xong · ${pad(h)}:${pad(mi)}</button></div>`;
     place();
-    // Lần mở đầu: đưa giá trị đang chọn vào giữa cột; các lần sau giữ nguyên vị trí cuộn
+
     pop.querySelectorAll('.pk-hs,.pk-ms').forEach((col, i) => {
       const on = col.querySelector('.on');
       col.scrollTop = keep.length ? keep[i] : on ? on.offsetTop - (col.clientHeight - on.offsetHeight) / 2 : 0;
@@ -801,15 +801,15 @@ const Pk = (() => {
     if (e.key === 'Escape' && pop) { e.preventDefault(); e.stopPropagation(); const el = cur; close(); if (el) el.focus(); return; }
     const t = e.target;
     if (t && t._typed && t.matches('input[data-pk]')) {
-      // Ô giờ gõ được: Enter chốt giá trị đã gõ (rồi sang ô kế tiếp theo xử lý của form), không mở bộ chọn
+
       if (e.key === 'Enter' && !e.isComposing) { applyTyped(t); close(); }
-      // Ô đang có giờ đầy đủ mà gõ số: gõ đè luôn (không phải xóa tay trước)
+
       else if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && t.selectionStart === t.selectionEnd && /^\d{2}:\d{2}$/.test(desc.get.call(t))) t.select();
       return;
     }
     if (t && t.matches && t.matches('input[data-pk]') && (e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); open(t); }
   }, true);
-  // Gõ vào ô giờ: đóng bộ chọn cho khỏi che form; đủ 4 số (hoặc dạng 18:30) thì chốt luôn
+
   document.addEventListener('input', e => {
     const t = e.target;
     if (!t || !t._typed || e.isTrusted === false) return;
@@ -859,7 +859,7 @@ if ('serviceWorker' in navigator) {
 }
 
 document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dataset.ic); });
-// Toast phải nằm trên mọi hộp thoại đang mở (dialog.showModal() chiếm lớp trên cùng): dùng popover.
+
 (function () {
   const t = document.getElementById('toast');
   if (!t || typeof t.showPopover !== 'function') return;
@@ -875,13 +875,11 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
     } catch {}
   }).observe(t, { attributes: true, attributeFilter: ['class'] });
 })();
-/* Mỗi tab là một trang HTML riêng; chuyển trang mượt nhờ View Transitions (app.css) */
+
 const PAGE = { home: 'index.html', cal: 'cal.html', up: 'up.html', profile: 'profile.html', recon: 'recon.html', set: 'settings.html' };
 const navTo = url => { try { sessionStorage.setItem('gv_nav', '1'); } catch {} location.href = url; };
 const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };
 
-
-// Bấm ra vùng trống (nền mờ) để đóng mọi hộp thoại; chỉ đóng khi nhấn xuống và thả ra đều ở nền
 let bdDown = null;
 document.addEventListener('pointerdown', e => { bdDown = e.target; }, true);
 document.addEventListener('click', e => {
@@ -891,12 +889,11 @@ document.addEventListener('click', e => {
   else d.close();
 }, true);
 
-/* Tài khoản admin: nút sang trang quản trị + phím Q */
 (function () {
   const bar = document.getElementById('tabbar');
-  if (!bar || location.pathname.startsWith('/admin')) return; // đang ở trang quản trị thì không tạo nút Quản trị
+  if (!bar || location.pathname.startsWith('/admin')) return;
   const open = () => { window.open('/admin/', '_blank', 'noopener'); };
-  // Nhớ quyền trong phiên của tab để không hỏi máy chủ mỗi lần chuyển trang
+
   const key = 'gv_role:' + UID;
   let role = '';
   try { role = sessionStorage.getItem(key) || ''; } catch {}
@@ -919,4 +916,85 @@ document.addEventListener('click', e => {
       open();
     });
   }).catch(() => {});
+})();
+
+(function () {
+  const app = document.getElementById('app');
+  if (!app || !document.getElementById('tabbar') || !UID || location.pathname.startsWith('/admin')) return;
+  const PAGES = { home: 'Tổng quan', cal: 'Lịch', up: 'Sắp tới', profile: 'Hồ sơ', recon: 'Đối soát' };
+  const KINDS = [['gop_y', 'Góp ý'], ['de_xuat', 'Đề xuất tính năng'], ['bao_loi', 'Báo lỗi']];
+  const LV = ['', 'Rất tệ', 'Chưa tốt', 'Tạm được', 'Tốt', 'Rất tốt'];
+  const MAX = 1900;
+  const st = { stars: 0, kind: 'gop_y', text: '', busy: false, open: false };
+  const where = () => {
+    const base = PAGES[document.body.dataset.page] || 'Cài đặt';
+    const t = ((document.getElementById('abTitle') || {}).textContent || '').trim();
+    return t && t !== base ? base + ' › ' + t : base;
+  };
+  const w = document.createElement('div');
+  w.className = 'fbw';
+  w.innerHTML = '<section class="fb-pop" id="fbPop" role="dialog" aria-label="Góp ý và đánh giá" hidden></section>'
+    + '<button type="button" class="fb-fab" id="fbFab" aria-label="Góp ý và đánh giá" aria-expanded="false">' + ico('chat') + '</button>';
+  app.appendChild(w);
+  const pop = w.querySelector('#fbPop'), fab = w.querySelector('#fbFab');
+  function paint() {
+    const stars = [1, 2, 3, 4, 5].map(n => '<button type="button" class="fb-star' + (st.stars >= n ? ' on' : '') + '" data-fb="star" data-n="' + n + '" aria-label="' + n + ' sao" aria-pressed="' + (st.stars >= n) + '"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC.star + '</svg></button>').join('');
+    pop.innerHTML = '<div class="fb-head"><b>Góp ý và đánh giá</b><button type="button" class="icon-btn" data-fb="close" aria-label="Đóng">' + ico('close') + '</button></div>'
+      + '<div class="fb-body">'
+      + '<div class="fb-where">' + ico('pin') + '<span>Bạn đang ở: <b>' + esc(where()) + '</b></span></div>'
+      + '<div class="fb-stars">' + stars + '<em>' + LV[st.stars] + '</em>' + (st.stars ? '<button type="button" class="btn sm" data-fb="star" data-n="0">Bỏ chọn</button>' : '') + '</div>'
+      + '<div class="pills">' + KINDS.map(([k, l]) => '<button type="button" class="pill' + (st.kind === k ? ' on' : '') + '" data-fb="kind" data-k="' + k + '">' + l + '</button>').join('') + '</div>'
+      + '<label class="f"><span>Nội dung</span><textarea id="fbText" rows="5" maxlength="' + MAX + '">' + esc(st.text) + '</textarea><small class="fb-n" id="fbN">' + st.text.length + '/' + MAX + '</small></label>'
+      + '<button type="button" class="btn primary block" data-fb="send"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Đang gửi…' : 'Gửi tới quản trị viên') + '</button>'
+      + '</div>';
+  }
+  function show(on) {
+    st.open = on;
+    if (on) paint();
+    pop.hidden = !on;
+    w.classList.toggle('on', on);
+    fab.setAttribute('aria-expanded', String(on));
+    fab.innerHTML = ico(on ? 'close' : 'chat');
+    if (on) setTimeout(() => { const t = document.getElementById('fbText'); if (t) t.focus(); }, 60);
+  }
+  async function send() {
+    const text = st.text.trim();
+    if (text.length < 5) return toast('Nhập nội dung ít nhất 5 ký tự', { kind: 'err' });
+    if (!navigator.onLine) return toast('Đang offline');
+    if (st.busy) return;
+    st.busy = true; paint();
+    try {
+      await Api.sendFeedback({ stars: st.stars, kind: st.kind, content: '[Màn hình: ' + where() + ']\n' + text, page: where() });
+      Object.assign(st, { stars: 0, kind: 'gop_y', text: '' });
+      Sfx.play('save');
+      show(false);
+      toast('Đã gửi góp ý, cảm ơn bạn!');
+    } catch (e) {
+      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message, { kind: 'err' });
+    } finally {
+      st.busy = false;
+      if (st.open) paint();
+    }
+  }
+  fab.onclick = () => show(!st.open);
+  pop.addEventListener('click', e => {
+    const b = e.target.closest('[data-fb]');
+    if (!b || b.disabled) return;
+    const a = b.dataset.fb;
+    if (a === 'close') return show(false);
+    if (a === 'star') { st.stars = Number(b.dataset.n) || 0; return paint(); }
+    if (a === 'kind') { st.kind = b.dataset.k; return paint(); }
+    if (a === 'send') return send();
+  });
+  pop.addEventListener('input', e => {
+    if (e.target.id !== 'fbText') return;
+    st.text = e.target.value;
+    const n = document.getElementById('fbN');
+    if (n) n.textContent = st.text.length + '/' + MAX;
+  });
+  pop.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'fbText') { e.preventDefault(); send(); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !document.querySelector('dialog[open]')) show(false); });
+  document.addEventListener('pointerdown', e => { if (st.open && !w.contains(e.target) && !e.target.closest('#toast')) show(false); });
 })();

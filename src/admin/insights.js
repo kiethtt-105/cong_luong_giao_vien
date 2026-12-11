@@ -1,8 +1,7 @@
-/* Các mục mới của trang quản trị: theo thời gian, báo cáo, bất thường, sức khỏe, sao lưu, đơn giá theo ngày.
-   Nạp sau core.js; admin.html gọi AdminInsights({...}) để nối vào trang. */
 function AdminInsights(A) {
   const { pane, api, run, ask, intro, short } = A;
-  const VIEWS = [['now', 'Hiện trạng'], ['trend', 'Theo thời gian'], ['report', 'Báo cáo'], ['anom', 'Bất thường'], ['health', 'Sức khỏe'], ['backup', 'Sao lưu'], ['fb', 'Góp ý']];
+  const VIEWS = [['now', 'Hiện trạng'], ['fb', 'Góp ý'], ['trend', 'Theo thời gian'], ['report', 'Báo cáo'], ['anom', 'Bất thường'], ['health', 'Sức khỏe'], ['backup', 'Sao lưu']];
+  let fbNew = 0;
   let view = 'now', seq = 0;
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   const back = n => addDays(today(), -n);
@@ -15,7 +14,11 @@ function AdminInsights(A) {
   let fbData = null;
   let rep = null, repTab = 'byUser', anom = null, file = null, plan = null;
   const nf = n => Number(n || 0).toLocaleString('vi-VN');
-  const chips = () => '<div class="hv" role="tablist">' + VIEWS.map(([k, l]) => '<button type="button" class="chip' + (view === k ? ' on' : '') + '" data-hv="' + k + '">' + l + '</button>').join('') + '</div>';
+  const chips = () => '<div class="hv" role="tablist">' + VIEWS.map(([k, l]) => '<button type="button" class="chip' + (view === k ? ' on' : '') + '" data-hv="' + k + '">' + l + (k === 'fb' && fbNew ? ' <em class="tag wn">' + (fbNew > 99 ? '99+' : fbNew) + '</em>' : '') + '</button>').join('') + '</div>';
+  const splitPage = r => {
+    const m = /^\[Màn hình: ([^\]\n]{1,120})\]\n?/.exec(r.content || '');
+    return m ? { page: r.page || m[1], text: r.content.slice(m[0].length) } : { page: r.page || '', text: r.content || '' };
+  };
   const alive = (n, v) => n === seq && A.tab() === 'home' && view === v;
   const shell = (title, desc, body, right) => { pane.innerHTML = chips() + intro(title, desc, right) + body; };
   const wait = '<p class="hint adm-load">Đang tải…</p>';
@@ -43,7 +46,6 @@ function AdminInsights(A) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  /* ---- Theo thời gian ---- */
   const keyLabel = (k, by) => by === 'month' ? k.slice(5) + '/' + k.slice(0, 4) : (by === 'week' ? 'Tuần ' : '') + k.slice(8) + '/' + k.slice(5, 7);
   function chart(title, pts, field, by, fmt, total) {
     const max = Math.max(1, ...pts.map(p => p[field])), W = 1000, H = 150, step = W / pts.length, bw = Math.max(1, step * 0.7);
@@ -68,7 +70,6 @@ function AdminInsights(A) {
       '</div><p class="hint">Số lượt đăng nhập lấy từ nhật ký truy cập, chỉ giữ ' + r.logDays + ' ngày. Người còn phiên đăng nhập cũ không tạo lượt mới.</p>');
   }
 
-  /* ---- Báo cáo tổng hợp ---- */
   const REP = [['byUser', 'Theo giáo viên'], ['byBu', 'Theo cơ sở'], ['byType', 'Theo loại trực'], ['byMonth', 'Theo tháng']];
   const repHead = () => [REP.find(x => x[0] === repTab)[1].replace('Theo ', '').replace(/^./, c => c.toUpperCase()), ...(repTab === 'byUser' ? ['Họ tên'] : []), 'Số ca', 'Cancel', 'Đã check', 'Học viên', 'Giờ', 'Lương'];
   const repRow = x => [x.key, ...(repTab === 'byUser' ? [x.name] : []), x.shifts, x.cancel, x.checked, x.students, x.hours, x.salary];
@@ -90,7 +91,6 @@ function AdminInsights(A) {
     rep = r; repPaint();
   }
 
-  /* ---- Bất thường ---- */
   function anomPaint() {
     const head = body => { shell('Phát hiện bất thường', 'Quét ca trực và nhật ký đăng nhập theo các quy tắc cố định. Đây là gợi ý để kiểm tra, không tự sửa dữ liệu.', rangeBar('anom') + body, anom && anom.total ? '<button type="button" class="btn" data-iv="anomCsv">Xuất CSV</button>' : ''); Pk.init(pane); };
     if (!anom) return head(wait);
@@ -108,7 +108,6 @@ function AdminInsights(A) {
     anom = r; P.anom.kind = ''; anomPaint();
   }
 
-  /* ---- Sức khỏe ---- */
   async function vHealth(n) {
     const head = body => shell('Sức khỏe hệ thống', 'Kiểm tra cấu hình, cơ sở dữ liệu, cron và bảo mật. Không hiển thị giá trị khóa bí mật.', body, '<button type="button" class="btn" data-iv="reload">Kiểm tra lại</button>');
     head(wait);
@@ -122,11 +121,10 @@ function AdminInsights(A) {
       '</tbody></table><p class="hint">Node ' + esc(r.node) + (r.region ? ' · vùng ' + esc(r.region) : '') + (r.commit ? ' · bản ' + esc(r.commit) : '') + '</p></section></div>');
   }
 
-  /* ---- Góp ý và đánh giá của người dùng ---- */
   const FKIND = { gop_y: 'Góp ý', de_xuat: 'Đề xuất', bao_loi: 'Báo lỗi' };
   const FSTAT = { new: ['Mới', 'wn'], read: ['Đã xem', 'mu'], done: ['Đã xử lý', 'ok'] };
   const starStr = n => n ? '<span style="color:var(--pri);letter-spacing:2px" title="' + n + ' sao">' + '★'.repeat(n) + '<span style="opacity:.25">' + '★'.repeat(5 - n) + '</span></span>' : '<span class="mu">Không đánh giá</span>';
-  // Thanh phân trang có nút số: 1 … 4 5 [6] 7 8 … 20
+
   function pager(page, pages, act) {
     if (pages <= 1) return '';
     const set = new Set([0, pages - 1, page - 2, page - 1, page, page + 1, page + 2].filter(x => x >= 0 && x < pages));
@@ -153,10 +151,11 @@ function AdminInsights(A) {
       body = '<div class="kpis">' + kpi('list', nf(c.all), 'Tổng phản hồi') + kpi('alert', nf(c.new), 'Chưa xem', 'wn') + kpi('check', nf(c.done), 'Đã xử lý', 'ok') + kpi('info', d.rated ? d.avg.toLocaleString('vi-VN') + ' / 5' : '—', 'Sao trung bình (' + nf(d.rated) + ' lượt)', 'info') + '</div>'
         + bar + '<p class="hint">' + nf(d.total) + ' phản hồi khớp · trang ' + (d.page + 1) + '/' + pages + '</p>'
         + (d.rows.length ? d.rows.map(r => {
-          const sn = r.snap || {}, st = FSTAT[r.status] || FSTAT.new;
+          const sn = r.snap || {}, st = FSTAT[r.status] || FSTAT.new, pg = splitPage(r);
           return '<div class="card" data-fid="' + r.id + '"><div class="head"><h3>' + starStr(r.stars) + ' <span class="tag mu">' + esc(FKIND[r.kind] || r.kind) + '</span> <span class="tag ' + st[1] + '">' + st[0] + '</span></h3><span class="rk">' + esc(short(r.created_at)) + '</span></div>'
-            + '<p style="white-space:pre-wrap;margin:8px 0 12px">' + esc(r.content) + '</p>'
+            + '<p style="white-space:pre-wrap;margin:8px 0 12px">' + esc(pg.text) + '</p>'
             + '<table class="tbl"><tbody>'
+            + (pg.page ? '<tr><td class="mu">Màn hình</td><td><b>' + esc(pg.page) + '</b></td></tr>' : '')
             + '<tr><td class="mu">Người gửi</td><td><b>' + esc(sn.name || '(chưa có họ tên)') + '</b> · @' + esc(r.user_id) + '</td></tr>'
             + '<tr><td class="mu">Email</td><td>' + (sn.email ? esc(sn.email) : '<span class="mu">Chưa xác thực email</span>') + '</td></tr>'
             + '<tr><td class="mu">Vai trò</td><td>' + (sn.role === 'admin' ? 'Quản trị viên' : 'Giáo viên') + (sn.maLms ? ' · LMS ' + esc(sn.maLms) : '') + (sn.chiNhanh ? ' · ' + esc(sn.chiNhanh) : '') + '</td></tr>'
@@ -168,20 +167,20 @@ function AdminInsights(A) {
         }).join('') : '<div class="empty"><b>Chưa có phản hồi nào khớp</b></div>')
         + '<div class="pager">' + '<span class="mu">Dòng ' + (d.total ? d.page * d.size + 1 : 0) + '–' + Math.min(d.total, (d.page + 1) * d.size) + ' / ' + nf(d.total) + '</span>' + pager(d.page, pages, 'fbPage') + '</div>';
     }
-    shell('Góp ý và đánh giá', 'Phản hồi người dùng gửi từ mục Cài đặt, kèm họ tên, email và vai trò lúc gửi.', body, d ? '<button type="button" class="btn" data-iv="fbReload">Tải lại</button>' : '');
+    shell('Góp ý và đánh giá', '', body, d ? '<button type="button" class="btn" data-iv="fbReload">Tải lại</button>' : '');
   }
   async function vFb(n) {
     if (!fbData) fbPaint();
     const r = await api('feedbackList', FQ);
     if (!alive(n, 'fb')) return;
-    fbData = r; fbPaint();
+    fbData = r; fbNew = r.counts.new || 0; fbPaint();
     const b = document.getElementById('homeN');
     if (b) { b.hidden = !r.counts.new; b.textContent = r.counts.new > 99 ? '99+' : r.counts.new; }
   }
   const fid = b => Number(b.closest('[data-fid]').dataset.fid);
-  const fbReload = async () => { fbData = await api('feedbackList', FQ); fbPaint(); };
+  const fbReload = async () => { fbData = await api('feedbackList', FQ); fbNew = fbData.counts.new || 0; fbPaint(); };
+  api('feedbackList', { status: 'new', kind: '', stars: '', q: '', page: 0 }).then(r => { fbNew = (r && r.counts && r.counts.new) || 0; const h = pane.querySelector('[data-hv="fb"]'); if (h && fbNew && !h.querySelector('em')) h.insertAdjacentHTML('beforeend', ' <em class="tag wn">' + (fbNew > 99 ? '99+' : fbNew) + '</em>'); }).catch(() => {});
 
-  /* ---- Sao lưu và khôi phục ---- */
   const pwIn = (id, label, ac) => '<label class="f"><span>' + label + '</span><input type="password" id="' + id + '" autocomplete="' + ac + '" /></label>';
   function vBackup() {
     file = null; plan = null;
@@ -230,8 +229,7 @@ function AdminInsights(A) {
     await ask({ title: 'Đã khôi phục', msg: lines.join('\n'), single: true, ok: 'Đóng' });
   }
 
-  /* ---- Đơn giá theo ngày (trong mục Danh mục) ---- */
-  let draft = null;   // { from, note, rows, replace }
+  let draft = null;
   const COL = [['rank', 'Bậc', 'text'], ['type', 'Loại trực', 'text'], ['rate', 'Mức lương', 'number'], ['usePct', '%', 'check'], ['flat', 'Cố định', 'check']];
   const vRow = r => '<tr>' + COL.map(([k, l, t]) => t === 'check' ? '<td class="c"><input type="checkbox" data-vc="' + k + '" aria-label="' + l + '"' + (r[k] ? ' checked' : '') + ' /></td>'
     : '<td><input type="' + (t === 'number' ? 'number" step="any" min="0' : 'text') + '" data-vc="' + k + '" aria-label="' + l + '" value="' + esc(r[k] == null ? '' : r[k]) + '" /></td>').join('') +

@@ -1,5 +1,5 @@
 let cur = 'set', rows = [], ranks = [], savedAt = 0;
-const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', mail: 'Thông báo email', fb: 'Góp ý và đánh giá', keys: 'Phím tắt' };
+const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', keys: 'Phím tắt' };
 const isWide = () => window.matchMedia('(min-width:1024px)').matches;
 
 let mfa = null, mfaErr = '', mfaSetup = null, mfaCodes = null, mfaPwVal = '';
@@ -73,7 +73,6 @@ function mfaRecCard() {
   return mfaHead('Mã dự phòng', mfa.recovery ? 'Còn ' + mfa.recovery + ' mã' : 'Đã hết', mfa.recovery <= 2 ? 'warn' : 'mut') + `<p class="hint">${mfa.recovery <= 2 ? '<b>Nên tạo mã mới ngay.</b> ' : ''}Dùng khi mất điện thoại hoặc khóa. Tạo mã mới sẽ vô hiệu các mã cũ.</p><button type="button" class="btn block" data-act="mfaRecNew">Tạo mã dự phòng mới</button></div>`;
 }
 
-/* Sắp xếp theo việc cần làm: mã vừa tạo → tổng quan → mật khẩu → bước đang dở → việc khẩn (hết mã) → phương thức đã bật → chưa bật */
 function vMfa() {
   if (mfaErr) return `<div class="empty"><b>${esc(mfaErr)}</b><button type="button" class="btn" data-act="mfaReload">Thử lại</button></div>`;
   if (!mfa) return '<p class="hint more">Đang tải…</p>';
@@ -141,7 +140,7 @@ function askPw(title, msg, ok = 'Xác nhận', danger = false) {
     $('pwIn').focus();
   });
 }
-/* Email nhận thông báo bảo mật: xem trạng thái, thêm hoặc đổi email, nhập mã xác thực */
+
 let emailSt = null, emailErr = '', emailBusy = false, emailStep = '';
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 async function loadEmail() {
@@ -172,49 +171,6 @@ function vEmail() {
       + (st.pending ? `<button type="button" class="btn block" data-act="emailHave" style="margin-top:8px">Nhập mã đã gửi tới ${esc(st.pending)}</button><p class="hint">Mã có hiệu lực 10 phút kể từ lúc gửi. Hết hạn thì nút này tự ẩn, hãy gửi mã mới.</p>` : '');
   }
   return h + '</div>';
-}
-/* Thông báo email: bật/tắt từng loại mail tùy chọn. Loại liên quan an toàn tài khoản luôn gửi. */
-let mailSt = null, mailErr = '';
-async function loadMail() {
-  mailErr = '';
-  try { mailSt = await Api.mailPrefs(); }
-  catch (e) {
-    if (e.code === 'SESSION_EXPIRED') return;
-    mailErr = e.message || 'Không tải được cài đặt email';
-  }
-  if (cur === 'mail' || isWide()) render();
-}
-function vMail() {
-  if (mailErr) return `<div class="empty"><b>${esc(mailErr)}</b><button type="button" class="btn" data-act="mailReload">Thử lại</button></div>`;
-  if (mailSt === null) return '<p class="hint more">Đang tải…</p>';
-  const m = mailSt, can = m.canOptOut;
-  const lockTxt = { must: 'Luôn gửi vì liên quan đến an toàn tài khoản', admin: 'Quản trị viên đã tắt loại email này' };
-  const row = e => {
-    const locked = !!e.lock || !can;
-    const note = e.lock ? lockTxt[e.lock] : esc(e.when);
-    return `<div class="mfa-st"><div><b>${esc(e.label)}</b><span>${note}</span></div>`
-      + `<label class="switch"><input type="checkbox" data-act="mailTog" data-id="${esc(e.id)}"${e.on ? ' checked' : ''}${locked ? ' disabled' : ''} aria-label="${esc(e.label)}" /><i></i></label></div>`;
-  };
-  const opt = m.events.filter(e => e.kind === 'opt'), must = m.events.filter(e => e.kind === 'must');
-  return `<div class="card" style="max-width:560px"><div class="head"><h3>Thông báo email</h3><span class="rk ${m.verified ? 'ok' : 'mut'}">${m.verified ? 'Đã xác thực email' : 'Chưa xác thực email'}</span></div>`
-    + `<p class="hint">${m.verified ? 'Chọn loại email bạn muốn nhận.' : 'Email chỉ được gửi sau khi bạn xác thực email trong Hồ sơ.'}${can ? '' : ' Hiện không thể tự tắt email thông báo (do quản trị viên quy định).'}</p>`
-    + opt.map(row).join('') + '</div>'
-    + `<div class="card" style="max-width:560px"><div class="head"><h3>Luôn được gửi</h3></div><p class="hint">Các email dưới đây bảo vệ tài khoản của bạn nên không thể tắt.</p>`
-    + must.map(e => `<div class="mfa-st"><div><b>${esc(e.label)}</b><span>${esc(e.when)}</span></div><em class="mfa-b on">Luôn gửi</em></div>`).join('') + '</div>';
-}
-/* Góp ý và đánh giá: gửi tới quản trị viên (số sao, loại, nội dung) */
-const fb = { stars: 0, kind: 'gop_y', text: '', busy: false, sent: false };
-const FB_KINDS = [['gop_y', 'Góp ý'], ['de_xuat', 'Đề xuất tính năng'], ['bao_loi', 'Báo lỗi']];
-const FB_HINT = ['Chạm vào sao để đánh giá', 'Rất tệ', 'Chưa tốt', 'Tạm được', 'Tốt', 'Rất tốt'];
-document.addEventListener('input', e => { if (e.target && e.target.id === 'fbText') { fb.text = e.target.value; const c = $('fbCount'); if (c) c.textContent = e.target.value.length + '/2000'; } });
-function vFb() {
-  const stars = [1, 2, 3, 4, 5].map(n => `<button type="button" data-act="fbStar" data-n="${n}" aria-label="${n} sao" aria-pressed="${fb.stars >= n}" style="background:none;border:0;padding:4px;cursor:pointer;color:${fb.stars >= n ? 'var(--pri)' : 'var(--line-hi, var(--line))'}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:34px;height:34px;fill:${fb.stars >= n ? 'currentColor' : 'none'}">${IC.star}</svg></button>`).join('');
-  return `<div class="card" style="max-width:560px"><div class="head"><h3>Góp ý và đánh giá</h3></div>`
-    + `<p class="hint">Gửi trực tiếp tới quản trị viên. Họ tên và email trong hồ sơ của bạn được gửi kèm để quản trị viên biết liên hệ lại.</p>`
-    + `<div class="f"><span>Đánh giá (không bắt buộc)</span><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${stars}<em style="font-style:normal;color:var(--mut);margin-left:8px">${FB_HINT[fb.stars]}</em>${fb.stars ? '<button type="button" class="btn sm" data-act="fbStar" data-n="0" style="margin-left:auto">Bỏ chọn</button>' : ''}</div></div>`
-    + `<div class="f"><span>Loại phản hồi</span><div class="pills">${FB_KINDS.map(([k, l]) => `<button type="button" class="pill${fb.kind === k ? ' on' : ''}" data-act="fbKind" data-k="${k}">${l}</button>`).join('')}</div></div>`
-    + `<label class="f"><span>Nội dung</span><textarea id="fbText" rows="6" maxlength="2000" placeholder="${fb.kind === 'bao_loi' ? 'Bạn thấy lỗi ở đâu, thao tác thế nào thì xảy ra?' : fb.kind === 'de_xuat' ? 'Bạn muốn ứng dụng có thêm tính năng gì?' : 'Bạn thấy ứng dụng thế nào, cần cải thiện điều gì?'}">${esc(fb.text)}</textarea><small id="fbCount" style="text-align:right;color:var(--mut)">${fb.text.length}/2000</small></label>`
-    + `<button type="button" class="btn primary lg block" data-act="fbSend"${fb.busy ? ' disabled' : ''}>Gửi tới quản trị viên</button></div>`;
 }
 const dispName = () => cfg.hoTen || 'Giáo viên';
 const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -279,9 +235,9 @@ function menuHtml(active) {
   const st = mfa ? (mfaOn() ? ['Đã bật', true] : ['Chưa bật', false]) : ['', false];
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
   const em = emailSt ? (emailSt.verified ? ['Đã xong', true] : ['Nên làm', false]) : ['', false];
-  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu') + row('go', 'mail', 'mail', 'Thông báo email'))
+  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
-    + grp('Hỗ trợ', row('go', 'fb', 'star', 'Góp ý và đánh giá') + row('go', 'trash', 'trash', 'Thùng rác'))
+    + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
 }
 
@@ -291,9 +247,8 @@ function vSet() {
   return profileCard() + overviewCard() + menuHtml('');
 }
 
-/* Màn hình rộng: thanh chọn bên trái, nội dung bên phải, bấm mục nào chỉ đổi nội dung, không chuyển trang */
 function vWide() {
-  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, mail: vMail, fb: vFb, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
+  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
 }
 
 function vPass() {
@@ -362,7 +317,6 @@ function vDev() {
   return `<div class="card"><div class="head"><h3>Đang đăng nhập</h3><span class="rk">${devList.length} thiết bị</span></div>${items || '<p class="hint">Chưa ghi nhận thiết bị nào.</p>'}</div>` + all;
 }
 
-// Lớp chờ: hiện ngay sau khi nhập mật khẩu để biết máy đang xử lý
 let devRunning = 0;
 function busy(on) {
   let d = $('busyDlg');
@@ -401,11 +355,10 @@ function render(top = false) {
   Dd.close();
   if (isWide() && cur === 'set') cur = 'mfa';
   renderChrome();
-  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, email: vEmail, mail: vMail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
+  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, email: vEmail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
   if (cur === 'mfa') afterMfa();
   if (cur === 'email' && emailSt === null && !emailBusy && !emailErr) loadEmail();
-  if (cur === 'mail' && mailSt === null && !mailErr) loadMail();
   if ((cur === 'dev' || cur === 'set' || isWide()) && devList === null && !devBusy && !devErr) loadDev();
   window.scrollTo(0, top ? 0 : y);
 }
@@ -418,7 +371,6 @@ function go(v, opts = {}) {
   if (v === 'trash' && was !== 'trash') { trashList = null; trashErr = ''; }
   if (v === 'dev' && was !== 'dev') { devList = null; devErr = ''; }
   if (v === 'email' && was !== 'email') { emailSt = null; emailErr = ''; emailStep = ''; }
-  if (v === 'mail' && was !== 'mail') { mailSt = null; mailErr = ''; }
   if (v === 'mfa' && was !== 'mfa') { mfaErr = ''; mfaSetup = null; mfaCodes = null; loadMfa(); }
   if (v !== 'mfa') { mfaPwVal = ''; mfaSetup = null; mfaCodes = null; }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -495,47 +447,13 @@ const ACT = {
   mfaCodesDone: () => { mfaCodes = null; render(true); },
   go: b => go(b.dataset.v),
   emailReload: () => { emailSt = null; emailErr = ''; render(); },
-  fbStar: b => { fb.stars = Number(b.dataset.n) || 0; render(); },
-  fbKind: b => { fb.kind = b.dataset.k; render(); },
-  fbSend: async b => {
-    const text = ((($('fbText') || {}).value) || fb.text).trim();
-    fb.text = text;
-    if (text.length < 5) return toast('Nhập nội dung ít nhất 5 ký tự', { kind: 'err' });
-    if (!navigator.onLine) return toast('Đang offline');
-    if (fb.busy) return;
-    fb.busy = true; b.disabled = true;
-    try {
-      await Api.sendFeedback({ stars: fb.stars, kind: fb.kind, content: text });
-      Object.assign(fb, { stars: 0, text: '', kind: 'gop_y' });
-      Sfx.play('save');
-      toast('Đã gửi góp ý, cảm ơn bạn!');
-    } catch (e) {
-      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message, { kind: 'err' });
-    } finally {
-      fb.busy = false;
-      render();
-    }
-  },
-  mailReload: () => { mailSt = null; mailErr = ''; render(); },
-  // Bật/tắt xong lưu ngay; lỗi thì trả công tắc về trạng thái thật của máy chủ
-  mailTog: async b => {
-    if (!navigator.onLine) { b.checked = !b.checked; return toast('Đang offline'); }
-    const off = [...document.querySelectorAll('[data-act="mailTog"]')].filter(i => !i.checked && !i.disabled).map(i => i.dataset.id);
-    try {
-      await Api.saveMailPrefs(off);
-      mailSt.events.forEach(e => { if (e.kind === 'opt' && !e.lock) e.on = !off.includes(e.id); });
-      toast(b.checked ? 'Đã bật email này' : 'Đã tắt email này');
-    } catch (e) {
-      b.checked = !b.checked;
-      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message, { kind: 'err' });
-    }
-  },
+
   emailHave: () => { emailStep = 'code'; render(); },
   emailBack: () => { emailStep = ''; render(); },
   emailSend: b => devDo(b, async () => {
     const v = (($('emEmail') || {}).value || '').trim().toLowerCase();
     if (!EMAIL_RE.test(v)) return toast('Email không hợp lệ', { kind: 'err' });
-    // Đã có email xác thực thì đổi sang email khác phải nhập mật khẩu
+
     let pin;
     if (emailSt && emailSt.verified) { pin = await askPw('Đổi email', 'Nhập mật khẩu hiện tại để tiếp tục.'); if (!pin) return; }
     await Api.sendEmailCode(v, pin);
@@ -594,7 +512,7 @@ const ACT = {
       const c = readCache();
       if (c) writeCache({ ...c, rows: (c.rows || []).filter(x => x.id !== shift.id).concat(shift) });
       rows = rows.filter(x => x.id !== shift.id).concat(shift);
-      // Bỏ lệnh xóa đang chờ gửi (hoặc đang trong 6s hoàn tác) của ca vừa khôi phục để nó không bị xóa lại
+
       try {
         const q = readQueue().map(o => (o.k === 'remove' ? { ...o, ids: (o.ids || []).filter(i => i !== r.id) } : o)).filter(o => o.k !== 'remove' || o.ids.length);
         lsSet(QUEUE_KEY, JSON.stringify(q));
