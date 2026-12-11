@@ -243,6 +243,7 @@ const IC = {
   recon: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
   out: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>',
   list: '<path d="M5 6h14M5 12h14M5 18h9"/>',
+  db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
   key: '<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/>',
   filter: '<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -678,6 +679,31 @@ const Pk = (() => {
   let pop = null, cur = null;
   const kind = el => el.dataset.pk;
   const disp = el => { const v = el._v || ''; desc.set.call(el, v ? (kind(el) === 'date' ? fmtFull(v) : v) : ''); };
+  // Gõ nhanh giờ: 1830, 830, 18, 8, 18:30, 18h30, 18.30 -> "HH:MM" (không hợp lệ trả về '')
+  const parseTime = raw => {
+    const t = String(raw || '').trim().toLowerCase();
+    let h, m;
+    const sep = /^(\d{1,2})\s*[:h.]\s*(\d{1,2})?$/.exec(t);
+    if (sep) { h = +sep[1]; m = sep[2] == null ? 0 : (sep[2].length === 1 ? +sep[2] * 10 : +sep[2]); }
+    else if (/^\d{1,4}$/.test(t)) {
+      if (t.length <= 2) { h = +t; m = 0; }
+      else { h = +t.slice(0, t.length - 2); m = +t.slice(-2); }
+    } else return '';
+    return h >= 0 && h <= 23 && m >= 0 && m <= 59 ? pad(h) + ':' + pad(m) : '';
+  };
+  const fire = el => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  // Áp giá trị đang gõ trong ô giờ: rỗng = xóa; hợp lệ = chuẩn hóa HH:MM; sai = trả về giá trị cũ
+  function applyTyped(el) {
+    const raw = desc.get.call(el);
+    if (raw === (el._v || '')) return;
+    const v = raw.trim() === '' ? '' : parseTime(raw);
+    const bad = raw.trim() !== '' && !v;
+    const changed = !bad && v !== el._v;
+    if (!bad) el._v = v;
+    disp(el);
+    if (bad && typeof toast === 'function') toast('Giờ không hợp lệ, gõ dạng 18:30 hoặc 1830', { kind: 'err' });
+    if (changed) fire(el);
+  }
   function init(root = document) {
     root.querySelectorAll('input[data-pk]').forEach(el => {
       if (el._pk) return;
@@ -685,9 +711,12 @@ const Pk = (() => {
       let v = el.getAttribute('value') || '';
       if (kind(el) === 'date') v = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '';
       el._v = v;
-      el.readOnly = true;
+      // Ô giờ trên máy có chuột cho gõ thẳng; điện thoại giữ bộ chọn (khỏi bật bàn phím che form)
+      const typed = kind(el) === 'time' && matchMedia('(hover:hover) and (pointer:fine)').matches;
+      el.readOnly = !typed;
       el.classList.add('pk');
-      el.setAttribute('inputmode', 'none');
+      el.setAttribute('inputmode', typed ? 'numeric' : 'none');
+      if (typed) { el.maxLength = 5; el.autocomplete = 'off'; el.spellcheck = false; el._typed = true; }
       el.placeholder = kind(el) === 'date' ? 'dd/mm/yyyy' : '--:--';
       Object.defineProperty(el, 'value', { configurable: true, get() { return this._v; }, set(x) { this._v = String(x == null ? '' : x); disp(this); } });
       disp(el);
@@ -698,8 +727,16 @@ const Pk = (() => {
     if (!pop || !cur) return;
     const r = cur.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
     const below = window.innerHeight - r.bottom - 8, above = r.top - 8;
-    const top = below >= h || below >= above ? Math.min(r.bottom + 6, window.innerHeight - h - 8) : r.top - 6 - h;
-    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    let left = r.left, top;
+    if (below >= h) top = r.bottom + 6;
+    else if (above >= h) top = r.top - 6 - h;
+    else {
+      // Trên và dưới đều không đủ chỗ: đặt sang cạnh ô để không che ô đang chọn
+      top = Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - 8);
+      if (r.left - w - 8 >= 8) left = r.left - w - 8;
+      else if (r.right + 8 + w <= window.innerWidth - 8) left = r.right + 8;
+    }
+    pop.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) + 'px';
     pop.style.top = Math.max(8, top) + 'px';
   }
   function commit(v) {
@@ -767,8 +804,27 @@ const Pk = (() => {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && pop) { e.preventDefault(); e.stopPropagation(); const el = cur; close(); if (el) el.focus(); return; }
     const t = e.target;
+    if (t && t._typed && t.matches('input[data-pk]')) {
+      // Ô giờ gõ được: Enter chốt giá trị đã gõ (rồi sang ô kế tiếp theo xử lý của form), không mở bộ chọn
+      if (e.key === 'Enter' && !e.isComposing) { applyTyped(t); close(); }
+      // Ô đang có giờ đầy đủ mà gõ số: gõ đè luôn (không phải xóa tay trước)
+      else if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && t.selectionStart === t.selectionEnd && /^\d{2}:\d{2}$/.test(desc.get.call(t))) t.select();
+      return;
+    }
     if (t && t.matches && t.matches('input[data-pk]') && (e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); open(t); }
   }, true);
+  // Gõ vào ô giờ: đóng bộ chọn cho khỏi che form; đủ 4 số (hoặc dạng 18:30) thì chốt luôn
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (!t || !t._typed || e.isTrusted === false) return;
+    if (pop) close();
+    const raw = desc.get.call(t);
+    if (/^\d{4}$/.test(raw) || /^\d{1,2}[:h.]\d{2}$/.test(raw)) {
+      const v = parseTime(raw);
+      if (v) { t._v = v; disp(t); fire(t); }
+    }
+  }, true);
+  document.addEventListener('focusout', e => { const t = e.target; if (t && t._typed) applyTyped(t); });
   window.addEventListener('resize', close);
   window.addEventListener('scroll', e => { if (pop && !(e.target.closest && e.target.closest('.pk-pop'))) close(); }, true);
   init(document);
@@ -842,7 +898,7 @@ document.addEventListener('click', e => {
 /* Tài khoản admin: nút sang trang quản trị + phím Q */
 (function () {
   const bar = document.getElementById('tabbar');
-  if (!bar) return;
+  if (!bar || location.pathname.startsWith('/admin')) return; // đang ở trang quản trị thì không tạo nút Quản trị
   const open = () => { window.open('/admin/', '_blank', 'noopener'); };
   Api.session(true).then(s => {
     if (!s || s.role !== 'admin') return;

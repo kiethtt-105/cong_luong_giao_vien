@@ -1769,3 +1769,11 @@ dialog.busy i{width:20px;height:20px;border:3px solid var(--line);border-top-col
   .tabbar #sync[data-s=ok] span{display:none!important}
   .tabbar #sync[data-s=ok]{padding:0 10px!important}
 }
+
+/* Máy có chuột: bảng chọn giờ gọn (giờ 6 cột, phút 3 cột, cùng 4 hàng) để ít che hộp thoại */
+@media(hover:hover) and (pointer:fine){
+  .pk-pop.time{width:384px}
+  .pk-pop.time .pk-t{grid-template-columns:2fr 1fr}
+  .pk-pop.time .pk-hs{grid-template-columns:repeat(6,1fr)}
+  .pk-pop.time .pk-c{height:32px;border-radius:9px;font-size:calc(13px*var(--fs,1))}
+}

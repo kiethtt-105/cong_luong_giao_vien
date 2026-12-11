@@ -33,6 +33,8 @@
     @media(min-width:1024px){.adm .tabbar .tab-add::after{content:'Về ứng dụng'}}
     @media(max-width:480px){.adm .tabbar button:not(.tab-add) span{font-size:calc(9.5px*min(var(--fs,1),1.15))!important;letter-spacing:-.01em}}
     #toast{bottom:calc(24px + var(--sb))}
+    .adm .kpis>.kpi{display:flex;gap:12px;padding:16px;text-align:left}
+    @media(min-width:1024px){.adm .kpis:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
     .mu{color:var(--mut)}
 
 
@@ -182,7 +184,7 @@
       <button type="button" data-t="users"><i data-ic="me"></i><span>Người dùng</span></button>
       <button type="button" data-t="log"><i data-ic="list"></i><span>Nhật ký</span></button>
       <button type="button" class="tab-add" id="goApp" aria-label="Về ứng dụng"><i data-ic="back"></i></button>
-      <button type="button" data-t="db"><i data-ic="key"></i><span>Dữ liệu</span></button>
+      <button type="button" data-t="db"><i data-ic="db"></i><span>Dữ liệu</span></button>
       <button type="button" data-t="catalog"><i data-ic="cal"></i><span>Danh mục</span></button>
       <button type="button" data-t="settings"><i data-ic="set"></i><span>Cài đặt</span></button>
     </nav>
