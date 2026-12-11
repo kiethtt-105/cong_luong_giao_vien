@@ -28,13 +28,13 @@ const MIME = {
   '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8'
 };
 
-// Giống rewrites trong vercel.json: URL cũ -> file thật trong src/main/html và src/admin/html
+// URL gọn -> file thật. Cấu trúc hiện tại: src/app/*.html (trang giáo viên), src/admin/index.html (trang quản trị)
 const REWRITES = {
-  '/': '/main/html/index.html',
-  '/admin/': '/admin/html/index.html',
-  '/admin/index.html': '/admin/html/index.html'
+  '/': '/app/index.html',
+  '/admin': '/admin/index.html',
+  '/admin/': '/admin/index.html'
 };
-for (const n of ['index', 'cal', 'up', 'profile', 'recon', 'login', 'settings']) REWRITES['/' + n + '.html'] = '/main/html/' + n + '.html';
+for (const n of ['index', 'cal', 'up', 'profile', 'recon', 'login', 'settings']) REWRITES['/' + n + '.html'] = '/app/' + n + '.html';
 
 const notFound = res => { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end('Not found'); };
 
