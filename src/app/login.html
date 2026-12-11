@@ -28,12 +28,9 @@
 </head>
 <body>
   <main id="login" class="login">
-    <aside class="login-aside" aria-hidden="true"><img src="/img/logo.svg" alt="" /><b>BCC</b><span>Bảng chấm công &amp; lương giáo viên</span></aside>
     <form class="login-card" id="loginForm" novalidate>
       <div class="login-ban"><img src="/img/logo.svg" alt="" class="login-logo" /><h1 id="loginTitle">Bảng Công Giáo Viên</h1></div>
       <div class="login-body">
-      <div class="seg wide" id="authTabs"><button type="button" data-mode="login" class="on">Đăng nhập</button><button type="button" data-mode="register">Đăng ký</button></div>
-      <div class="seg wide" id="methodTabs" hidden><button type="button" data-method="pw" class="on">Mật khẩu</button><button type="button" data-method="pk">Passkey</button></div>
       <label class="f"><span>Mã GV hoặc mã LMS</span><input type="text" id="codeInput" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" /></label>
       <label class="f"><span>Mật khẩu</span><div class="pw"><input type="password" id="pinInput" autocomplete="current-password" /><button type="button" class="pw-eye" id="pwEye" data-ic="eye" aria-label="Hiện mật khẩu"></button></div></label>
       <label class="f" id="pin2Box" hidden><span>Nhập lại mật khẩu</span><input type="password" id="pin2Input" autocomplete="new-password" /></label>
@@ -50,11 +47,12 @@
       <p id="loginError" class="login-error" hidden></p>
       <button type="submit" class="btn primary lg block" id="btnLogin">Đăng nhập</button>
       <div class="pk-box" id="pkBox" hidden>
-        <p class="hint" style="margin:0 0 12px;text-align:center">Xác thực bằng vân tay, khuôn mặt hoặc khóa bảo mật. Không cần nhập mật khẩu.</p>
-        <button type="button" class="btn primary lg block" id="btnPasskey"></button>
+        <p class="login-or">hoặc</p>
+        <button type="button" class="btn lg block" id="btnPasskey"></button>
       </div>
       <button type="button" class="btn block" id="mfaBack" hidden>Quay lại</button>
       <button type="button" class="btn block" id="vfSkip" hidden>Để sau</button>
+      <div class="login-switch" id="authTabs"><button type="button" data-mode="login" class="on">Đã có tài khoản? <b>Đăng nhập</b></button><button type="button" data-mode="register">Chưa có tài khoản? <b>Đăng ký</b></button></div>
       <p class="by">Design by <b>Huỳnh Trần Tuấn Kiệt</b><br />© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.</p>
       </div>
     </form>

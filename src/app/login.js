@@ -7,7 +7,6 @@ const MFA_LABEL = { passkey: 'Passkey', totp: 'Ứng dụng', recovery: 'Mã d�
 let mode = location.hash === '#register' ? 'register' : 'login';
 let step = null;
 let vf = null; // bước xác thực email sau khi đăng ký: { email }
-let method = 'pw'; // cách đăng nhập: 'pw' (mật khẩu, kèm 2FA nếu có) | 'pk' (passkey)
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 const REASONS = { lock: LOCK_MSG, expired: 'Phiên đăng nhập đã hết hạn' };
@@ -32,14 +31,11 @@ function done(res, fallbackCode) {
 function paintPk() {
   const idle = !step && !vf;
   const login = idle && mode === 'login' && Fido.ok();
-  const pk = login && method === 'pk';
-  $('methodTabs').hidden = !login;
-  document.querySelectorAll('#methodTabs [data-method]').forEach(b => b.classList.toggle('on', b.dataset.method === method));
-  $('pkBox').hidden = !pk;
+  $('pkBox').hidden = !login;
   if (idle) {
-    $('codeInput').closest('label').hidden = pk;
-    $('pinInput').closest('label').hidden = pk;
-    $('btnLogin').hidden = pk;
+    $('codeInput').closest('label').hidden = false;
+    $('pinInput').closest('label').hidden = false;
+    $('btnLogin').hidden = false;
   }
 }
 
@@ -96,7 +92,6 @@ function setStep(s) {
 }
 
 document.querySelectorAll('#authTabs [data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
-document.querySelectorAll('#methodTabs [data-method]').forEach(b => { b.onclick = () => { method = b.dataset.method; showError(''); paintPk(); }; });
 
 $('pwEye').onclick = () => {
   const show = $('pinInput').type === 'password';
