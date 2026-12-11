@@ -1,3 +1,8 @@
+Busy(1); // thanh tải trên cùng: bật từ lúc nạp script đến khi boot xong
+let bootBusy = true;
+const bootRelease = () => { if (bootBusy) { bootBusy = false; Busy(-1); } };
+setTimeout(bootRelease, 12000);
+window.addEventListener('pageshow', e => { if (e.persisted) document.documentElement.classList.remove('is-busy'); });
 const CONFIG = {
   TYPE_HUES: { FIXED: 215, MAKEUP: 28 },
   HUE_POOL: [160, 330, 190, 48, 280, 8, 100, 255],
@@ -618,6 +623,7 @@ const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng C�
 const goPage = tab => {
   if (SPA_TABS.includes(tab)) { if (tab !== cur) go(tab); return; }
   saveNav();
+  document.documentElement.classList.add('is-busy');
   return leaveTo(PAGE[tab]);
 };
 try { history.replaceState({ tab: cur }, '', PAGE[cur] || location.pathname); } catch {}
@@ -2605,6 +2611,7 @@ function showApp() {
   lastPing = Date.now();
 }
 function bootDone() {
+  bootRelease();
   const b = $('boot');
   if (b.hidden) return;
   b.classList.add('out');

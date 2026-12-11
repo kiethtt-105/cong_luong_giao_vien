@@ -1812,3 +1812,7 @@ input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;
 }
 /* Đối soát: ghi chú nhỏ dưới ô trạng thái */
 .rc-tbl td.c small{display:block;margin-top:3px;font-size:calc(11px*var(--fs,1));color:var(--mut);font-weight:500;white-space:nowrap}
+
+/* Thanh tải trên cùng: dày hơn, có nền mờ, đoạn chạy rõ hơn */
+html::after{height:4px;background-color:rgba(var(--pri-rgb),.14);background-image:linear-gradient(90deg,transparent,var(--pri) 30%,var(--pri) 70%,transparent);background-repeat:no-repeat;background-size:40% 100%;background-position:-40% 0}
+html.is-busy::after{transition-delay:0s}
