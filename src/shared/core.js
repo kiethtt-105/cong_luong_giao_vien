@@ -766,6 +766,7 @@ const Pk = (() => {
     place();
   }
   function drawTime(h, mi) {
+    const keep = [...pop.querySelectorAll('.pk-hs,.pk-ms')].map(x => x.scrollTop);
     pop.dataset.h = h;
     pop.dataset.mi = mi;
     const mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), mi])].sort((a, b) => a - b);
@@ -774,6 +775,11 @@ const Pk = (() => {
       + `<div><h4>Phút</h4><div class="pk-ms">${mins.map(i => c(i, i === mi, 'm')).join('')}</div></div></div>`
       + `<div class="pk-f"><button type="button" data-clear>Xóa</button><button type="button" data-ok>Xong · ${pad(h)}:${pad(mi)}</button></div>`;
     place();
+    // Lần mở đầu: đưa giá trị đang chọn vào giữa cột; các lần sau giữ nguyên vị trí cuộn
+    pop.querySelectorAll('.pk-hs,.pk-ms').forEach((col, i) => {
+      const on = col.querySelector('.on');
+      col.scrollTop = keep.length ? keep[i] : on ? on.offsetTop - (col.clientHeight - on.offsetHeight) / 2 : 0;
+    });
   }
   function open(el) {
     close();

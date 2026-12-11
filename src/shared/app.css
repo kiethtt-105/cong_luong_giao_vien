@@ -1770,10 +1770,13 @@ dialog.busy i{width:20px;height:20px;border:3px solid var(--line);border-top-col
   .tabbar #sync[data-s=ok]{padding:0 10px!important}
 }
 
-/* Máy có chuột: bảng chọn giờ gọn (giờ 6 cột, phút 3 cột, cùng 4 hàng) để ít che hộp thoại */
-@media(hover:hover) and (pointer:fine){
-  .pk-pop.time{width:384px}
-  .pk-pop.time .pk-t{grid-template-columns:2fr 1fr}
-  .pk-pop.time .pk-hs{grid-template-columns:repeat(6,1fr)}
-  .pk-pop.time .pk-c{height:32px;border-radius:9px;font-size:calc(13px*var(--fs,1))}
-}
+/* Bộ chọn giờ: hai cột cuộn Giờ | Phút */
+.pk-pop.time{width:232px;padding:10px;border-radius:16px}
+.pk-pop.time .pk-t{grid-template-columns:1fr 1fr;gap:8px}
+.pk-pop.time h4{text-align:center;text-transform:none;letter-spacing:0}
+.pk-pop.time .pk-hs,.pk-pop.time .pk-ms{position:relative;display:flex;flex-direction:column;gap:2px;height:188px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.pk-pop.time .pk-c{flex:none;height:36px;border-radius:10px;background:transparent;font-variant-numeric:tabular-nums}
+.pk-pop.time .pk-c.on{background:var(--grad);box-shadow:none}
+.pk-pop.time .pk-f button{padding:8px 12px}
+input.pk[data-pk="time"]{text-align:center;font-size:calc(20px*var(--fs,1));font-weight:700;font-variant-numeric:tabular-nums}
+input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px rgba(var(--pri-rgb),.14)}

@@ -110,6 +110,8 @@ CREATE TABLE IF NOT EXISTS "public"."accounts" (
     "sessions_keep_sid" "text",
     "email" "text",
     "email_verified_at" timestamp with time zone,
+    "mail_off" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
+    "welcome_sent_at" timestamp with time zone,
     CONSTRAINT "accounts_email_check" CHECK ((("email" IS NULL) OR (("email" = "lower"("email")) AND ("length"("email") <= 254) AND ("email" ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'::"text")))),
     CONSTRAINT "accounts_hash_check" CHECK (("hash" ~ '^scrypt\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$'::"text")),
     CONSTRAINT "accounts_role_check" CHECK (("role" = ANY (ARRAY['user'::"text", 'admin'::"text"]))),
@@ -228,6 +230,40 @@ CREATE TABLE IF NOT EXISTS "public"."email_codes" (
 
 
 ALTER TABLE "public"."email_codes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."feedback" (
+    "id" bigint NOT NULL,
+    "user_id" "text" NOT NULL,
+    "kind" "text" DEFAULT 'gop_y'::"text" NOT NULL,
+    "stars" smallint,
+    "content" "text" NOT NULL,
+    "status" "text" DEFAULT 'new'::"text" NOT NULL,
+    "snap" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "admin_note" "text" DEFAULT ''::"text" NOT NULL,
+    "handled_by" "text",
+    "handled_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "feedback_admin_note_check" CHECK (("char_length"("admin_note") <= 1000)),
+    CONSTRAINT "feedback_content_check" CHECK ((("char_length"("content") >= 1) AND ("char_length"("content") <= 2000))),
+    CONSTRAINT "feedback_kind_check" CHECK (("kind" = ANY (ARRAY['gop_y'::"text", 'de_xuat'::"text", 'bao_loi'::"text"]))),
+    CONSTRAINT "feedback_stars_check" CHECK ((("stars" >= 1) AND ("stars" <= 5))),
+    CONSTRAINT "feedback_status_check" CHECK (("status" = ANY (ARRAY['new'::"text", 'read'::"text", 'done'::"text"])))
+);
+
+
+ALTER TABLE "public"."feedback" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."feedback" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."feedback_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."login_fail" (
@@ -425,6 +461,11 @@ ALTER TABLE ONLY "public"."email_codes"
 
 
 
+ALTER TABLE ONLY "public"."feedback"
+    ADD CONSTRAINT "feedback_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."login_fail"
     ADD CONSTRAINT "login_fail_pkey" PRIMARY KEY ("user_id");
 
@@ -474,6 +515,18 @@ CREATE INDEX "admin_log_at_idx" ON "public"."admin_log" USING "btree" ("at" DESC
 
 
 
+CREATE INDEX "feedback_created_idx" ON "public"."feedback" USING "btree" ("created_at" DESC);
+
+
+
+CREATE INDEX "feedback_status_idx" ON "public"."feedback" USING "btree" ("status", "created_at" DESC);
+
+
+
+CREATE INDEX "feedback_user_idx" ON "public"."feedback" USING "btree" ("user_id", "created_at" DESC);
+
+
+
 CREATE INDEX "mfa_credentials_user_idx" ON "public"."mfa_credentials" USING "btree" ("user_id", "created_at");
 
 
@@ -519,6 +572,11 @@ CREATE OR REPLACE TRIGGER "profiles_touch" BEFORE UPDATE ON "public"."profiles" 
 
 
 CREATE OR REPLACE TRIGGER "shifts_touch" BEFORE UPDATE ON "public"."shifts" FOR EACH ROW EXECUTE FUNCTION "public"."touch_updated_at"();
+
+
+
+ALTER TABLE ONLY "public"."feedback"
+    ADD CONSTRAINT "feedback_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."accounts"("user_id") ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 
@@ -577,6 +635,9 @@ ALTER TABLE "public"."catalog_types" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."email_codes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."feedback" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."login_fail" ENABLE ROW LEVEL SECURITY;
@@ -670,6 +731,14 @@ GRANT ALL ON TABLE "public"."catalog_types" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."email_codes" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."feedback" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."feedback_id_seq" TO "service_role";
 
 
 
