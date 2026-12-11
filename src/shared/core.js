@@ -174,6 +174,7 @@ const Api = (() => {
     purgeShifts: ids => call('purge', { ids }),
     emptyTrash: () => call('emptyTrash'),
     catalog: () => call('catalog'),
+    sendFeedback: f => call('feedbackSend', f),
     getProfile: () => call('getProfile'),
     saveProfile: config => call('saveProfile', { config }),
     passkeyBegin: () => request('POST', '/api/auth?action=passkeyBegin', {}),
@@ -252,6 +253,7 @@ const IC = {
   kbd: '<rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
   screen: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>'
 };
 const ico = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>';

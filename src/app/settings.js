@@ -1,5 +1,5 @@
 let cur = 'set', rows = [], ranks = [], savedAt = 0;
-const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', mail: 'Thông báo email', keys: 'Phím tắt' };
+const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', mail: 'Thông báo email', fb: 'Góp ý và đánh giá', keys: 'Phím tắt' };
 const isWide = () => window.matchMedia('(min-width:1024px)').matches;
 
 let mfa = null, mfaErr = '', mfaSetup = null, mfaCodes = null, mfaPwVal = '';
@@ -202,6 +202,20 @@ function vMail() {
     + `<div class="card" style="max-width:560px"><div class="head"><h3>Luôn được gửi</h3></div><p class="hint">Các email dưới đây bảo vệ tài khoản của bạn nên không thể tắt.</p>`
     + must.map(e => `<div class="mfa-st"><div><b>${esc(e.label)}</b><span>${esc(e.when)}</span></div><em class="mfa-b on">Luôn gửi</em></div>`).join('') + '</div>';
 }
+/* Góp ý và đánh giá: gửi tới quản trị viên (số sao, loại, nội dung) */
+const fb = { stars: 0, kind: 'gop_y', text: '', busy: false, sent: false };
+const FB_KINDS = [['gop_y', 'Góp ý'], ['de_xuat', 'Đề xuất tính năng'], ['bao_loi', 'Báo lỗi']];
+const FB_HINT = ['Chạm vào sao để đánh giá', 'Rất tệ', 'Chưa tốt', 'Tạm được', 'Tốt', 'Rất tốt'];
+document.addEventListener('input', e => { if (e.target && e.target.id === 'fbText') { fb.text = e.target.value; const c = $('fbCount'); if (c) c.textContent = e.target.value.length + '/2000'; } });
+function vFb() {
+  const stars = [1, 2, 3, 4, 5].map(n => `<button type="button" data-act="fbStar" data-n="${n}" aria-label="${n} sao" aria-pressed="${fb.stars >= n}" style="background:none;border:0;padding:4px;cursor:pointer;color:${fb.stars >= n ? 'var(--pri)' : 'var(--line-hi, var(--line))'}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:34px;height:34px;fill:${fb.stars >= n ? 'currentColor' : 'none'}">${IC.star}</svg></button>`).join('');
+  return `<div class="card" style="max-width:560px"><div class="head"><h3>Góp ý và đánh giá</h3></div>`
+    + `<p class="hint">Gửi trực tiếp tới quản trị viên. Họ tên và email trong hồ sơ của bạn được gửi kèm để quản trị viên biết liên hệ lại.</p>`
+    + `<div class="f"><span>Đánh giá (không bắt buộc)</span><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${stars}<em style="font-style:normal;color:var(--mut);margin-left:8px">${FB_HINT[fb.stars]}</em>${fb.stars ? '<button type="button" class="btn sm" data-act="fbStar" data-n="0" style="margin-left:auto">Bỏ chọn</button>' : ''}</div></div>`
+    + `<div class="f"><span>Loại phản hồi</span><div class="pills">${FB_KINDS.map(([k, l]) => `<button type="button" class="pill${fb.kind === k ? ' on' : ''}" data-act="fbKind" data-k="${k}">${l}</button>`).join('')}</div></div>`
+    + `<label class="f"><span>Nội dung</span><textarea id="fbText" rows="6" maxlength="2000" placeholder="${fb.kind === 'bao_loi' ? 'Bạn thấy lỗi ở đâu, thao tác thế nào thì xảy ra?' : fb.kind === 'de_xuat' ? 'Bạn muốn ứng dụng có thêm tính năng gì?' : 'Bạn thấy ứng dụng thế nào, cần cải thiện điều gì?'}">${esc(fb.text)}</textarea><small id="fbCount" style="text-align:right;color:var(--mut)">${fb.text.length}/2000</small></label>`
+    + `<button type="button" class="btn primary lg block" data-act="fbSend"${fb.busy ? ' disabled' : ''}>Gửi tới quản trị viên</button></div>`;
+}
 const dispName = () => cfg.hoTen || 'Giáo viên';
 const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
@@ -267,7 +281,7 @@ function menuHtml(active) {
   const em = emailSt ? (emailSt.verified ? ['Đã xong', true] : ['Nên làm', false]) : ['', false];
   return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu') + row('go', 'mail', 'mail', 'Thông báo email'))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
-    + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác'))
+    + grp('Hỗ trợ', row('go', 'fb', 'star', 'Góp ý và đánh giá') + row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
 }
 
@@ -279,7 +293,7 @@ function vSet() {
 
 /* Màn hình rộng: thanh chọn bên trái, nội dung bên phải, bấm mục nào chỉ đổi nội dung, không chuyển trang */
 function vWide() {
-  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, mail: vMail, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
+  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, mail: vMail, fb: vFb, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
 }
 
 function vPass() {
@@ -481,6 +495,27 @@ const ACT = {
   mfaCodesDone: () => { mfaCodes = null; render(true); },
   go: b => go(b.dataset.v),
   emailReload: () => { emailSt = null; emailErr = ''; render(); },
+  fbStar: b => { fb.stars = Number(b.dataset.n) || 0; render(); },
+  fbKind: b => { fb.kind = b.dataset.k; render(); },
+  fbSend: async b => {
+    const text = ((($('fbText') || {}).value) || fb.text).trim();
+    fb.text = text;
+    if (text.length < 5) return toast('Nhập nội dung ít nhất 5 ký tự', { kind: 'err' });
+    if (!navigator.onLine) return toast('Đang offline');
+    if (fb.busy) return;
+    fb.busy = true; b.disabled = true;
+    try {
+      await Api.sendFeedback({ stars: fb.stars, kind: fb.kind, content: text });
+      Object.assign(fb, { stars: 0, text: '', kind: 'gop_y' });
+      Sfx.play('save');
+      toast('Đã gửi góp ý, cảm ơn bạn!');
+    } catch (e) {
+      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message, { kind: 'err' });
+    } finally {
+      fb.busy = false;
+      render();
+    }
+  },
   mailReload: () => { mailSt = null; mailErr = ''; render(); },
   // Bật/tắt xong lưu ngay; lỗi thì trả công tắc về trạng thái thật của máy chủ
   mailTog: async b => {

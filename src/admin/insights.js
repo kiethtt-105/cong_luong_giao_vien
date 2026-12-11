@@ -2,7 +2,7 @@
    Nạp sau core.js; admin.html gọi AdminInsights({...}) để nối vào trang. */
 function AdminInsights(A) {
   const { pane, api, run, ask, intro, short } = A;
-  const VIEWS = [['now', 'Hiện trạng'], ['trend', 'Theo thời gian'], ['report', 'Báo cáo'], ['anom', 'Bất thường'], ['health', 'Sức khỏe'], ['backup', 'Sao lưu']];
+  const VIEWS = [['now', 'Hiện trạng'], ['trend', 'Theo thời gian'], ['report', 'Báo cáo'], ['anom', 'Bất thường'], ['health', 'Sức khỏe'], ['backup', 'Sao lưu'], ['fb', 'Góp ý']];
   let view = 'now', seq = 0;
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   const back = n => addDays(today(), -n);
@@ -11,6 +11,8 @@ function AdminInsights(A) {
     report: { from: today().slice(0, 8) + '01', to: today() },
     anom: { from: back(29), to: today(), kind: '' }
   };
+  const FQ = { status: '', kind: '', stars: '', q: '', page: 0 };
+  let fbData = null;
   let rep = null, repTab = 'byUser', anom = null, file = null, plan = null;
   const nf = n => Number(n || 0).toLocaleString('vi-VN');
   const chips = () => '<div class="hv" role="tablist">' + VIEWS.map(([k, l]) => '<button type="button" class="chip' + (view === k ? ' on' : '') + '" data-hv="' + k + '">' + l + '</button>').join('') + '</div>';
@@ -120,6 +122,65 @@ function AdminInsights(A) {
       '</tbody></table><p class="hint">Node ' + esc(r.node) + (r.region ? ' · vùng ' + esc(r.region) : '') + (r.commit ? ' · bản ' + esc(r.commit) : '') + '</p></section></div>');
   }
 
+  /* ---- Góp ý và đánh giá của người dùng ---- */
+  const FKIND = { gop_y: 'Góp ý', de_xuat: 'Đề xuất', bao_loi: 'Báo lỗi' };
+  const FSTAT = { new: ['Mới', 'wn'], read: ['Đã xem', 'mu'], done: ['Đã xử lý', 'ok'] };
+  const starStr = n => n ? '<span style="color:var(--pri);letter-spacing:2px" title="' + n + ' sao">' + '★'.repeat(n) + '<span style="opacity:.25">' + '★'.repeat(5 - n) + '</span></span>' : '<span class="mu">Không đánh giá</span>';
+  // Thanh phân trang có nút số: 1 … 4 5 [6] 7 8 … 20
+  function pager(page, pages, act) {
+    if (pages <= 1) return '';
+    const set = new Set([0, pages - 1, page - 2, page - 1, page, page + 1, page + 2].filter(x => x >= 0 && x < pages));
+    const list = [...set].sort((a, b) => a - b);
+    let h = '<button type="button" class="btn sm" data-iv="' + act + '" data-p="' + (page - 1) + '"' + (page ? '' : ' disabled') + '>Trước</button>', last = -1;
+    list.forEach(i => {
+      if (last >= 0 && i - last > 1) h += '<span class="mu">…</span>';
+      h += '<button type="button" class="btn sm' + (i === page ? ' primary' : '') + '" data-iv="' + act + '" data-p="' + i + '"' + (i === page ? ' aria-current="page"' : '') + '>' + (i + 1) + '</button>';
+      last = i;
+    });
+    return h + '<button type="button" class="btn sm" data-iv="' + act + '" data-p="' + (page + 1) + '"' + (page + 1 < pages ? '' : ' disabled') + '>Sau</button>';
+  }
+  function fbPaint() {
+    const d = fbData, c = d ? d.counts : { all: 0, new: 0, read: 0, done: 0 };
+    const sel = (id, opts, v) => '<select id="' + id + '">' + opts.map(([k, l]) => '<option value="' + k + '"' + (String(v) === String(k) ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
+    const bar = '<div class="adm-chips">' + [['', 'Tất cả', c.all], ['new', 'Mới', c.new], ['read', 'Đã xem', c.read], ['done', 'Đã xử lý', c.done]].map(([k, l, n]) => '<button type="button" class="chip' + (FQ.status === k ? ' on' : '') + '" data-iv="fbStat" data-k="' + k + '">' + l + ' · ' + n + '</button>').join('') + '</div>'
+      + '<div class="rg"><label class="f"><span>Tìm</span><input type="text" id="fbQ" value="' + esc(FQ.q) + '" placeholder="Nội dung, tên, email, mã" /></label>'
+      + '<label class="f"><span>Loại</span>' + sel('fbKind', [['', 'Tất cả'], ['gop_y', 'Góp ý'], ['de_xuat', 'Đề xuất'], ['bao_loi', 'Báo lỗi']], FQ.kind) + '</label>'
+      + '<label class="f"><span>Số sao</span>' + sel('fbStars', [['', 'Tất cả'], ['5', '5 sao'], ['4', '4 sao'], ['3', '3 sao'], ['2', '2 sao'], ['1', '1 sao']], FQ.stars) + '</label>'
+      + '<button type="button" class="btn primary" data-iv="fbGo">Lọc</button></div>';
+    let body = wait;
+    if (d) {
+      const pages = Math.max(1, Math.ceil(d.total / d.size));
+      body = '<div class="kpis">' + kpi('list', nf(c.all), 'Tổng phản hồi') + kpi('alert', nf(c.new), 'Chưa xem', 'wn') + kpi('check', nf(c.done), 'Đã xử lý', 'ok') + kpi('info', d.rated ? d.avg.toLocaleString('vi-VN') + ' / 5' : '—', 'Sao trung bình (' + nf(d.rated) + ' lượt)', 'info') + '</div>'
+        + bar + '<p class="hint">' + nf(d.total) + ' phản hồi khớp · trang ' + (d.page + 1) + '/' + pages + '</p>'
+        + (d.rows.length ? d.rows.map(r => {
+          const sn = r.snap || {}, st = FSTAT[r.status] || FSTAT.new;
+          return '<div class="card" data-fid="' + r.id + '"><div class="head"><h3>' + starStr(r.stars) + ' <span class="tag mu">' + esc(FKIND[r.kind] || r.kind) + '</span> <span class="tag ' + st[1] + '">' + st[0] + '</span></h3><span class="rk">' + esc(short(r.created_at)) + '</span></div>'
+            + '<p style="white-space:pre-wrap;margin:8px 0 12px">' + esc(r.content) + '</p>'
+            + '<table class="tbl"><tbody>'
+            + '<tr><td class="mu">Người gửi</td><td><b>' + esc(sn.name || '(chưa có họ tên)') + '</b> · @' + esc(r.user_id) + '</td></tr>'
+            + '<tr><td class="mu">Email</td><td>' + (sn.email ? esc(sn.email) : '<span class="mu">Chưa xác thực email</span>') + '</td></tr>'
+            + '<tr><td class="mu">Vai trò</td><td>' + (sn.role === 'admin' ? 'Quản trị viên' : 'Giáo viên') + (sn.maLms ? ' · LMS ' + esc(sn.maLms) : '') + (sn.chiNhanh ? ' · ' + esc(sn.chiNhanh) : '') + '</td></tr>'
+            + (r.handled_at ? '<tr><td class="mu">Xử lý</td><td>' + esc(r.handled_by || '') + ' · ' + esc(short(r.handled_at)) + '</td></tr>' : '')
+            + (r.admin_note ? '<tr><td class="mu">Ghi chú</td><td style="white-space:pre-wrap">' + esc(r.admin_note) + '</td></tr>' : '')
+            + '</tbody></table>'
+            + '<div class="u-act">' + (r.status !== 'read' ? '<button type="button" class="btn sm" data-iv="fbSet" data-s="read">Đã xem</button>' : '') + (r.status !== 'done' ? '<button type="button" class="btn sm primary" data-iv="fbSet" data-s="done">Đã xử lý</button>' : '')
+            + (r.status !== 'new' ? '<button type="button" class="btn sm" data-iv="fbSet" data-s="new">Mở lại</button>' : '') + '<button type="button" class="btn sm" data-iv="fbNote">Ghi chú</button><span class="grow"></span><button type="button" class="btn sm danger" data-iv="fbDel">Xóa</button></div></div>';
+        }).join('') : '<div class="empty"><b>Chưa có phản hồi nào khớp</b></div>')
+        + '<div class="pager">' + '<span class="mu">Dòng ' + (d.total ? d.page * d.size + 1 : 0) + '–' + Math.min(d.total, (d.page + 1) * d.size) + ' / ' + nf(d.total) + '</span>' + pager(d.page, pages, 'fbPage') + '</div>';
+    }
+    shell('Góp ý và đánh giá', 'Phản hồi người dùng gửi từ mục Cài đặt, kèm họ tên, email và vai trò lúc gửi.', body, d ? '<button type="button" class="btn" data-iv="fbReload">Tải lại</button>' : '');
+  }
+  async function vFb(n) {
+    if (!fbData) fbPaint();
+    const r = await api('feedbackList', FQ);
+    if (!alive(n, 'fb')) return;
+    fbData = r; fbPaint();
+    const b = document.getElementById('homeN');
+    if (b) { b.hidden = !r.counts.new; b.textContent = r.counts.new > 99 ? '99+' : r.counts.new; }
+  }
+  const fid = b => Number(b.closest('[data-fid]').dataset.fid);
+  const fbReload = async () => { fbData = await api('feedbackList', FQ); fbPaint(); };
+
   /* ---- Sao lưu và khôi phục ---- */
   const pwIn = (id, label, ac) => '<label class="f"><span>' + label + '</span><input type="password" id="' + id + '" autocomplete="' + ac + '" /></label>';
   function vBackup() {
@@ -210,7 +271,7 @@ function AdminInsights(A) {
     draft = null; await reloadCat(); toast('Đã lưu phiên bản đơn giá');
   }
 
-  const DRAW = { trend: vTrend, report: vReport, anom: vAnom, health: vHealth, backup: vBackup };
+  const DRAW = { trend: vTrend, report: vReport, anom: vAnom, health: vHealth, backup: vBackup, fb: vFb };
   async function draw() {
     const n = ++seq;
     if (view === 'now') return A.show('home');
@@ -229,6 +290,21 @@ function AdminInsights(A) {
       return draw();
     },
     reload: draw,
+    fbReload,
+    fbGo: () => { FQ.q = $('fbQ').value.trim(); FQ.kind = $('fbKind').value; FQ.stars = $('fbStars').value; FQ.page = 0; return fbReload(); },
+    fbStat: b => { FQ.status = b.dataset.k; FQ.page = 0; return fbReload(); },
+    fbPage: b => { FQ.page = Math.max(0, Number(b.dataset.p)); return fbReload(); },
+    fbSet: async b => { await api('feedbackSet', { id: fid(b), status: b.dataset.s }); await fbReload(); toast('Đã cập nhật trạng thái'); },
+    fbNote: async b => {
+      const row = fbData.rows.find(x => x.id === fid(b));
+      const v = await ask({ title: 'Ghi chú nội bộ', msg: 'Chỉ quản trị viên nhìn thấy ghi chú này.', input: row.admin_note || '', label: 'Ghi chú', ok: 'Lưu' });
+      if (v === null) return;
+      await api('feedbackSet', { id: row.id, note: v }); await fbReload(); toast('Đã lưu ghi chú');
+    },
+    fbDel: async b => {
+      if (!await ask({ title: 'Xóa phản hồi', msg: 'Xóa vĩnh viễn phản hồi này?', ok: 'Xóa', danger: true })) return;
+      await api('feedbackDelete', { id: fid(b) }); await fbReload(); toast('Đã xóa phản hồi');
+    },
     repTab: b => { repTab = b.dataset.k; repPaint(); },
     repCsv: () => csv('bao-cao-' + repTab.slice(2).toLowerCase() + '-' + rep.from + '_' + rep.to + '.csv', repHead(), rep[repTab].map(repRow)),
     kind: b => { P.anom.kind = b.dataset.k; anomPaint(); },
@@ -254,6 +330,7 @@ function AdminInsights(A) {
     }
   };
 
+  pane.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'fbQ' && !e.isComposing) { e.preventDefault(); run(ACT.fbGo); } });
   pane.addEventListener('click', e => {
     const h = e.target.closest('[data-hv]');
     if (h) { view = h.dataset.hv; return A.show('home', true); }

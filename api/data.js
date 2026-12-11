@@ -1,5 +1,6 @@
 const { route, readBody, HttpError, parseYear, cleanRows, cleanIds, cleanConfig, touchSeen, db } = require('./_lib');
 const Mail = require('./_mail');
+const { str, bad, q } = require('./_lib');
 
 const statBox = new Map();
 
@@ -43,6 +44,28 @@ const ACTIONS = {
   restore: (b, uid) => db.sbRestore(uid, cleanIds(b.ids)),
   purge: (b, uid) => db.sbPurge(uid, cleanIds(b.ids)),
   emptyTrash: (b, uid) => db.sbPurge(uid, null),
+  feedbackSend: async (b, uid) => {
+    const kind = ['gop_y', 'de_xuat', 'bao_loi'].includes(b.kind) ? b.kind : '';
+    if (!kind) throw bad('Chọn loại: góp ý, đề xuất hoặc báo lỗi');
+    const content = str(b.content, 2000);
+    if (content.length < 5) throw bad('Nội dung quá ngắn, hãy mô tả rõ hơn (ít nhất 5 ký tự)');
+    const st = b.stars == null || b.stars === '' || b.stars === 0 ? null : Math.floor(Number(b.stars));
+    if (st !== null && !(st >= 1 && st <= 5)) throw bad('Số sao phải từ 1 đến 5');
+    // Chống gửi dồn và gửi trùng: tối đa 5 phản hồi mỗi giờ, cùng nội dung không gửi lại trong 10 phút
+    const recent = await db.sbq('GET', 'feedback?select=content,created_at&user_id=eq.' + q(uid) + '&created_at=gte.' + q(new Date(Date.now() - 3600000).toISOString()) + '&order=created_at.desc&limit=10');
+    if (recent.length >= 5) throw new HttpError(429, 'TOO_MANY', 'Bạn đã gửi quá nhiều phản hồi, hãy thử lại sau ít phút');
+    if (recent.some(r => r.content === content && Date.now() - Date.parse(r.created_at) < 600000)) throw new HttpError(409, 'DUPLICATE', 'Bạn vừa gửi nội dung này rồi');
+    const [p, a] = await Promise.all([Mail.profileOf(uid), Mail.accRow(uid)]);
+    const info = await db.accInfo(uid);
+    const snap = { name: p.hasName ? p.name : '', email: a && a.email_verified_at ? a.email : '', emailVerified: !!(a && a.email_verified_at), role: info.role || 'user', maLms: p.maLms, chiNhanh: p.chiNhanh };
+    try {
+      await db.sbq('POST', 'feedback', { body: { user_id: uid, kind, stars: st, content, snap }, prefer: 'return=minimal' });
+    } catch (e) {
+      if (['42P01', 'PGRST205'].includes(e.pg)) throw new HttpError(503, 'NEED_MIGRATION', 'Chức năng góp ý chưa được bật trên máy chủ, hãy báo quản trị viên');
+      throw e;
+    }
+    return true;
+  },
   getProfile: async (b, uid) => (await db.profileGet(uid)).config,
   saveProfile: async (b, uid, req) => {
     const config = cleanConfig(b.config);

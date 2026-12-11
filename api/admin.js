@@ -63,8 +63,8 @@ const diffRow = (oldR, body) => {
   });
   return o;
 };
-const QUIET = ['users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];
-const SELF_LOG = ['dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave'];
+const QUIET = ['feedbackList', 'users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];
+const SELF_LOG = ['feedbackSet', 'feedbackDelete', 'dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave'];
 const logAct = (actor, action, target, detail) =>
   db.sbq('POST', 'admin_log', { body: { actor, action, target: String(target || '').slice(0, 200), detail }, prefer: 'return=minimal' })
     .catch(e => console.error('[admin_log]', e.detail || e.message));
@@ -90,6 +90,7 @@ const DB = {
   user_sessions: TB('Phiên đăng nhập', ['sid'], 'sid:d user_id:t ua:t geo:t started_at:d last_seen_at:d expires_at:d revoked_at:d', { add: false, edit: false, del: false, sort: 'last_seen_at', dir: 'desc' }),
   catalog_rank_versions: TB('Danh mục · Đơn giá theo ngày', ['effective_from'], 'effective_from:d note:t ranks:d created_by:t created_at:d', { add: false, edit: false, del: false, sort: 'effective_from', dir: 'desc' }),
   admin_log: TB('Nhật ký quản trị', ['id'], 'id:d at:d actor:t action:t target:t detail:j', { add: false, edit: false, del: false, sort: 'at', dir: 'desc' }),
+  feedback: TB('Góp ý và đánh giá', ['id'], 'id:d user_id:t kind:t stars:n status:t content:t admin_note:t created_at:d', { add: false, sort: 'created_at', dir: 'desc' }),
   visit_log: TB('Nhật ký truy cập', ['id'], 'id:d at:d user_id:t result:t geo:t ua:t', { add: false, edit: false, del: false, sort: 'at', dir: 'desc' })
 };
 const tbl = name => {
@@ -183,6 +184,59 @@ const ACTIONS = {
     if (ok === null) throw bad('Tài khoản của bạn chưa có email đã xác thực (hoặc máy chủ chưa cấu hình SMTP)');
     if (ok === false) throw bad('Không gửi được email thử, xem nhật ký máy chủ');
     await audit('mailTest', ev, {});
+    return true;
+  },
+
+  // ---- Góp ý và đánh giá từ người dùng ----
+  feedbackList: async b => {
+    const size = Math.min(50, Math.max(5, Math.floor(n(b.size)) || 20));
+    const page = Math.max(0, Math.floor(n(b.page)));
+    const f = [];
+    if (['new', 'read', 'done'].includes(b.status)) f.push('status=eq.' + b.status);
+    if (['gop_y', 'de_xuat', 'bao_loi'].includes(b.kind)) f.push('kind=eq.' + b.kind);
+    const st = Math.floor(n(b.stars));
+    if (st >= 1 && st <= 5) f.push('stars=eq.' + st);
+    const term = likeTerm(b.q);
+    if (term) f.push('or=' + q('(content.ilike.*' + term + '*,user_id.ilike.*' + term + '*,snap->>name.ilike.*' + term + '*,snap->>email.ilike.*' + term + '*)'));
+    try {
+      const head = k => db.sbq('GET', 'feedback?select=id&limit=1' + (k ? '&status=eq.' + k : ''), { count: true });
+      const [rows, all, nw, rd, dn, stars] = await Promise.all([
+        db.sbq('GET', 'feedback?select=id,user_id,kind,stars,content,status,snap,admin_note,handled_by,handled_at,created_at' + (f.length ? '&' + f.join('&') : '') + '&order=created_at.desc,id.desc&limit=' + size + '&offset=' + page * size, { count: true }),
+        head(''), head('new'), head('read'), head('done'),
+        getAll('feedback?select=stars&stars=not.is.null&order=id')
+      ]);
+      const avg = stars.length ? Math.round(stars.reduce((a, x) => a + x.stars, 0) / stars.length * 10) / 10 : 0;
+      return { rows: [...rows], total: rows.total, size, page, counts: { all: all.total, new: nw.total, read: rd.total, done: dn.total }, avg, rated: stars.length };
+    } catch (e) {
+      if (e && ['42P01', 'PGRST205'].includes(e.pg)) throw bad('Chưa có bảng góp ý trong cơ sở dữ liệu. Hãy chạy file supabase/migrations/2026-12-11_feedback.sql');
+      throw dbErr(e);
+    }
+  },
+
+  feedbackSet: async (b, me, audit) => {
+    const id = Math.floor(n(b.id));
+    if (!(id > 0)) throw bad('Góp ý không hợp lệ');
+    const body = {};
+    if (b.status !== undefined) {
+      if (!['new', 'read', 'done'].includes(b.status)) throw bad('Trạng thái không hợp lệ');
+      body.status = b.status;
+      body.handled_by = b.status === 'new' ? null : me;
+      body.handled_at = b.status === 'new' ? null : new Date().toISOString();
+    }
+    if (b.note !== undefined) body.admin_note = s(b.note, 1000);
+    if (!Object.keys(body).length) throw bad('Không có gì để đổi');
+    const got = await db.sbq('PATCH', 'feedback?select=id,user_id&id=eq.' + id, { body, prefer: 'return=representation' });
+    if (!got.length) throw bad('Không tìm thấy góp ý (có thể đã bị xóa)');
+    await audit('feedbackSet', got[0].user_id, { id, status: body.status, note: body.admin_note !== undefined });
+    return true;
+  },
+
+  feedbackDelete: async (b, me, audit) => {
+    const id = Math.floor(n(b.id));
+    if (!(id > 0)) throw bad('Góp ý không hợp lệ');
+    const got = await db.sbq('DELETE', 'feedback?id=eq.' + id, { prefer: 'return=representation' });
+    if (!got.length) throw bad('Không tìm thấy góp ý');
+    await audit('feedbackDelete', got[0].user_id, { id, row: clipObj(got[0]) });
     return true;
   },
 
