@@ -807,6 +807,23 @@ async function catalog(force) {
 
 const catalogBust = () => { catBox = { at: 0, v: null }; };
 
+// Thêm ca nhập tay vào bảng catalog_shifts: tên ca và giờ đều dạng HH:MM-HH:MM; đã có ca cùng giờ thì dùng lại, không thêm trùng.
+const SHIFT_MAX = 300;
+async function catalogShiftAdd(start, end) {
+  if (!HHMM_STRICT.test(String(start)) || !HHMM_STRICT.test(String(end)) || String(start) >= String(end)) throw bad('Giờ ca không hợp lệ');
+  const key = start + '-' + end;
+  const norm = x => String(x || '').replace(/\s/g, '').replace(/–/g, '-');
+  const list = await getAll('catalog_shifts?select=shift,time,hours,sort&order=sort,shift');
+  const hit = list.find(x => norm(x.time) === key || norm(x.shift) === key);
+  if (hit) return { shift: hit.shift, added: false };
+  if (list.length >= SHIFT_MAX) throw bad('Bảng shift đã đầy, hãy báo quản trị viên');
+  const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const row = { shift: key, time: key, hours: Math.round((mins(end) - mins(start)) / 60 * 100) / 100, sort: list.reduce((m, x) => Math.max(m, Number(x.sort) || 0), 0) + 1 };
+  await sb('POST', 'catalog_shifts?on_conflict=shift', { body: row, prefer: 'resolution=ignore-duplicates,return=minimal' });
+  catalogBust();
+  return { shift: key, added: true };
+}
+
 async function profileGet(uid) {
   const r = (await sb('GET', 'profiles?select=config&user_id=eq.' + q(uid)))[0];
   const config = r && r.config && typeof r.config === 'object' && !Array.isArray(r.config) ? r.config : {};
@@ -888,7 +905,7 @@ async function accSetPass(uid, hash) {
 
 const db = {
   sbq: sb, sbList, sbSave, sbRemove, sbTrash, sbRestore, sbPurge, catalogSets, catalog, catalogBust,
-  profileGet, profileSave, accInfo, accGet, tryPassword, accCreate, accSetPass, failHit, failClear,
+  catalogShiftAdd, profileGet, profileSave, accInfo, accGet, tryPassword, accCreate, accSetPass, failHit, failClear,
   calcSalary, ranksAt
 };
 

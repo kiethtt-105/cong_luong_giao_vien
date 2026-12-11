@@ -153,7 +153,7 @@ function loadCache() {
     cfg = d.cfg || {};
     cfgReady = false;   // cache đã bỏ vài trường cá nhân: chưa phải hồ sơ đầy đủ
     BUS = d.BUS || [];
-    shifts = d.shifts || [];
+    shifts = withLocalShifts(d.shifts);
     setRules(d.ruleRows);
     KEYS = d.keys || {};
     // buộc lần tải kế tiếp gán lại toàn bộ dữ liệu từ máy chủ
@@ -377,6 +377,7 @@ async function pull() {
     }
     const sig = JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys, d.types, d.rankVersions]);
     lastPullAt = lastSyncAt = Date.now();
+    flushShifts();
     if (sig === lastSig && !queue.length) { setSync('ok'); return true; }
     lastSig = sig;
     if (!queue.length) {
@@ -390,7 +391,7 @@ async function pull() {
     cfg = d.cfg || {};
     cfgReady = true;
     BUS = d.bus || [];
-    shifts = d.shifts || [];
+    shifts = withLocalShifts(d.shifts);
     setRules(d.types);
     KEYS = d.keys || {};
     const fixed = repairSalaries();
@@ -1650,12 +1651,8 @@ function missingOf(r) {
   if (!r.bu) m.push(['Cơ sở', 'bu']);
   if (!r.shift && !(r.start && r.end)) m.push(['Shift', 'shift']);
   else if (!r.start || !r.end) m.push(['Giờ bắt đầu và kết thúc', 'shift']);
-  const rl = ruleOf(r.type);
-  if (rl.needClass && !r.classCode) m.push(['Mã lớp', 'class']);
-  if (!r.cancel) {
-    if (rl.needStudents && !(Number(r.students) >= 1)) m.push(['Số học viên', 'students']);
-    if (rl.needLink && !String(r.link || '').trim()) m.push(['Link LMS', 'link']);
-  }
+  // Mã lớp, số học viên, link LMS không còn bắt buộc: cho tạo ca trước, bổ sung sau
+  // (ca thiếu link vẫn hiện ở mục "Cần xử lý" và bộ lọc "Thiếu link LMS")
   return m;
 }
 const clearInvalid = () => document.querySelectorAll('#dlg .f.invalid').forEach(x => x.classList.remove('invalid'));
@@ -1684,6 +1681,65 @@ function syncShifts(extra = '') {
   const list = (shifts || []).map(s => ({ value: s.shift, label: s.shift + (s.time && s.time !== s.shift ? ' · ' + s.time : '') }));
   if (extra && !list.some(o => o.value === extra)) list.push({ value: extra, label: extra });
   $('fShift').innerHTML = '<option value="">Chọn ca</option>' + list.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+}
+
+/* Ca nhập tay (không có trong bảng shift): lưu thêm vào danh sách shift của máy này rồi chọn lại đúng ca đó.
+   Danh sách tự thêm lưu theo từng tài khoản và được ghép lại mỗi lần tải danh mục từ máy chủ. */
+function SHIFT_KEY() { return uk('gv_shifts'); }
+function normTime(x) { return String(x || '').replace(/\s/g, '').replace(/–/g, '-'); }
+function readLocalShifts() {
+  try {
+    const a = JSON.parse(lsGet(SHIFT_KEY()) || '[]');
+    return Array.isArray(a) ? a.filter(s => s && /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(s.shift || '')) : [];
+  } catch { return []; }
+}
+function withLocalShifts(list) {
+  const out = (list || []).slice();
+  readLocalShifts().forEach(l => { if (!out.some(s => normTime(s.time || s.shift) === l.shift || s.shift === l.shift)) insertShift(out, { shift: l.shift, time: l.shift, custom: true }); });
+  return out;
+}
+function insertShift(list, item) {
+  const at = list.findIndex(s => /^\d{1,2}:\d{2}/.test(normTime(s.time || s.shift)) && pad2(normTime(s.time || s.shift)) > item.shift);
+  if (at < 0) list.push(item); else list.splice(at, 0, item);
+}
+function pad2(t) { return t.replace(/^(\d):/, '0$1:'); }
+function ensureShift(start, end) {
+  const key = normTime(start + '-' + end);
+  const hit = (shifts || []).find(s => normTime(s.time || s.shift) === key || s.shift === key);
+  if (hit) return hit.shift;
+  insertShift(shifts, { shift: key, time: key, custom: true });
+  const mine = readLocalShifts();
+  if (!mine.some(s => s.shift === key)) { mine.push({ shift: key }); lsSet(SHIFT_KEY(), JSON.stringify(mine)); }
+  saveCache();
+  flushShifts();
+  return key;
+}
+// Đẩy các ca tự thêm (đang chỉ nằm trên máy) lên bảng shift của máy chủ. Lỗi mạng: thử lại lần tải sau; máy chủ từ chối: dừng thử trong phiên này.
+let shiftSyncOff = false, shiftFlushing = false;
+async function flushShifts() {
+  if (shiftSyncOff || shiftFlushing || !navigator.onLine) return;
+  const mine = readLocalShifts();
+  if (!mine.length) return;
+  shiftFlushing = true;
+  try {
+    let list = null;
+    for (const m of mine) {
+      const [start, end] = m.shift.split('-');
+      try {
+        const r = await Api.addShift(start, end);
+        if (r && Array.isArray(r.shifts)) list = r.shifts;
+        lsSet(SHIFT_KEY(), JSON.stringify(readLocalShifts().filter(x => x.shift !== m.shift)));
+      } catch (e) {
+        if (!['NETWORK', 'TIMEOUT', 'SESSION_EXPIRED'].includes(e && e.code)) shiftSyncOff = true;
+        break;
+      }
+    }
+    if (list) {
+      shifts = withLocalShifts(list);
+      saveCache();
+      if ($('dlg').open) { const v = $('fShift').value; syncShifts(v); $('fShift').value = v; }
+    }
+  } finally { shiftFlushing = false; }
 }
 
 function renderPills() {
@@ -2013,6 +2069,12 @@ async function saveForm(next = false) {
   if ($('fEnd').value <= $('fStart').value) return toast('Giờ kết thúc phải sau giờ bắt đầu');
   const link = $('fLink').value.trim();
   if (link && !safeUrl(link)) return toast('Link LMS không hợp lệ');
+  // Nhập tay giờ mà chưa chọn shift: thêm ca đó vào bảng shift và chuyển ô chọn về ca vừa nhập
+  if (!$('fShift').value && $('fStart').value && $('fEnd').value) {
+    const sv = ensureShift($('fStart').value, $('fEnd').value);
+    syncShifts(sv);
+    $('fShift').value = sv;
+  }
 
   const old = editId ? findRow(editId) : null;
   let list;
@@ -2288,7 +2350,7 @@ const ACT = {
       ranks = d.ranks || [];
       rankVers = d.rankVersions || [];
       BUS = d.bus || [];
-      shifts = d.shifts || [];
+      shifts = withLocalShifts(d.shifts);
       setRules(d.types);
       syncTypes();
       const fixed = repairSalaries();

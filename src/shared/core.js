@@ -174,6 +174,7 @@ const Api = (() => {
     purgeShifts: ids => call('purge', { ids }),
     emptyTrash: () => call('emptyTrash'),
     catalog: () => call('catalog'),
+    addShift: (start, end) => call('shiftAdd', { start, end }),
     sendFeedback: f => call('feedbackSend', f),
     getProfile: () => call('getProfile'),
     saveProfile: config => call('saveProfile', { config }),

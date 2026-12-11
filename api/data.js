@@ -34,6 +34,12 @@ const ACTIONS = {
     return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, cfg: prof.config, rows, uid };
   },
   catalog: () => db.catalog(true),
+  // Ca nhập tay (chưa có trong bảng shift): thêm vào catalog_shifts rồi trả lại danh sách shift mới
+  shiftAdd: async (b, uid) => {
+    const r = await db.catalogShiftAdd(str(b.start, 5), str(b.end, 5));
+    if (r.added) await db.sbq('POST', 'admin_log', { body: { actor: uid, action: 'shiftAdd', target: r.shift, detail: {} }, prefer: 'return=minimal' }).catch(() => {});
+    return { shift: r.shift, added: r.added, shifts: (await db.catalog(true)).shifts };
+  },
   list: (b, uid) => db.sbList(uid, parseYear(b.year)),
   save: async (b, uid) => {
     const rows = cleanRows(b.rows);
