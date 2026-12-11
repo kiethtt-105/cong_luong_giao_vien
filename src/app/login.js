@@ -39,6 +39,16 @@ function paintPk() {
   }
 }
 
+// Đăng ký: tự điền email theo mã giáo viên; người dùng đã sửa tay thì giữ nguyên
+let autoMail = '';
+function fillMail() {
+  const el = $('emailInput');
+  if (mode !== 'register' || (el.value && el.value !== autoMail)) return;
+  const c = $('codeInput').value.trim().toLowerCase();
+  autoMail = CODE_RE.test(c) ? c + '@mindx.net.vn' : '';
+  el.value = autoMail;
+}
+
 function setMode(m) {
   mode = m;
   const reg = m === 'register';
@@ -53,6 +63,7 @@ function setMode(m) {
   const saved = lsGet('gv_code') || '', cv = $('codeInput').value;
   if (reg) { if (cv === saved) $('codeInput').value = ''; }
   else if (!cv) $('codeInput').value = saved;
+  fillMail();
   history.replaceState(null, '', location.pathname + location.search + (reg ? '#register' : ''));
 }
 
@@ -92,6 +103,8 @@ function setStep(s) {
 }
 
 document.querySelectorAll('#authTabs [data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+
+$('codeInput').addEventListener('input', fillMail);
 
 $('pwEye').onclick = () => {
   const show = $('pinInput').type === 'password';
