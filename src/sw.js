@@ -1,4 +1,4 @@
-const C = 'gv-shell-v98';
+const C = 'gv-shell-v99';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const FILES = ['/', '/index.html', '/cal.html', '/up.html', '/profile.html', '/recon.html', '/login.html', '/settings.html', '/admin/', '/shared/app.css', '/fonts/lexend-latin-wght-normal.woff2', '/fonts/lexend-vietnamese-wght-normal.woff2', '/shared/ui.js', '/shared/core.js', '/app/app.js', '/app/login.js', '/app/settings.js', '/admin/insights.js', '/img/logo.svg', '/manifest.json', '/favicon.png', '/favicon.ico', '/img/icons/icon-192.png', '/img/icons/icon-512.png', '/img/icons/apple-touch-icon.png', '/img/icons/maskable-512.png'];
 self.addEventListener('install', e => {

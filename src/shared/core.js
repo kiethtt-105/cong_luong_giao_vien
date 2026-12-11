@@ -1,5 +1,5 @@
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 const lsDel = k => { try { localStorage.removeItem(k); } catch {} };
 
 const UID = lsGet('gv_uid') || '';
@@ -21,11 +21,16 @@ const stripPii = d => {
 const readCache = () => {
   try {
     const d = JSON.parse(lsGet(CACHE_KEY) || 'null');
-    if (d && d.savedAt && Date.now() - d.savedAt > CACHE_TTL) { lsDel(CACHE_KEY); return null; }
+    // Chỉ xóa cache quá hạn khi đang online và không còn ca chờ gửi: offline thì dữ liệu cũ vẫn tốt hơn là màn hình trống
+    if (d && d.savedAt && Date.now() - d.savedAt > CACHE_TTL && navigator.onLine && !readQueue().length) { lsDel(CACHE_KEY); return null; }
     return d;
   } catch { return null; }
 };
-const writeCache = d => lsSet(CACHE_KEY, JSON.stringify(stripPii(d)));
+const writeCache = d => {
+  try { return lsSet(CACHE_KEY, JSON.stringify(stripPii(d))); } catch { return false; }
+};
+// Xin trình duyệt giữ dữ liệu lâu dài (tránh bị tự dọn khi thiếu bộ nhớ / lâu không mở)
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
 const patchCache = p => { const d = readCache(); if (d) writeCache({ ...d, ...p }); };
 const readQueue = () => { try { const q = JSON.parse(lsGet(QUEUE_KEY) || '[]'); return Array.isArray(q) ? q : []; } catch { return []; } };
 
@@ -50,7 +55,7 @@ const Auth = {
     lsDel(uk('gv_type'));
     lsDel(uk('gv_bu'));
     lsDel('gv_mfa_' + UID);
-    try { sessionStorage.removeItem(NAV_KEY); sessionStorage.removeItem(SAL_KEY); sessionStorage.removeItem('gv_cfgdraft:' + UID); sessionStorage.removeItem('gv_open'); } catch {}
+    try { sessionStorage.removeItem(NAV_KEY); sessionStorage.removeItem(SAL_KEY); sessionStorage.removeItem(uk('gv_rctext')); sessionStorage.removeItem('gv_cfgdraft:' + UID); sessionStorage.removeItem('gv_open'); } catch {}
     lsDel('gv_uid');
     lsDel('gv_seen');
   }

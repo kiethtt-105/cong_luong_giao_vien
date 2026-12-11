@@ -136,9 +136,20 @@ const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', min
 const MASK = '••••••';
 const mny = n => (showSal ? money(n) : MASK);
 
-function saveCache() {
-  writeCache({ uid: UID, rows, ranks, rankVers, cfg, BUS, shifts, ruleRows: RULE_ROWS, sig: lastSig, keys: KEYS, savedAt: Date.now() });
+// Ghi cache gom lại (debounce): trước đây mỗi lần sửa/đồng bộ đều JSON.stringify toàn bộ sổ vào localStorage (đồng bộ, chặn giao diện).
+// Giờ gom nhiều lần gọi trong 400ms thành 1 lần, và ghi ngay khi ẩn tab / thoát trang để không mất dữ liệu.
+let cacheT = 0, cacheWarn = false;
+function saveCacheNow() {
+  clearTimeout(cacheT);
+  cacheT = 0;
+  if (!lsGet('gv_uid')) return; // đã đăng xuất / wipe thì không ghi lại
+  const ok = writeCache({ uid: UID, rows, ranks, rankVers, cfg, BUS, shifts, ruleRows: RULE_ROWS, sig: lastSig, keys: KEYS, savedAt: Date.now() });
+  if (!ok && !cacheWarn) { cacheWarn = true; toast('Bộ nhớ trình duyệt đầy hoặc bị chặn: dữ liệu offline có thể không được lưu', { kind: 'err', ms: 7000 }); }
+  else if (ok) cacheWarn = false;
 }
+function saveCache() { if (!cacheT) cacheT = setTimeout(saveCacheNow, 400); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && cacheT) saveCacheNow(); });
+window.addEventListener('pagehide', () => { if (cacheT) saveCacheNow(); });
 
 function loadCache() {
   try {
@@ -575,6 +586,9 @@ const fltCount = () => (flt.all ? 1 : 0) + (flt.bu ? 1 : 0) + (flt.nolink ? 1 : 
 const resetFlt = () => Object.assign(flt, { q: '', type: '', st: '', bu: '', nolink: false, diff: false, all: false });
 const saveNav = () => { try { sessionStorage.setItem(NAV_KEY, JSON.stringify({ cur, month, calSel, rcYm, flt })); } catch {} };
 let editId = null, editBase = '', formType = '', repeatDows = new Set();
+const RC_KEY = uk('gv_rctext');
+const rcSave = () => { try { if (hrText) sessionStorage.setItem(RC_KEY, hrText); else sessionStorage.removeItem(RC_KEY); } catch {} };
+let rcRestored = false;
 let hrText = '', rcTps = [], rcFilter = '', rcResult = [], lastViewKey = '', lpT = 0, lpFired = false, booting = false;
 const skBlock = (h, w = '100%') => `<div class="sk" style="height:${h}px;width:${w}"></div>`;
 const skeleton = () => '<div class="col-a">' + skBlock(40) + skBlock(138) + skBlock(76) + '</div><div class="col-b">' + skBlock(38) + '<div class="sk-list">' + Array.from({ length: 6 }, () => skBlock(56)).join('') + '</div></div>';
@@ -1294,6 +1308,8 @@ function parseTps(text) {
 // ---- Mail HR: bảng tab-separated, cột "Slot time" là chuỗi Date của JS (đã theo giờ VN, đọc thẳng chữ, không đổi múi giờ)
 const HR_MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const HR_SLOT = /([A-Za-z]{3})\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?/;
+// Cột Total của mail HR tính theo nghìn đồng (50 = 50.000đ); nếu đã là số đầy đủ (>= 10.000) thì giữ nguyên
+const hrMoney = v => { const n = numOf(v); return n > 0 && n < 10000 ? n * 1000 : n; };
 function parseHrMail(text) {
   const lines = text.split(/\r?\n/);
   const hi = lines.findIndex(l => /slot\s*time|centre\s*shortname/i.test(l));
@@ -1316,7 +1332,7 @@ function parseHrMail(text) {
       kind: kind === 'CLASS' || kind === 'OFFICE_HOURS' ? kind : (normS(role) === 'ta' || normS(role) === 'lec' ? 'CLASS' : 'OFFICE_HOURS'),
       role, lop: c[ix.lop] || (normS(role) === 'fixed' ? 'Trực trải nghiệm' : ''), bu: c[ix.bu] || '',
       students: Number(c[ix.stu]) || 0, cong: Number(String(c[ix.dur] || '').replace(',', '.')) || 0,
-      tps: st === 'checked' ? 'checked' : st ? 'unchecked' : '', salary: numOf(c[ix.total]), salTxt: ''
+      tps: st === 'checked' ? 'checked' : st ? 'unchecked' : '', salary: hrMoney(c[ix.total]), salTxt: ''
     };
   }).filter(Boolean);
 }
@@ -1348,7 +1364,7 @@ function compareTps(list) {
     used.add(m.id);
     h.end = m.end;
     const why = [], bad = {}, alt = {};
-    const flag = (k, msg, a) => { bad[k] = 1; alt[k] = a; why.push(msg); };
+    const flag = (k, msg, a) => { bad[k] = 1; alt[k] = a; why.push(msg); }; // msg có thể là hàm để format lúc render
     const stu = Number(m.cancel ? 0 : m.students) || 0;
     const c = Math.round(stOf(m.start, m.end) * 10) / 10;
     const nm = rcNm(), vs = (l, a, b) => l + ': ' + nm + ' ' + a + ', sổ ' + b;
@@ -1358,7 +1374,7 @@ function compareTps(list) {
     // Cancel = PH không đến (0 học viên, vẫn tính lương cancel) nên chỉ so số học viên, không coi Cancel là lệch
     if (h.students !== stu) flag('students', vs('Số học viên', h.students, stu + (m.cancel ? ' (Cancel)' : '')), stu);
     if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', vs('Công', String(h.cong).replace('.', ','), String(c).replace('.', ',')), String(c).replace('.', ','));
-    if (h.salary && h.salary !== m.salary) flag('salary', vs('Lương', mny(h.salary), mny(m.salary)), mny(m.salary));
+    if (h.salary && h.salary !== m.salary) flag('salary', () => vs('Lương', mny(h.salary), mny(m.salary)), m.salary);
     if (h.tps === 'unchecked') { bad.tps = 1; why.push(nm + ' đang Unchecked (HR chưa duyệt, sổ không cần sửa)'); }
     out.push({ s: why.length ? 'diff' : 'ok', h, m, bad, alt, why });
   });
@@ -1432,7 +1448,7 @@ function rcCsv() {
     const comparable = x.s === 'hr' || x.s === 'mine' || h.salary;
     return [fmtFull(h.date), h.start, h.end || '', h.kind, h.role, h.lop, h.bu, h.students, String(h.cong == null ? '' : h.cong).replace('.', ','),
       x.s === 'mine' ? '' : h.salary || '', m ? ms : '', comparable ? ts - ms : '', RC_BADGE[x.s][1],
-      fixKeys(x).map(k => RC_LABEL[k] + ': ' + x.alt[k]).join('; '), x.why.join('; ')];
+      fixKeys(x).map(k => RC_LABEL[k] + ': ' + altOf(x, k, true)).join('; '), whyOf(x).join('; ').replace(/••••••/g, '')];
   });
   const t = rcMoney();
   lines.push([]);
@@ -1452,19 +1468,39 @@ function rcCsv() {
 }
 
 const fixKeys = x => Object.keys(x.bad || {}).filter(k => k !== 'tps');
+const whyOf = x => (x.why || []).map(w => (typeof w === 'function' ? w() : w));
+const altOf = (x, k, raw) => (k === 'salary' ? (raw ? money(x.alt[k]) : mny(x.alt[k])) : x.alt[k]);
 const RC_BADGE = { ok: ['s-ok', 'Khớp'], diff: ['s-diff', 'Chưa khớp'], hr: ['s-hr', 'Thiếu ở sổ'], mine: ['s-mine', 'Thừa ở sổ'] };
 
 function rcRowHtml(x) {
-  const h = x.h, b = x.bad || {}, alt = x.alt || {};
-  const c = (k, v, cls = '') => (b[k] ? `<td class="${cls} x">${v}<small>sổ: ${esc(alt[k])}</small>${x.m ? `<button type="button" class="rc-fix" data-act="rcFix" data-id="${esc(x.m.id)}" data-k="${k}">Sửa theo ${rcNm()}</button>` : ''}</td>` : `<td class="${cls}">${v}</td>`);
+  const h = x.h, b = x.bad || {};
   const cur = x.m && findRow(x.m.id);
-  const editBtn = x.s && x.s !== 'ok'
-    ? (cur ? `<button type="button" class="btn sm rc-edit" data-act="rcOpen" data-id="${esc(cur.id)}">Sửa ca</button>`
-      : x.s === 'hr' ? `<button type="button" class="btn sm rc-edit" data-act="rcAdd" data-i="${rcTps.indexOf(h)}">Thêm ca vào sổ</button>` : '') : '';
+  const hit = !!(x.s && x.s !== 'mine' && x.m); // ca đã ghép với dòng HR: cột nào không lệch thì có dấu ✓
+  const fix = k => (x.m ? `<button type="button" class="rc-fix" data-act="rcFix" data-id="${esc(x.m.id)}" data-k="${k}">Sửa theo ${rcNm()}</button>` : '');
+  const cell = (k, label, v, cls = '') => {
+    const bd = b[k], ok = hit && !bd;
+    return `<div class="rc-c${bd ? ' x' : ok ? ' ok' : ''} ${cls}"><span class="l">${label}${ok ? '<i class="ck" aria-label="Khớp">✓</i>' : ''}</span><b>${v}</b>${bd ? `<small>sổ: ${esc(altOf(x, k))}</small>${fix(k)}` : ''}</div>`;
+  };
   const pill = st => `<span class="st-pill ${st === 'checked' ? 'ok' : 'no'}">${st === 'checked' ? 'Checked' : 'Unchecked'}</span>`;
-  const tpsCell = h.tps ? pill(h.tps) + (b.tps ? `<small>${rcNm()} chưa duyệt</small>` : '') : h.book ? pill(h.book) + '<small>trạng thái trong sổ</small>' : '—';
-  const res = x.s ? `<span class="badge ${RC_BADGE[x.s][0]}">${RC_BADGE[x.s][1]}</span>${x.s === 'ok' && cur && cur.check ? ' <span class="tag" style="--th:150">Đã check</span>' : ''}${x.why.length ? `<div class="rc-why">${x.why.map(esc).join(' · ')}</div>` : ''}${x.m && fixKeys(x).length > 1 ? `<button type="button" class="btn sm rc-fixrow" data-act="rcFixRow" data-id="${esc(x.m.id)}">Sửa ${fixKeys(x).length} cột</button>` : ''}${editBtn ? `<div class="rc-edit-row">${editBtn}</div>` : ''}` : '';
-  return `<tr class="${x.s ? 'r-' + x.s : ''}"><td class="tm">${esc(h.start)} ${fmtFull(h.date)}</td><td>${esc(h.kind)}</td>${c('role', esc(h.role))}${c('lop', esc(h.lop))}${c('bu', esc(h.bu) || '—')}${c('students', h.students, 'c')}${c('cong', String(h.cong).replace('.', ','), 'c')}${c('salary', h.salary ? mny(h.salary) : esc(h.salTxt || '—'), 'sal')}<td class="c${b.tps ? ' x' : ''}">${tpsCell}</td>${x.s ? `<td class="rc-res">${res}</td>` : ''}</tr>`;
+  const st = h.tps || h.book;
+  const stCell = `<div class="rc-c${b.tps ? ' x' : ''}"><span class="l">Trạng thái${h.tps ? '' : ' (sổ)'}</span><b>${st ? pill(st) : '—'}</b>${b.tps ? `<small>${rcNm()} chưa duyệt</small>` : ''}</div>`;
+  const ops = [];
+  if (cur) ops.push(`<button type="button" class="btn sm${cur.check ? '' : ' primary'}" data-act="rcChk" data-id="${esc(cur.id)}">${cur.check ? 'Bỏ check' : 'Check ca'}</button>`);
+  if (x.m && fixKeys(x).length > 1) ops.push(`<button type="button" class="btn sm rc-fixrow" data-act="rcFixRow" data-id="${esc(x.m.id)}">Sửa ${fixKeys(x).length} cột</button>`);
+  if (x.s && x.s !== 'ok') {
+    if (cur) ops.push(`<button type="button" class="btn sm rc-edit" data-act="rcOpen" data-id="${esc(cur.id)}">Sửa ca</button>`);
+    else if (x.s === 'hr') ops.push(`<button type="button" class="btn sm rc-edit" data-act="rcAdd" data-i="${rcTps.indexOf(h)}">Thêm ca vào sổ</button>`);
+  }
+  const why = whyOf(x);
+  return `<article class="rc-it${x.s ? ' r-' + x.s : ''}"${cur ? ` data-id="${esc(cur.id)}"` : ''}>`
+    + `<header class="rc-h"><div class="rc-when"><b>${esc(h.start)}</b><span>${fmtFull(h.date)}</span></div><span class="tag" style="--th:0">${esc(h.kind)}</span>`
+    + (x.s ? `<span class="badge ${RC_BADGE[x.s][0]}">${RC_BADGE[x.s][1]}</span>` : '')
+    + (cur && cur.check ? '<span class="tag" style="--th:150">Đã check</span>' : '')
+    + `<div class="rc-ops">${ops.join('')}</div></header>`
+    + `<div class="rc-cells">${cell('role', 'Vai trò', esc(h.role) || '—')}${cell('lop', 'Lớp / OH', esc(h.lop) || '—')}${cell('bu', 'Cơ sở', esc(h.bu) || '—')}`
+    + `${cell('students', 'Học viên', h.students, 'c')}${cell('cong', 'Công', String(h.cong).replace('.', ','), 'c')}${cell('salary', 'Lương', h.salary ? mny(h.salary) : esc(h.salTxt || '—'), 'sal')}${stCell}</div>`
+    + (why.length ? `<div class="rc-why">${why.map(esc).join(' · ')}</div>` : '')
+    + `</article>`;
 }
 
 function fillRc() {
@@ -1490,11 +1526,12 @@ function fillRc() {
   }
   const chips = cmp ? '<div class="chips">' + [['', 'Tất cả', rcResult.length], ['ok', 'Khớp', cnt('ok')], ['diff', 'Chưa khớp', cnt('diff')], ['hr', 'Thiếu ở sổ', cnt('hr')], ['mine', 'Thừa ở sổ', cnt('mine')]]
     .map(([v, l, n]) => `<button type="button" class="chip${rcFilter === v ? ' on' : ''}" data-act="rcF" data-v="${v}">${l} · ${n}</button>`).join('') + '</div>' : '';
-  el.innerHTML = `<section class="tps-card"><div class="tps-head"><div><h2>${cmp ? 'Kết quả đối soát' : 'Dữ liệu đã dán từ ' + rcNm()}</h2><p>${rcTps.length} dòng${cmp ? ' · ô đỏ là ô không khớp, "sổ" là giá trị đang có trong sổ' : ''}</p></div></div>${done}${money$}${chips}`
-    + `<div class="tps-scroll"><table class="tps-tbl rc-tbl"><thead><tr><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Students</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th>${cmp ? '<th>Kết quả</th>' : ''}</tr></thead><tbody>${list.map(rcRowHtml).join('') || `<tr><td colspan="10" class="c">Không có dòng nào</td></tr>`}</tbody></table></div></section>`;
+  el.innerHTML = `<section class="tps-card"><div class="tps-head"><div><h2>${cmp ? 'Kết quả đối soát' : 'Dữ liệu đã dán từ ' + rcNm()}</h2><p>${rcTps.length} dòng${cmp ? ' · ô đỏ là ô không khớp, "sổ" là giá trị đang có trong sổ' : ''}</p></div><button type="button" class="eye-b rc-eye" data-act="sal" aria-pressed="${showSal}" aria-label="${showSal ? 'Ẩn lương' : 'Xem lương'}">${ico(showSal ? 'eye' : 'eyeOff')}<span>${showSal ? 'Ẩn lương' : 'Xem lương (S)'}</span></button></div>${done}${money$}${chips}`
+    + `<div class="rc-list">${list.map(rcRowHtml).join('') || '<p class="rc-empty">Không có dòng nào</p>'}</div></section>`;
 }
 
 function vRecon() {
+  if (!rcRestored) { rcRestored = true; if (!hrText) { try { hrText = sessionStorage.getItem(RC_KEY) || ''; } catch {} if (hrText) rcRead(); } }
   const folded = rcTps.length && !rcEdit;
   return '<div class="tps"><div class="rc-grid">'
     + `<section class="card">`
@@ -2295,6 +2332,7 @@ const ACT = {
   },
   rcRun: () => {
     hrText = $('rcText').value;
+    rcSave();
     rcEdit = false;
     rcFilter = '';
     rcRead();
@@ -2341,11 +2379,12 @@ const ACT = {
     rcApply(items);
   },
   rcEdit: () => { rcEdit = true; renderAll(); const t = $('rcText'); if (t) t.focus(); },
-  rcClear: () => { hrText = ''; rcTps = []; rcSrc = ''; rcResult = []; rcFilter = ''; rcEdit = true; renderAll(); const t = $('rcText'); if (t) t.focus(); },
+  rcClear: () => { hrText = ''; rcSave(); rcTps = []; rcSrc = ''; rcResult = []; rcFilter = ''; rcEdit = true; renderAll(); const t = $('rcText'); if (t) t.focus(); },
   rcCheck: () => {
     const ids = rcOkIds();
     if (ids.length) { setChecked(ids, true); toast('Đã check ' + ids.length + ' ca khớp'); }
   },
+  rcChk: b => { const r = findRow(b.dataset.id); if (r) setChecked([r.id], !r.check); },
   rcF: b => { rcFilter = b.dataset.v; fillRc(); },
   rcAll: async () => {
     const set = new Set(rcMonths());
@@ -2455,6 +2494,7 @@ document.addEventListener('paste', e => {
   if (!t || t.id !== 'rcText') return;
   setTimeout(() => {
     hrText = t.value;
+    rcSave();
     rcRead();
     rcResult = [];
     rcFilter = '';
@@ -2466,7 +2506,7 @@ document.addEventListener('paste', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { flt.q = t.value; fillList(); }
-  else if (t.id === 'rcText') { hrText = t.value; rcRead(); rcResult = []; rcFilter = ''; fillRc(); }
+  else if (t.id === 'rcText') { hrText = t.value; rcSave(); rcRead(); rcResult = []; rcFilter = ''; fillRc(); }
   else if (t.dataset && t.dataset.k && pfOpen()) {
     const k = t.dataset.k;
     if (t.value.trim() !== String(cfg[k] || '').trim()) cfgDraft[k] = t.value; else delete cfgDraft[k];
