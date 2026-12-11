@@ -1,7 +1,8 @@
-<!--subject: Chào mừng bạn đến với BCC-->
-<!--preheader: Email đã được xác thực-->
-<!--tone: brand-->
-<h1 class="tx" style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#18181b">Chào mừng, {{name}}!</h1>
-<p class="tx" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3f3f46">Email của tài khoản <b>{{name}}</b> đã được xác thực. Từ giờ bạn sẽ nhận cảnh báo bảo mật và thông báo quan trọng qua địa chỉ này.</p>
-{{> details}}
-{{#if appUrl}}{{> button}}{{/if}}<p class="tx" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3f3f46">Gợi ý: bật <b>xác thực 2 lớp</b> hoặc thêm <b>passkey</b> trong Cài đặt để bảo vệ dữ liệu lương.</p>
+<!--subject: Chào mừng {{name}} đến với BCC-->
+<!--heading: Chào mừng bạn, {{name}}!-->
+<!--preheader: Tài khoản {{username}} đã sẵn sàng. Bắt đầu ghi nhận ca trực ngay.-->
+<p>Xin chào <b>{{name}}</b>,</p>
+<p>Email đã được xác thực và hồ sơ của bạn đã hoàn tất. Tài khoản <b>{{username}}</b>{{#if maLms}} (mã LMS <b>{{maLms}}</b>){{/if}}{{#if chiNhanh}} thuộc cơ sở <b>{{chiNhanh}}</b>{{/if}} đã sẵn sàng.</p>
+<p>Từ giờ bạn có thể thêm ca trực, theo dõi lương dự kiến và đối soát ca ngay trên BCC.</p>
+{{> button}}
+<p class="mu" style="font-size:13.5px;color:#7c6f74">Mẹo: bật bảo mật 2 lớp trong <b>Cài đặt</b> để bảo vệ tài khoản tốt hơn.</p>

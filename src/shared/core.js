@@ -156,6 +156,8 @@ const Api = (() => {
     sendEmailCode: (email, pin) => request('POST', '/api/auth?action=sendEmailCode', { email, pin }),
     verifyEmail: code => request('POST', '/api/auth?action=verifyEmail', { code }),
     emailStatus: () => request('GET', '/api/auth?action=emailStatus'),
+    mailPrefs: () => request('GET', '/api/auth?action=mailPrefs'),
+    saveMailPrefs: off => request('POST', '/api/auth?action=mailPrefsSave', { off }),
     password: (old, pin) => request('POST', '/api/auth?action=password', { old, pin }),
     changeCode: (pin, code) => request('POST', '/api/auth?action=changeCode', { pin, code }),
     logout: () => request('POST', '/api/auth?action=logout', {}, { silent: true }),
@@ -249,7 +251,8 @@ const IC = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
   kbd: '<rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>',
   screen: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
-  lock: '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>'
+  lock: '<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>'
 };
 const ico = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>';
 
@@ -566,8 +569,7 @@ function kbButton() {
   }, 3000);
 }
 function keyFootHint() {
-  if (!matchMedia('(hover:hover) and (min-width:1024px)').matches) return;
-  document.querySelectorAll('.pg-by').forEach(p => { if (!p.querySelector('.kb-hint')) p.insertAdjacentHTML('beforeend', '<br /><span class="kb-hint">Nhấn <kbd class="kh on">?</kbd> để xem phím tắt</span>'); });
+  document.querySelectorAll('.pg-by .kb-hint').forEach(el => { if (el.previousSibling && el.previousSibling.nodeName === 'BR') el.previousSibling.remove(); el.remove(); });
 }
 /* Máy tính (>=1024px): đưa nút đồng bộ, Phím tắt, Quản trị vào CÙNG hàng với thanh điều hướng (flex, tự giãn),
    không còn dùng thanh appbar nổi nên không thể đè lên nút "Thêm ca". Màn nhỏ: trả về chỗ cũ. */

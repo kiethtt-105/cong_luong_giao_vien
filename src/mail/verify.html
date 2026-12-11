@@ -1,8 +1,9 @@
-<!--subject: Mã xác thực email-->
-<!--preheader: Mã của bạn là {{code}}-->
-<!--tone: brand-->
-<h1 class="tx" style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#18181b">Xác thực email của bạn</h1>
-<p class="tx" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3f3f46">Xin chào <b>{{name}}</b>, nhập mã dưới đây để xác thực email cho tài khoản BCC.</p>
-<div style="text-align:center;margin:0 0 12px"><span class="kv" style="display:inline-block;padding:14px 26px;background:#fbeff0;border:1px dashed #d9a3a8;border-radius:12px;font-family:Consolas,'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#a81019">{{code}}</span></div>
-<p class="mu" style="margin:0 0 20px;font-size:13px;color:#7a6a6e;text-align:center">Mã hết hạn sau <b>{{expiresMin}} phút</b>.</p>
-<p class="mu" style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#8a8a94">Nếu bạn không yêu cầu mã này, hãy bỏ qua email. Không chia sẻ mã với bất kỳ ai, kể cả người tự xưng là quản trị viên.</p>
+<!--subject: {{name}}, mã xác thực BCC của bạn là {{code}}-->
+<!--heading: Xác thực email của bạn-->
+<!--preheader: Mã {{code}} có hiệu lực trong {{expiresMin}} phút. Đừng chia sẻ mã này với bất kỳ ai.-->
+<p>Xin chào <b>{{name}}</b>,</p>
+<p>Nhập mã dưới đây vào BCC để xác thực email cho tài khoản <b>{{username}}</b>.</p>
+<table role="presentation" class="box" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0 18px;background:#faf6f7;border:1px solid #eadfe2;border-radius:12px"><tr><td align="center" style="padding:20px 12px;text-align:center">
+<div class="code tx" style="font:700 36px/1 'SFMono-Regular',Consolas,'Liberation Mono',monospace;letter-spacing:10px;color:{{accent}};text-align:center">{{code}}</div>
+</td></tr></table>
+<p class="mu" style="font-size:13.5px;color:#7c6f74">Mã có hiệu lực trong {{expiresMin}} phút. Nhân viên BCC không bao giờ hỏi mã này, nếu bạn không yêu cầu thì cứ bỏ qua email này.</p>

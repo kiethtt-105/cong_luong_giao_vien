@@ -1,5 +1,5 @@
 let cur = 'set', rows = [], ranks = [], savedAt = 0;
-const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', keys: 'Phím tắt' };
+const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', mail: 'Thông báo email', keys: 'Phím tắt' };
 const isWide = () => window.matchMedia('(min-width:1024px)').matches;
 
 let mfa = null, mfaErr = '', mfaSetup = null, mfaCodes = null, mfaPwVal = '';
@@ -25,7 +25,7 @@ async function loadMfa() {
 function mfaCard() {
   if (!mfa) return `<div class="card"><div class="head"><h3>Bảo mật 2 lớp</h3><span class="rk">…</span></div><p class="hint" style="animation:blink 1.2s infinite">Đang kiểm tra…</p><button type="button" class="btn lg block" disabled>Quản lý bảo mật 2 lớp</button></div>`;
   const row = (t, s, on) => `<div class="mfa-st"><div><b>${t}</b><span>${s}</span></div><em class="mfa-b ${on ? 'on' : ''}">${on ? 'Đã bật' : 'Chưa bật'}</em></div>`;
-  return `<div class="card"><div class="head"><h3>Bảo mật 2 lớp</h3><span class="rk">${mfaOn() ? 'Đang bảo vệ' : 'Nên bật'}</span></div>`
+  return `<div class="card"><div class="head"><h3>Bảo mật 2 lớp</h3><span class="rk">${mfaOn() ? 'Đã bật' : 'Chưa bật'}</span></div>`
     + row('Ứng dụng xác thực (TOTP)', 'Mã 6 số từ Google / Microsoft Authenticator', mfa.totp)
     + row('Passkey / khóa bảo mật (FIDO2)', mfa.passkeys.length ? mfa.passkeys.length + ' khóa đã đăng ký' : 'Vân tay, khuôn mặt, khóa USB / NFC', mfa.passkeys.length > 0)
     + `<button type="button" class="btn primary lg block" data-act="go" data-v="mfa">Quản lý bảo mật 2 lớp</button></div>`;
@@ -36,7 +36,7 @@ const mfaDate = t => esc(new Date(t).toLocaleDateString('vi-VN'));
 
 function mfaSummary() {
   const n = (mfa.totp ? 1 : 0) + mfa.passkeys.length;
-  if (!n) return mfaHead('Tài khoản chưa được bảo vệ 2 lớp', 'Nên bật') + `<p class="hint">Chỉ cần bật một cách bên dưới. Passkey (vân tay, khuôn mặt) nhanh nhất, ứng dụng xác thực dùng được trên mọi máy.</p></div>`;
+  if (!n) return mfaHead('Bảo mật 2 lớp', 'Chưa bật') + `<p class="hint">Chỉ cần bật một cách bên dưới. Passkey (vân tay, khuôn mặt) nhanh nhất, ứng dụng xác thực dùng được trên mọi máy.</p></div>`;
   return '';
 }
 
@@ -173,6 +173,35 @@ function vEmail() {
   }
   return h + '</div>';
 }
+/* Thông báo email: bật/tắt từng loại mail tùy chọn. Loại liên quan an toàn tài khoản luôn gửi. */
+let mailSt = null, mailErr = '';
+async function loadMail() {
+  mailErr = '';
+  try { mailSt = await Api.mailPrefs(); }
+  catch (e) {
+    if (e.code === 'SESSION_EXPIRED') return;
+    mailErr = e.message || 'Không tải được cài đặt email';
+  }
+  if (cur === 'mail' || isWide()) render();
+}
+function vMail() {
+  if (mailErr) return `<div class="empty"><b>${esc(mailErr)}</b><button type="button" class="btn" data-act="mailReload">Thử lại</button></div>`;
+  if (mailSt === null) return '<p class="hint more">Đang tải…</p>';
+  const m = mailSt, can = m.canOptOut;
+  const lockTxt = { must: 'Luôn gửi vì liên quan đến an toàn tài khoản', admin: 'Quản trị viên đã tắt loại email này' };
+  const row = e => {
+    const locked = !!e.lock || !can;
+    const note = e.lock ? lockTxt[e.lock] : esc(e.when);
+    return `<div class="mfa-st"><div><b>${esc(e.label)}</b><span>${note}</span></div>`
+      + `<label class="switch"><input type="checkbox" data-act="mailTog" data-id="${esc(e.id)}"${e.on ? ' checked' : ''}${locked ? ' disabled' : ''} aria-label="${esc(e.label)}" /><i></i></label></div>`;
+  };
+  const opt = m.events.filter(e => e.kind === 'opt'), must = m.events.filter(e => e.kind === 'must');
+  return `<div class="card" style="max-width:560px"><div class="head"><h3>Thông báo email</h3><span class="rk ${m.verified ? 'ok' : 'mut'}">${m.verified ? 'Đã xác thực email' : 'Chưa xác thực email'}</span></div>`
+    + `<p class="hint">${m.verified ? 'Chọn loại email bạn muốn nhận.' : 'Email chỉ được gửi sau khi bạn xác thực email trong Hồ sơ.'}${can ? '' : ' Hiện không thể tự tắt email thông báo (do quản trị viên quy định).'}</p>`
+    + opt.map(row).join('') + '</div>'
+    + `<div class="card" style="max-width:560px"><div class="head"><h3>Luôn được gửi</h3></div><p class="hint">Các email dưới đây bảo vệ tài khoản của bạn nên không thể tắt.</p>`
+    + must.map(e => `<div class="mfa-st"><div><b>${esc(e.label)}</b><span>${esc(e.when)}</span></div><em class="mfa-b on">Luôn gửi</em></div>`).join('') + '</div>';
+}
 const dispName = () => cfg.hoTen || 'Giáo viên';
 const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
@@ -222,21 +251,21 @@ function overviewCard() {
   const rk = rankAt(today());
   const on = mfa ? mfaOn() : null;
   const nPk = mfa ? mfa.passkeys.length : 0;
-  const mfaSub = mfa ? [mfa.totp ? 'Ứng dụng xác thực' : '', nPk ? nPk + ' passkey' : ''].filter(Boolean).join(' · ') || 'Nên bật để an toàn hơn' : 'Đang kiểm tra…';
+  const mfaSub = mfa ? [mfa.totp ? 'Ứng dụng xác thực' : '', nPk ? nPk + ' passkey' : ''].filter(Boolean).join(' · ') || 'Chưa bật' : 'Đang kiểm tra…';
   const tile = (tag, attrs, lb, val, sub, cls = '') => `<${tag} class="ov-t ${cls}" ${attrs}><span>${lb}</span><b>${val}</b><em>${sub}</em></${tag}>`;
   return '<section class="set-ov">'
     + tile('a', 'href="profile.html"', 'Rank hiện tại', rk ? esc(rk) : 'Chưa chọn', rk ? 'Xem đơn giá' : 'Chọn trong Hồ sơ', rk ? '' : 'is-warn')
-    + tile('button', 'type="button" data-act="go" data-v="mfa"', 'Bảo mật 2 lớp', on === null ? '…' : on ? 'Đang bảo vệ' : 'Chưa bật', mfaSub, on === false ? 'is-warn' : on ? 'ok' : '')
+    + tile('button', 'type="button" data-act="go" data-v="mfa"', 'Bảo mật 2 lớp', on === null ? '…' : on ? 'Đã bật' : 'Chưa bật', mfaSub, on === false ? 'is-warn' : on ? 'ok' : '')
     + tile('button', 'type="button" data-act="go" data-v="dev"', 'Thiết bị đăng nhập', devList ? devList.length : '…', devList ? 'Xem và đăng xuất' : 'Đang tải…')
     + '</section>';
 }
 
 function menuHtml(active) {
   const row = (act, v, ic, label, o = {}) => `<button type="button" class="${o.cls || ''}${active === v && v ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="mi">${ico(ic)}</span>${label}${o.badge ? `<em class="mfa-b${o.ok ? ' on' : ''}" style="margin-left:auto">${o.badge}</em>` : ''}<span class="chev"${o.badge ? ' style="margin-left:8px"' : ''}>${ico('chev')}</span></button>`;
-  const st = mfa ? (mfaOn() ? ['Đang bảo vệ', true] : ['Nên bật', false]) : ['', false];
+  const st = mfa ? (mfaOn() ? ['Đã bật', true] : ['Chưa bật', false]) : ['', false];
   const grp = (title, rowsHtml) => `<div class="menu"><div class="menu-t">${title}</div>${rowsHtml}</div>`;
   const em = emailSt ? (emailSt.verified ? ['Đã xong', true] : ['Nên làm', false]) : ['', false];
-  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
+  return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu') + row('go', 'mail', 'mail', 'Thông báo email'))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
     + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
@@ -250,7 +279,7 @@ function vSet() {
 
 /* Màn hình rộng: thanh chọn bên trái, nội dung bên phải, bấm mục nào chỉ đổi nội dung, không chuyển trang */
 function vWide() {
-  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
+  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, mail: vMail, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
 }
 
 function vPass() {
@@ -358,10 +387,11 @@ function render(top = false) {
   Dd.close();
   if (isWide() && cur === 'set') cur = 'mfa';
   renderChrome();
-  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, email: vEmail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
+  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, email: vEmail, mail: vMail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
   if (cur === 'mfa') afterMfa();
   if (cur === 'email' && emailSt === null && !emailBusy && !emailErr) loadEmail();
+  if (cur === 'mail' && mailSt === null && !mailErr) loadMail();
   if ((cur === 'dev' || cur === 'set' || isWide()) && devList === null && !devBusy && !devErr) loadDev();
   window.scrollTo(0, top ? 0 : y);
 }
@@ -374,6 +404,7 @@ function go(v, opts = {}) {
   if (v === 'trash' && was !== 'trash') { trashList = null; trashErr = ''; }
   if (v === 'dev' && was !== 'dev') { devList = null; devErr = ''; }
   if (v === 'email' && was !== 'email') { emailSt = null; emailErr = ''; emailStep = ''; }
+  if (v === 'mail' && was !== 'mail') { mailSt = null; mailErr = ''; }
   if (v === 'mfa' && was !== 'mfa') { mfaErr = ''; mfaSetup = null; mfaCodes = null; loadMfa(); }
   if (v !== 'mfa') { mfaPwVal = ''; mfaSetup = null; mfaCodes = null; }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -450,6 +481,20 @@ const ACT = {
   mfaCodesDone: () => { mfaCodes = null; render(true); },
   go: b => go(b.dataset.v),
   emailReload: () => { emailSt = null; emailErr = ''; render(); },
+  mailReload: () => { mailSt = null; mailErr = ''; render(); },
+  // Bật/tắt xong lưu ngay; lỗi thì trả công tắc về trạng thái thật của máy chủ
+  mailTog: async b => {
+    if (!navigator.onLine) { b.checked = !b.checked; return toast('Đang offline'); }
+    const off = [...document.querySelectorAll('[data-act="mailTog"]')].filter(i => !i.checked && !i.disabled).map(i => i.dataset.id);
+    try {
+      await Api.saveMailPrefs(off);
+      mailSt.events.forEach(e => { if (e.kind === 'opt' && !e.lock) e.on = !off.includes(e.id); });
+      toast(b.checked ? 'Đã bật email này' : 'Đã tắt email này');
+    } catch (e) {
+      b.checked = !b.checked;
+      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message, { kind: 'err' });
+    }
+  },
   emailHave: () => { emailStep = 'code'; render(); },
   emailBack: () => { emailStep = ''; render(); },
   emailSend: b => devDo(b, async () => {

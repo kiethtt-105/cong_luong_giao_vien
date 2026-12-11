@@ -256,7 +256,7 @@ function AdminInsights(A) {
 
   pane.addEventListener('click', e => {
     const h = e.target.closest('[data-hv]');
-    if (h) { view = h.dataset.hv; return A.show('home'); }
+    if (h) { view = h.dataset.hv; return A.show('home', true); }
     const b = e.target.closest('[data-iv]');
     if (!b || b.disabled) return;
     const fn = ACT[b.dataset.iv];

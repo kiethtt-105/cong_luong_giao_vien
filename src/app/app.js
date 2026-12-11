@@ -60,7 +60,8 @@ const saveDraft = () => { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify
 let pfUntil = 0, pfTimer = 0, pfShow = false;
 // Hồ sơ còn trống hoàn toàn (tài khoản mới đăng ký): cho nhập lần đầu, không cần mật khẩu lại
 let cfgReady = false;
-const pfFresh = () => cfgReady && !FIELDS.some(([k]) => String(cfg[k] || '').trim());
+const ACCT_KEYS = ['maLms', 'username', 'emailMindx'];
+const pfFresh = () => cfgReady && !FIELDS.some(([k]) => !ACCT_KEYS.includes(k) && String(cfg[k] || '').trim());
 const pfOpen = () => Date.now() < pfUntil || pfFresh();
 // Rank / ngày hiệu lực đang chọn trong ô nhưng chưa bấm Áp dụng: giữ lại khi vẽ lại trang
 let rkPick = '', rkFromPick = '';
@@ -78,7 +79,7 @@ function askPin() {
       d.id = 'pinDlg';
       d.className = 'sheet small';
       d.setAttribute('aria-labelledby', 'pinTitle');
-      d.innerHTML = '<form id="pinForm" novalidate><div class="sh-head"><h2 id="pinTitle">Mở khóa hồ sơ</h2></div><div class="sh-body"><label class="f"><span>Mật khẩu đăng nhập</span><input type="password" id="pinInp" autocomplete="current-password" /></label><p class="login-error" id="pinErr" hidden></p></div><div class="sh-foot end"><button type="button" class="btn" id="pinCancel">Hủy</button><button type="submit" class="btn primary" id="pinOk">Mở khóa</button></div></form>';
+      d.innerHTML = '<form id="pinForm" novalidate><div class="sh-head"><h2 id="pinTitle">Nhập mật khẩu để sửa hồ sơ</h2></div><div class="sh-body"><label class="f"><span>Mật khẩu đăng nhập</span><input type="password" id="pinInp" autocomplete="current-password" /></label><p class="login-error" id="pinErr" hidden></p></div><div class="sh-foot end"><button type="button" class="btn" id="pinCancel">Hủy</button><button type="submit" class="btn primary" id="pinOk">Mở khóa</button></div></form>';
       document.body.appendChild(d);
     }
     const inp = $('pinInp'), err = $('pinErr'), ok = $('pinOk'), form = $('pinForm');
@@ -759,12 +760,12 @@ function emptyHtml() {
   return `<div class="empty"><b>Chưa có ca</b><button type="button" class="btn primary" data-act="add">Thêm ca</button>${plan.length ? '<button type="button" class="btn" data-act="copyPrev">Sao chép tháng trước</button>' : ''}</div>`;
 }
 
-const leftTxt = ms => {
+const leftTxt = (ms, date) => {
   const m = Math.round(ms / 60000);
   if (m < 60) return 'Còn ' + m + ' phút';
   if (m < 1440) return 'Còn ' + Math.floor(m / 60) + ' giờ' + (m % 60 ? ' ' + (m % 60) + ' phút' : '');
-  const d = Math.floor(m / 1440);
-  return d === 1 ? 'Ngày mai' : 'Còn ' + d + ' ngày';
+  const d = date ? daysBetween(today(), date) : Math.floor(m / 1440);
+  return d <= 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : 'Còn ' + d + ' ngày';
 };
 
 let nxIdx = 0;
@@ -785,7 +786,7 @@ function fillNext() {
   const nav = list.length > 1
     ? `<div class="nx-nav"><button type="button" class="nx-arr" data-act="nxPrev" aria-label="Ca trước"${nxIdx === 0 ? ' disabled' : ''}>‹</button><span>${nxIdx + 1}/${list.length}</span><button type="button" class="nx-arr" data-act="nxNext" aria-label="Ca sau"${nxIdx === list.length - 1 ? ' disabled' : ''}>›</button></div>` : '';
   el.innerHTML = `<div class="nx-l"><span class="nx-tag">${tag}</span><span class="nx-t">${esc(nxt.start)} – ${esc(nxt.end)}</span><span class="nx-m">${fmtDate(nxt.date)}${nxt.bu ? ' · ' + esc(nxt.bu) : ''}${nxt.type ? ' · ' + esc(nxt.type) : ''}</span></div>`
-    + `<div class="nx-r"><span class="nx-left">${live ? 'Đang trực' : leftTxt(when)}</span><b>${mny(nxt.salary)}</b>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}${nav}</div>`;
+    + `<div class="nx-r"><span class="nx-left">${live ? 'Đang trực' : leftTxt(when, nxt.date)}</span><b>${mny(nxt.salary)}</b>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}${nav}</div>`;
 }
 
 const kindOf = r => (['TA', 'LEC'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
@@ -1244,7 +1245,7 @@ function vProfile() { return vProfileBody(); }
 function vProfileBody() {
   const t = today(), now = rankAt(t), h = parseHist();
   const fields = FIELDS.map(([k, l, ty]) => {
-    const saved = cfg[k] || '';
+    const saved = cfg[k] || (k === 'username' ? UID : k === 'emailMindx' && mailSt && mailSt.email ? mailSt.email : '');
     const open = pfOpen();
     const lock = LOCK_KEYS.includes(k) && saved;
     const v = !lock && open && Object.hasOwn(cfgDraft, k) ? cfgDraft[k] : saved;
@@ -1257,15 +1258,16 @@ function vProfileBody() {
   const curFrom = (h.filter(y => y.from <= t).pop() || h[0] || {}).from;
   const hist = h.length ? `<table class="tbl"><thead><tr><th>Từ ngày</th><th>Rank</th><th></th></tr></thead><tbody>${[...h].reverse().map(x => `<tr><td>${x.from <= SEED_FROM ? 'Trước đó' : fmtFull(x.from)}</td><td><b>${esc(x.rank)}</b>${x.from === curFrom ? ' <span class="tag" style="--th:150">Hiện tại</span>' : ''}</td><td class="n"><button type="button" class="btn sm danger" data-act="delRank" data-from="${esc(x.from)}">Xóa</button></td></tr>`).join('')}</tbody></table>` : '';
   const mine = shown ? ranksAt(t).filter(r => r.rank === shown) : [];
-  const price = mine.length ? `<table class="tbl"><thead><tr><th>Phân loại</th><th class="n">Đơn giá</th><th class="c">%</th></tr></thead><tbody>${mine.map(r => `<tr><td>${esc(r.type)}</td><td class="n">${money(r.rate)}${r.flat ? ' / ca' : '/giờ'}</td><td class="c">${r.usePct ? 'Có' : 'Không'}</td></tr>`).join('')}</tbody></table>` : '';
+  const priceList = shown ? mine : ranksAt(t);
+  const price = priceList.length ? `<table class="tbl"><thead><tr>${shown ? '' : '<th>Rank</th>'}<th>Phân loại</th><th class="n">Đơn giá</th><th class="c">%</th></tr></thead><tbody>${priceList.map(r => `<tr>${shown ? '' : '<td><b>' + esc(r.rank) + '</b></td>'}<td>${esc(r.type)}</td><td class="n">${money(r.rate)}${r.flat ? ' / ca' : '/giờ'}</td><td class="c">${r.usePct ? 'Có' : 'Không'}</td></tr>`).join('')}</tbody></table>` : '';
   const open = pfOpen(), hidden = false;
   const eye = `<button type="button" class="icon-btn" data-act="pfEye" aria-pressed="${!hidden}" aria-label="${hidden ? 'Xem thông tin' : 'Ẩn thông tin'}">${ico(hidden ? 'eyeOff' : 'eye')}</button>`;
   const edit = open ? (pfFresh() && !pfUntil ? '' : '<button type="button" class="btn sm" data-act="lockCfg">Khóa lại</button>') : '<button type="button" class="btn sm primary" data-act="unlockCfg">Sửa (cần mật khẩu)</button>';
-  return `<div class="card pf-lockable${hidden ? ' is-locked' : ''}"><div class="head"><h3>Thông tin cá nhân</h3><span class="pf-hd">${edit}</span></div><div class="pf-fields">${fields}</div>${open ? '<button type="button" class="btn primary block" id="cfgSave" data-act="saveCfg" disabled>Lưu thông tin</button>' : '<p class="hint">' + (hidden ? 'Thông tin đang được ẩn. Bấm con mắt để xem, cần mật khẩu để sửa.' : 'Đang ở chế độ chỉ xem. Cần mật khẩu để sửa.') + '</p>'}</div>`
+  return `<div class="card pf-lockable${hidden ? ' is-locked' : ''}"><div class="head"><h3>Thông tin cá nhân</h3><span class="pf-hd">${edit}</span></div><div class="pf-fields">${fields}</div>${open ? '<button type="button" class="btn primary block" id="cfgSave" data-act="saveCfg" disabled>Lưu thông tin</button>' : '<p class="hint">' + (hidden ? 'Thông tin đang được ẩn. Bấm con mắt để xem.' : 'Bấm Sửa và nhập mật khẩu để chỉnh thông tin cá nhân.') + '</p>'}</div>`
     + `<div class="card"><div class="head"><h3>Rank</h3><span class="tag" style="--th:0">${esc(now || 'Chưa chọn')}</span></div>`
     + `<div class="row2"><label class="f"><span>Rank mới</span><select id="rkSel"><option value="">Chọn</option>${rankOpts}</select></label><label class="f"><span>Hiệu lực từ</span><input type="text" data-pk="date" id="rkFrom" value="${rkFromPick || t}" /></label></div>`
     + `<button type="button" class="btn primary block" data-act="applyRank">Áp dụng</button>${hist ? `<div class="scroll-x" style="margin-top:14px">${hist}</div>` : ''}</div>`
-    + `<div class="card"><div class="head"><h3>${shown ? 'Đơn giá · Rank ' + esc(shown) + (rkPick && rkPick !== now ? ' (xem trước)' : '') : 'Đơn giá'}</h3><button type="button" class="btn sm" data-act="rkReload">Tải lại</button></div>${price ? `<div class="scroll-x">${price}</div>` : '<p class="hint">Chọn rank ở trên để xem đơn giá.</p>'}</div>`;
+    + `<div class="card"><div class="head"><h3>${shown ? 'Đơn giá · Rank ' + esc(shown) + (rkPick && rkPick !== now ? ' (xem trước)' : '') : 'Bảng đơn giá các rank'}</h3><button type="button" class="btn sm" data-act="rkReload">Tải lại</button></div>${price ? `<div class="scroll-x">${price}</div>` : '<p class="hint">Chưa có bảng đơn giá. Bấm Tải lại để thử lần nữa.</p>'}</div>`;
 }
 
 const RC = CONFIG.RECON;

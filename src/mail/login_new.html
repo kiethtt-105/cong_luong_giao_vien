@@ -1,7 +1,9 @@
-<!--subject: Đăng nhập mới vào tài khoản-->
-<!--preheader: Tài khoản {{name}} vừa đăng nhập từ {{device}}-->
-<!--tone: warn-->
-<h1 class="tx" style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#18181b">Có đăng nhập mới</h1>
-<p class="tx" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3f3f46">Tài khoản <b>{{name}}</b> vừa đăng nhập từ một thiết bị chưa từng dùng.</p>
+<!--subject: Đăng nhập mới vào tài khoản của {{name}}-->
+<!--heading: Phát hiện đăng nhập trên thiết bị mới-->
+<!--preheader: Tài khoản {{username}} vừa được đăng nhập từ một thiết bị chưa từng dùng.-->
+<p>Xin chào <b>{{name}}</b>,</p>
+<p>Tài khoản <b>{{username}}</b> vừa được đăng nhập từ một thiết bị mà chúng tôi chưa thấy trước đây:</p>
 {{> details}}
+<p>Nếu là bạn thì không cần làm gì thêm.</p>
+{{> button}}
 {{> warn}}

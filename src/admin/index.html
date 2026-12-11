@@ -399,6 +399,7 @@
     shiftSave: (t, d) => 'sửa ca của ' + t + (d.changes ? ' (' + Object.keys(d.changes).join(', ') + ')' : ''),
     purgeTrash: (t, d) => 'dọn thùng rác ca quá ' + (d.days != null ? d.days : '?') + ' ngày',
     settingsSave: () => 'lưu cài đặt hệ thống',
+    mailTest: t => 'gửi email thử ' + t,
     catalogSave: t => 'lưu danh mục ' + t,
     versionSave: t => 'lưu đơn giá hiệu lực từ ' + t,
     versionDelete: t => 'xóa đơn giá hiệu lực từ ' + t,
@@ -863,6 +864,17 @@
     };
     const val = k => (data.settings[k] != null && data.settings[k] !== '' ? data.settings[k] : String(data.effective[k]));
     const reg = String(val('REGISTER_ENABLED')).toUpperCase() !== 'FALSE';
+    const optOut = String(val('MAIL_USER_OPTOUT')).toUpperCase() !== 'FALSE';
+    const mailOff = data.settings.MAIL_OFF != null ? String(data.settings.MAIL_OFF).split(',').map(x => x.trim()).filter(Boolean) : (data.effective.MAIL_OFF || []);
+    const mev = data.mailEvents || [];
+    const mailCard = '<div class="card"><div class="head"><h3>Email thông báo</h3></div>'
+      + '<label class="switch"><input type="checkbox" id="setMailOpt"' + (optOut ? ' checked' : '') + ' /><i></i><span>Cho phép người dùng tự tắt các email tùy chọn</span></label>'
+      + '<p class="hint">Email liên quan an toàn tài khoản luôn được gửi. Bỏ chọn một loại bên dưới để tắt cho toàn hệ thống (người dùng không bật lại được).</p>'
+      + mev.filter(e => e.kind === 'opt').map(e => '<label class="switch" style="display:flex;margin:8px 0"><input type="checkbox" data-mo="' + esc(e.id) + '"' + (mailOff.includes(e.id) ? '' : ' checked') + ' /><i></i><span>' + esc(e.label) + ' <small class="mu">· ' + esc(e.when) + '</small></span></label>').join('')
+      + '<p class="hint" style="margin-top:14px"><b>Luôn gửi:</b> ' + mev.filter(e => e.kind === 'must').map(e => esc(e.label)).join(', ') + '.</p>'
+      + '<div class="rg"><label class="f"><span>Gửi thử tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label>'
+      + '<button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>'
+      + '<p class="hint">Cần tài khoản admin của bạn đã có email xác thực. Bấm "Lưu cài đặt" ở thẻ phía trên để áp dụng các thay đổi bật/tắt.</p></div>';
     pane.innerHTML = intro('Cài đặt hệ thống', 'Các thông số áp dụng cho toàn bộ người dùng. Máy chủ làm mới cài đặt mỗi 30 giây nên thay đổi có thể chậm một chút.')
       + '<div class="card"><div class="head"><h3>Đăng ký tài khoản</h3></div>'
       + '<label class="switch"><input type="checkbox" id="setReg"' + (reg ? ' checked' : '') + ' /><i></i><span>Cho phép người lạ tự đăng ký tài khoản mới</span></label>'
@@ -870,14 +882,20 @@
       + '<div class="card"><div class="head"><h3>Giới hạn và thời gian</h3></div><div class="set-grid">'
       + Object.keys(D).map(k => '<label class="f"><span>' + esc(D[k][0]) + '</span><input type="number" min="1" step="1" inputmode="numeric" data-k="' + k + '" value="' + esc(val(k)) + '" /><small>' + esc(D[k][1]) + '</small></label>').join('') + '</div>'
       + '<div><button class="btn primary" id="setSave">Lưu cài đặt</button></div></div>'
+      + mailCard
       + '<div class="card"><div class="head"><h3>Dọn dẹp</h3></div><p class="hint">Hằng ngày máy chủ tự dọn ca trong thùng rác, tài khoản đã xóa và nhật ký quá hạn (cần cấu hình cron, xem hướng dẫn kèm theo). Bạn cũng có thể dọn ngay bằng nút dưới đây.</p><div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div></div>';
     $('setSweep').onclick = () => run(async () => {
       if (!await ask({ title: 'Dọn dẹp', msg: 'Xóa vĩnh viễn ca trong thùng rác quá ' + val('TRASH_DAYS') + ' ngày, tài khoản đã xóa quá ' + val('ACCOUNT_TRASH_DAYS') + ' ngày và nhật ký cũ hơn ' + val('LOG_DAYS') + ' ngày?', ok: 'Dọn ngay', danger: true })) return;
       const r = await api('sweepNow');
       toast('Đã dọn ' + r.shifts + ' ca, ' + r.accounts + ' tài khoản, ' + r.logs + ' dòng nhật ký');
     });
+    $('mailTestGo').onclick = () => run(async () => { await api('mailTest', { event: $('mailTestSel').value }); }, 'Đã gửi email thử, kiểm tra hộp thư của bạn');
     $('setSave').onclick = () => run(async () => {
-      const values = { REGISTER_ENABLED: $('setReg').checked ? 'TRUE' : 'FALSE' };
+      const values = {
+        REGISTER_ENABLED: $('setReg').checked ? 'TRUE' : 'FALSE',
+        MAIL_USER_OPTOUT: $('setMailOpt').checked ? 'TRUE' : 'FALSE',
+        MAIL_OFF: [...pane.querySelectorAll('[data-mo]')].filter(i => !i.checked).map(i => i.dataset.mo).join(',')
+      };
       let bad = null;
       pane.querySelectorAll('[data-k]').forEach(i => {
         i.classList.remove('bad');
@@ -1146,7 +1164,7 @@
     dbOpen(logName, true);
   }
 
-  async function show(t) {
+  async function show(t, soft) {
     if (tab === 'catalog' && dirty.size) {
       if (!await ask({ title: 'Thay đổi chưa lưu', msg: 'Danh mục đang sửa dở (' + [...dirty].map(k => NAMES[k]).join(', ') + ') chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;
       dirty.clear();
@@ -1154,8 +1172,10 @@
     tab = t;
     T = null;
     drawTabs();
-    pane.innerHTML = '<p class="hint adm-load">Đang tải…</p>';
-    window.scrollTo({ top: 0 });
+    if (!soft) {
+      pane.innerHTML = '<p class="hint adm-load">Đang tải…</p>';
+      window.scrollTo({ top: 0 });
+    }
     await run(async () => {
       if (t === 'home') { if (Ins.view() === 'now') { await loadUsers(); await drawHome(); } else await Ins.draw(); }
       else if (t === 'users') {

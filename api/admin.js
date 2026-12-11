@@ -9,7 +9,7 @@ const ID_RE = /^[a-z0-9._-]{3,30}$/;
 const SHIFT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const STATUSES = ['ACTIVE', 'DISABLED'];
 const ROLES = ['user', 'admin'];
-const SET_KEYS = ['REGISTER_ENABLED', 'SESSION_DAYS', 'LOGIN_MAX_FAILS', 'LOGIN_WINDOW_MIN', 'MAX_BATCH', 'TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS'];
+const SET_KEYS = ['REGISTER_ENABLED', 'SESSION_DAYS', 'LOGIN_MAX_FAILS', 'LOGIN_WINDOW_MIN', 'MAX_BATCH', 'TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS', 'MAIL_USER_OPTOUT', 'MAIL_OFF'];
 const s = (v, n = 200) => String(v == null ? '' : v).trim().slice(0, n);
 const n = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -174,6 +174,18 @@ const ACTIONS = {
     return true;
   },
 
+  // Gửi thử một loại email (kèm dữ liệu mẫu) tới email đã xác thực của chính admin để xem giao diện thật
+  mailTest: async (b, me, audit) => {
+    const ev = s(b.event, 40);
+    if (!Object.hasOwn(Mail.EVENTS, ev)) throw bad('Loại email không hợp lệ');
+    const sample = { force: true, code: '123456', minutes: 15, method: 'Ứng dụng xác thực (TOTP)', oldCode: 'ma.cu', newEmail: 'email.moi@example.com', device: 'Chrome trên Windows (mẫu)', place: 'Hồ Chí Minh, VN (mẫu)' };
+    const ok = await Mail.notify(null, me, ev, sample);
+    if (ok === null) throw bad('Tài khoản của bạn chưa có email đã xác thực (hoặc máy chủ chưa cấu hình SMTP)');
+    if (ok === false) throw bad('Không gửi được email thử, xem nhật ký máy chủ');
+    await audit('mailTest', ev, {});
+    return true;
+  },
+
   report: b => insights.report(b),
   trend: b => insights.trend(b),
   anomalies: b => insights.anomalies(b),
@@ -252,6 +264,7 @@ const ACTIONS = {
       settings: values,
       seenOk: true,
       delOk: true,
+      mailEvents: Mail.CATALOG,
       effective: { ...cfg }
     };
   },
@@ -532,9 +545,15 @@ const ACTIONS = {
     const rows = [];
     SET_KEYS.forEach(k => {
       if (!(k in v)) return;
+      if (k === 'MAIL_OFF') {
+        const ids = [...new Set(String(v[k] == null ? '' : v[k]).split(',').map(x => x.trim()).filter(Boolean))];
+        if (ids.some(x => !Mail.OPTIONAL.some(o => o.id === x))) throw bad('Chỉ tắt được các loại email tùy chọn');
+        rows.push({ key: k, value: ids.join(',') });
+        return;
+      }
       const x = s(v[k], 20);
-      if (k === 'REGISTER_ENABLED') {
-        if (!['TRUE', 'FALSE'].includes(x.toUpperCase())) throw bad('REGISTER_ENABLED phải là TRUE hoặc FALSE');
+      if (k === 'REGISTER_ENABLED' || k === 'MAIL_USER_OPTOUT') {
+        if (!['TRUE', 'FALSE'].includes(x.toUpperCase())) throw bad(k + ' phải là TRUE hoặc FALSE');
         rows.push({ key: k, value: x.toUpperCase() });
       } else {
         if (!(Math.floor(n(x)) > 0)) throw bad(k + ' phải là số nguyên dương');

@@ -24,7 +24,9 @@ const DEFAULTS = {
   MAX_BATCH: 200,
   TRASH_DAYS: 30,
   ACCOUNT_TRASH_DAYS: 30,
-  LOG_DAYS: 180
+  LOG_DAYS: 180,
+  MAIL_USER_OPTOUT: true,
+  MAIL_OFF: []
 };
 const cfg = { ...DEFAULTS };
 let cfgAt = 0;
@@ -38,6 +40,9 @@ function applySettings(rows) {
   };
   cfg.REGISTER_ENABLED = m.REGISTER_ENABLED ? m.REGISTER_ENABLED.toUpperCase() !== 'FALSE' : DEFAULTS.REGISTER_ENABLED;
   ['SESSION_DAYS', 'LOGIN_MAX_FAILS', 'LOGIN_WINDOW_MIN', 'MAX_BATCH', 'TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS'].forEach(k => { cfg[k] = n(k); });
+  // Email: người dùng có được tự tắt loại mail tùy chọn không; danh sách loại mail tùy chọn admin tắt cho toàn hệ thống
+  cfg.MAIL_USER_OPTOUT = m.MAIL_USER_OPTOUT ? m.MAIL_USER_OPTOUT.toUpperCase() !== 'FALSE' : DEFAULTS.MAIL_USER_OPTOUT;
+  cfg.MAIL_OFF = m.MAIL_OFF ? m.MAIL_OFF.split(',').map(x => x.trim()).filter(Boolean) : [];
 }
 
 let cfgOk = false, cfgJob = null, cfgSeq = 0, cfgApplied = 0;

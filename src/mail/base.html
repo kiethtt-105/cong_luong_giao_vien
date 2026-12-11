@@ -1,37 +1,49 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
-<title>{{title}}</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{{title}}}</title>
 <style>
-  body{margin:0;padding:0;background:#f4f4f6;-webkit-text-size-adjust:100%}
+  body{margin:0;padding:0;background:#f4f1f2;-webkit-text-size-adjust:100%}
+  p{margin:0 0 14px;font-size:15px;line-height:1.65;color:#2b2326}
+  a{color:{{accent}}}
+  @media only screen and (max-width:620px){.wrap{width:100%!important}.pad{padding:24px 20px!important}.code{font-size:30px!important;letter-spacing:6px!important}}
   @media (prefers-color-scheme:dark){
     body,.bg{background:#150e11!important}
-    .card{background:#1f1519!important;border-color:#33262b!important}
-    .tx{color:#f3e9ec!important}.mu{color:#b9a8ae!important}
-    .kv{background:#291d22!important}.hr{border-color:#33262b!important}
+    .card{background:#211619!important;border-color:#3a2a2f!important}
+    p,h1,.tx{color:#f1e8ea!important}
+    .mu{color:#b8a9ad!important}
+    .box{background:#2b1d21!important;border-color:#43323a!important}
   }
-  @media (max-width:600px){.card{border-radius:0!important}.pad{padding:24px 20px!important}}
 </style>
 </head>
-<body>
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">{{preheader}}&#8203;&zwnj;&#8203;&zwnj;&#8203;&zwnj;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" style="background:#f4f4f6"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" class="card" style="width:100%;max-width:560px;background:#ffffff;border:1px solid #ececf0;border-radius:16px;overflow:hidden;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
-  <tr><td style="background:{{accent}};padding:18px 28px">
-    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-      {{#if appUrl}}<td><img src="{{appUrl}}/img/icons/icon-192.png" width="32" height="32" alt="" style="display:block;border-radius:8px"></td>{{/if}}
-      <td style="padding-left:10px;color:#ffffff;font-size:16px;font-weight:700">BCC &middot; Bảng Công Giáo Viên</td>
-    </tr></table>
-  </td></tr>
-  <tr><td class="pad" style="padding:32px 32px 8px">
-{{{content}}}
-  </td></tr>
-  <tr><td class="pad" style="padding:8px 32px 28px">
-    <hr class="hr" style="border:0;border-top:1px solid #ececf0;margin:20px 0">
-    <p class="mu" style="margin:0;font-size:12px;line-height:1.6;color:#8a8a94">Email tự động, vui lòng không trả lời.<br>&copy; 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.</p>
-  </td></tr>
+<body class="bg" style="margin:0;padding:0;background:#f4f1f2">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all">{{{preheader}}}&#8203;&zwnj;&#8203;&zwnj;&#8203;&zwnj;&#8203;&zwnj;&#8203;&zwnj;</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="bg" style="background:#f4f1f2">
+<tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" class="wrap" width="560" cellspacing="0" cellpadding="0" border="0" style="width:560px;max-width:560px">
+    <tr><td align="center" style="padding:0 0 16px;font:700 15px/1 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:{{accent}};letter-spacing:.4px;text-align:center">
+      {{#if logoUrl}}<img src="{{logoUrl}}" width="44" height="44" alt="BCC" style="display:block;margin:0 auto 10px;border:0;border-radius:12px">{{/if}}
+      BCC &middot; Bảng Công Giáo Viên
+    </td></tr>
+    <tr><td class="card" style="background:#ffffff;border:1px solid #eadfe2;border-radius:16px;overflow:hidden">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        <tr><td style="height:5px;line-height:5px;font-size:0;background:{{accent}}">&nbsp;</td></tr>
+        <tr><td class="pad" style="padding:30px 32px 26px;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
+          <h1 style="margin:0 0 18px;font:700 22px/1.35 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#1f1619">{{{heading}}}</h1>
+          {{{content}}}
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td align="center" class="mu" style="padding:20px 8px 4px;font:12px/1.7 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#8a7f83;text-align:center">
+      Email tự động, vui lòng không trả lời.<br>
+      &copy; 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.
+    </td></tr>
+  </table>
+</td></tr>
 </table>
-</td></tr></table>
-</body></html>
+</body>
+</html>

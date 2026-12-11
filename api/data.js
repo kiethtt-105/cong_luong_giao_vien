@@ -1,4 +1,5 @@
 const { route, readBody, HttpError, parseYear, cleanRows, cleanIds, cleanConfig, touchSeen, db } = require('./_lib');
+const Mail = require('./_mail');
 
 const statBox = new Map();
 
@@ -43,7 +44,13 @@ const ACTIONS = {
   purge: (b, uid) => db.sbPurge(uid, cleanIds(b.ids)),
   emptyTrash: (b, uid) => db.sbPurge(uid, null),
   getProfile: async (b, uid) => (await db.profileGet(uid)).config,
-  saveProfile: (b, uid) => db.profileSave(uid, cleanConfig(b.config))
+  saveProfile: async (b, uid, req) => {
+    const config = cleanConfig(b.config);
+    await db.profileSave(uid, config);
+    // Hồ sơ vừa có họ tên: nếu email đã xác thực thì gửi mail chào mừng (đúng một lần)
+    if (config.hoTen) await Mail.welcomeOnce(req, uid);
+    return true;
+  }
 };
 
 module.exports = route(['POST'], async req => {
@@ -54,5 +61,5 @@ module.exports = route(['POST'], async req => {
   assertSameUser(b, uid);
   await assertActive(uid);
   await touchSeen(uid);
-  return fn(b, uid);
+  return fn(b, uid, req);
 });

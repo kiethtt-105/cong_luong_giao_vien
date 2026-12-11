@@ -1,4 +1,4 @@
-const { str, HttpError, session, sessions, limiter, regLimiter, route, readBody, cfg, settingsReady, hashPassword, logVisit, db } = require('./_lib');
+const { str, HttpError, session, sessions, limiter, regLimiter, route, readBody, cfg, settingsReady, hashPassword, logVisit, missing, db } = require('./_lib');
 const M = require('./_mfa');
 const Mail = require('./_mail');
 const crypto = require('crypto');
@@ -57,7 +57,7 @@ async function issueEmailCode(uid, email, purpose) {
     },
     prefer: 'resolution=merge-duplicates,return=minimal'
   });
-  const sent = await Mail.send(email, 'verify', { name: uid, code, expiresMin: 10 });
+  const sent = await Mail.send(email, 'verify', { name: await Mail.nameOf(uid), username: uid, code, expiresMin: 10 });
   if (sent === false) throw new HttpError(502, 'MAIL_FAIL', 'Không gửi được email, hãy thử lại sau');
   return true;
 }
@@ -245,7 +245,7 @@ const ACTIONS = {
     }
     await db.sbq('DELETE', 'email_codes?user_id=eq.' + q(uid) + '&purpose=in.(register,email)', { prefer: 'return=minimal' });
     if (prev.email_verified_at && prev.email && prev.email !== row.email) await Mail.notify(req, uid, 'email_changed', { to: prev.email, newEmail: row.email });
-    else if (!prev.email_verified_at) await Mail.notify(req, uid, 'welcome');
+    else if (!prev.email_verified_at) await Mail.welcomeOnce(req, uid);
     return { email: maskMail(row.email) };
   }),
 
@@ -256,6 +256,35 @@ const ACTIONS = {
       verified: !!cur.email_verified_at,
       pending: p && Date.parse(p.expires_at) > Date.now() ? maskMail(p.email) : ''
     };
+  }),
+
+  // Tùy chọn nhận email của chính tài khoản: loại bắt buộc luôn bật, loại tùy chọn bật/tắt được (trừ khi admin tắt hoặc cấm tự tắt)
+  mailPrefs: route(['GET'], async req => {
+    const r = (await Mail.accRow(req.session.uid)) || {};
+    const mine = Array.isArray(r.mail_off) ? r.mail_off : [];
+    return {
+      verified: !!r.email_verified_at,
+      canOptOut: !!cfg.MAIL_USER_OPTOUT && !r.legacy,
+      events: Mail.CATALOG.map(e => ({
+        id: e.id, label: e.label, when: e.when, kind: e.kind,
+        on: e.kind === 'must' ? true : !(cfg.MAIL_OFF || []).includes(e.id) && !(cfg.MAIL_USER_OPTOUT && mine.includes(e.id)),
+        lock: e.kind === 'must' ? 'must' : (cfg.MAIL_OFF || []).includes(e.id) ? 'admin' : ''
+      }))
+    };
+  }),
+
+  mailPrefsSave: route(['POST'], async req => {
+    if (!cfg.MAIL_USER_OPTOUT) throw new HttpError(403, 'MAIL_PREFS_OFF', 'Quản trị viên không cho tự tắt email thông báo');
+    const ids = Mail.OPTIONAL.map(x => x.id);
+    const off = [...new Set((Array.isArray(readBody(req).off) ? readBody(req).off : []).map(x => str(x, 40)))];
+    if (off.some(x => !ids.includes(x))) throw new HttpError(400, 'BAD_REQUEST', 'Loại email không hợp lệ');
+    try {
+      await db.sbq('PATCH', 'accounts?user_id=eq.' + q(req.session.uid), { body: { mail_off: off }, prefer: 'return=minimal' });
+    } catch (e) {
+      if (missing(e)) throw new HttpError(503, 'NEED_MIGRATION', 'Cơ sở dữ liệu chưa được nâng cấp (thiếu cột mail_off), hãy báo quản trị viên');
+      throw e;
+    }
+    return { off };
   }),
 
   logout: route(['POST'], async (req, res) => {
