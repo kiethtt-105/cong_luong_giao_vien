@@ -380,8 +380,8 @@ async function pull() {
     lsSet(uk('gv_pulled'), String(lastPullAt));
     flushShifts();
     if (sig === lastSig && !queue.length) { setSync('ok'); return true; }
-    lastSig = sig;
     if (!queue.length) {
+      lastSig = sig; // chỉ ghi nhận khi thật sự áp dụng, nếu không lần tải sau sẽ bỏ qua dữ liệu mới
       const keep = rows.filter(r => conf.has(r.id) || rej[r.id]);
       rows = (d.rows || []).filter(r => !hiding.has(r.id));
       putLocal(keep);
@@ -1478,7 +1478,7 @@ function rcPatch(x, cols) {
   if (cols.includes('students')) { r.students = Math.min(MAX_STUDENTS, Math.max(0, h.students)); if (r.cancel && r.students > 0) r.cancel = false; }
   if (cols.includes('cong') && h.cong > 0 && r.start) { const e = addMinS(r.start, Math.round(h.cong * 60)); if (e) r.end = e; }
   r.pct = pctOf(r);
-  r.salary = calcSalary(r);
+  r.salary = salaryFor(r, m);
   if (cols.includes('salary') && h.salary && r.type !== 'FIXED') r.salary = h.salary;
   const keys = ['type', 'bu', 'classCode', 'students', 'cancel', 'end', 'salary'];
   return keys.some(k => String(r[k] ?? '') !== String(m[k] ?? '')) ? r : null;

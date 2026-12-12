@@ -160,6 +160,7 @@ function vEmail() {
   const st = emailSt;
   let h = `<div class="card" style="max-width:560px"><div class="head"><h3>Email nhận thông báo</h3><span class="rk ${st.verified ? 'ok' : 'mut'}">${st.verified ? 'Đã xác thực' : 'Chưa xác thực'}</span></div>`
     + `<p class="hint">${st.email ? 'Email hiện tại: <b>' + esc(st.email) + '</b>. ' : ''}Cảnh báo bảo mật (đăng nhập mới, đổi mật khẩu, bật hoặc tắt xác thực 2 lớp, ...) chỉ được gửi tới email đã xác thực.</p>`;
+  if (st.verified) return h + '<p class="hint">Email đã xác thực nên không thể đổi.</p></div>';
   if (emailStep === 'code') {
     h += `<p class="hint">Nhập mã 6 số vừa gửi tới ${esc(st.pending || 'email của bạn')}. Mã có hiệu lực 10 phút, kiểm tra cả hộp thư rác.</p>`
       + `<label class="f"><span>Mã 6 số</span><input type="text" id="emCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></label>`
