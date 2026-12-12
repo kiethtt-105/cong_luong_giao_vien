@@ -10,7 +10,7 @@ const CONFIG = {
     FIXED: { base: 80000, perStudent: 30000, cap: 300000, cancel: 50000 },
     MAKEUP: { moreThan: 3, fullPct: 100, partialPct: 75 }
   },
-  MAIL: { labels: { bu: 'Địa điểm', time: 'Thời gian', type: 'Loại', link: 'Links?' } },
+  MAIL: { labels: { bu: 'Địa điểm|Cơ sở|Location|Address', time: 'Thời gian|Thời điểm|Time|Lịch|Giờ', type: 'Loại|Hình thức|Type', link: 'Links?|Đường dẫn|URL|LMS' } },
   RECON: {
     aliases: {
       date: ['ngày', 'date'],
@@ -452,14 +452,9 @@ function commitRows(list, msg) {
   saveCache();
   rcRefresh();
   renderAll();
-  if (msg) Sfx.play('save');
-  const k = msg && navigator.onLine ? toast.load('Đang lưu...') : 0;
-  if (msg && !k) toast(msg);
-  flush().then(ok => {
-    if (!k) return;
-    if (ok || !queue.length) toast.settle(k, msg);
-    else toast.settle(k, 'Chờ gửi lên máy chủ', { kind: 'info' });
-  });
+  if (msg) { Sfx.play('save'); toast(msg); }
+  // Đẩy lên máy chủ dưới nền: lỗi mạng tự thử lại, máy chủ từ chối thì runFlush báo và gắn nhãn đỏ trên ca
+  flush().catch(() => {});
 }
 
 function setChecked(ids, value) {
@@ -1886,25 +1881,49 @@ function matchBu(text) {
   hits.sort((x, y) => y.code.length - x.code.length);
   return hits[0] ? hits[0].code : '';
 }
+function mailClean(raw) {
+  return String(raw || '').normalize('NFC')
+    .replace(/[\u00a0\u2000-\u200d\u202f\ufeff]/g, ' ')
+    .replace(/\r/g, '')
+    .split('\n')
+    .map(l => l.replace(/^[\s>•·▪●○◦■□✓✔►▶*\-–—]+/, '').replace(/\*+/g, '').trim())
+    .join('\n');
+}
 function parseMail(raw) {
-  const t = String(raw || '').normalize('NFC');
-  const field = name => {
-    const m = t.match(new RegExp('(?:^|\\n)[ \\t]*' + name + '[ \\t]*:[ \\t]*([^\\r\\n]*)', 'i'));
-    return m ? m[1].trim() : '';
+  const t = mailClean(raw);
+  const L = CONFIG.MAIL.labels;
+  // "Nhãn: giá trị" | "Nhãn<tab>giá trị" | nhãn một dòng, giá trị ở dòng kế tiếp
+  const field = names => {
+    const same = t.match(new RegExp('(?:^|\\n)[ \\t]*(?:' + names + ')[ \\t]*(?:[:：]|\\t)[ \\t]*([^\\n]*)', 'i'));
+    if (same && same[1].trim()) return same[1].trim();
+    const next = t.match(new RegExp('(?:^|\\n)[ \\t]*(?:' + names + ')[ \\t]*[:：]?[ \\t]*\\n[ \\t]*([^\\n]+)', 'i'));
+    return next ? next[1].trim() : '';
   };
-  const when = field(CONFIG.MAIL.labels.time);
-  const d = when.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  const h = when.match(/từ\s*(\d{1,2})(?::(\d{1,2}))?\s*đến\s*(\d{1,2})(?::(\d{1,2}))?/i);
   const hm = (a, b) => pad(a) + ':' + pad(b || 0);
-  const link = (field(CONFIG.MAIL.labels.link).match(/https?:\/\/\S+/) || t.match(/https?:\/\/lms\.mindx\.edu\.vn\S*/i) || [''])[0];
-  return {
-    bu: field(CONFIG.MAIL.labels.bu),
-    date: d ? d[3] + '-' + pad(d[2]) + '-' + pad(d[1]) : '',
-    start: h ? hm(h[1], h[2]) : '',
-    end: h ? hm(h[3], h[4]) : '',
-    type: field(CONFIG.MAIL.labels.type).split(/\s+/)[0],
-    link
+  const okT = (h, m) => Number(h) <= 23 && Number(m || 0) <= 59;
+  const readDate = s => {
+    let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return { v: m[1] + '-' + pad(m[2]) + '-' + pad(m[3]), s: s.replace(m[0], ' ') };
+    m = s.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/);
+    if (m) return { v: m[3] + '-' + pad(m[2]) + '-' + pad(m[1]), s: s.replace(m[0], ' ') };
+    m = s.match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
+    if (m) return { v: m[3] + '-' + pad(m[2]) + '-' + pad(m[1]), s: s.replace(m[0], ' ') };
+    return { v: '', s };
   };
+  const readTime = s => {
+    const m = s.match(/(\d{1,2})\s*(?:[:h]\s*(\d{1,2})?)\s*(?:giờ)?\s*(?:đến|tới|->|[-–—~]|to)\s*(\d{1,2})\s*(?:[:h]\s*(\d{1,2})?)?/i);
+    if (!m || !okT(m[1], m[2]) || !okT(m[3], m[4])) return { start: '', end: '' };
+    const start = hm(m[1], m[2]), end = hm(m[3], m[4]);
+    return end > start ? { start, end } : { start: '', end: '' };
+  };
+  const when = field(L.time);
+  let dd = readDate(when), tm = readTime(dd.s);
+  if (!dd.v) dd = readDate(t);            // ngày nằm ở dòng khác
+  if (!tm.start) tm = readTime(readDate(t).s); // giờ nằm ở dòng khác
+  const linkRaw = field(L.link);
+  const pick = s => ((String(s).match(/https?:\/\/[^\s<>"')]+/) || [''])[0]).replace(/[.,;:]+$/, '');
+  const link = pick(linkRaw) || pick((t.match(/https?:\/\/lms\.mindx\.edu\.vn[^\s<>"')]*/i) || [''])[0]) || pick(t);
+  return { bu: field(L.bu), date: dd.v, start: tm.start, end: tm.end, type: field(L.type), link };
 }
 function applyMail() {
   const box = $('mailMsg');
@@ -1912,27 +1931,32 @@ function applyMail() {
   box.className = 'mail-msg';
   if (!text.trim()) { box.textContent = ''; return; }
   const p = parseMail(text), got = [], miss = [];
-  if (p.date) { $('fDate').value = p.date; got.push(fmtFull(p.date)); }
+  if (p.date) { $('fDate').value = p.date; got.push(fmtFull(p.date)); } else miss.push('ngày');
   if (p.start && p.end) {
-    const hit = (shifts || []).find(s => String(s.time || '').replace(/\s/g, '') === p.start + '-' + p.end);
+    const hit = (shifts || []).find(s => normTime(s.time || s.shift) === p.start + '-' + p.end);
+    syncShifts(hit ? hit.shift : '');
     $('fShift').value = hit ? hit.shift : '';
     $('fStart').value = p.start;
     $('fEnd').value = p.end;
     got.push(hit ? hit.shift : p.start + '–' + p.end);
-  }
+  } else miss.push('giờ');
   if (p.bu) {
     const known = matchBu(p.bu);
     if (known) { setSelectVal($('fBu'), known); got.push(known); } else miss.push('cơ sở "' + p.bu + '"');
-  }
+  } else miss.push('cơ sở');
   if (p.type) {
-    const t = TYPES.find(x => x.toLowerCase() === p.type.toLowerCase());
-    if (t) { setType(t); got.push(t); } else miss.push('loại ' + p.type);
+    const n = x => nBu(x);
+    const t = [...TYPES].sort((a, b) => b.length - a.length).find(x => new RegExp('(^|[^\\p{L}\\d])' + reEsc(n(x)) + '($|[^\\p{L}\\d])', 'u').test(n(p.type)));
+    if (t) { setType(t); got.push(t); } else miss.push('loại "' + p.type.slice(0, 30) + '"');
   }
   if (p.link) { $('fLink').value = p.link; syncOpen(); got.push('link LMS'); }
   updateSalaryPreview();
-  if (!got.length && !miss.length) { box.classList.add('bad'); box.textContent = 'Không nhận ra nội dung mail'; return; }
-  box.textContent = 'Đã điền: ' + got.join(' · ') + (miss.length ? ' · Chưa có ' + miss.join(', ') : '');
-  if (miss.length) box.classList.add('bad');
+  if (!got.length) { box.classList.add('bad'); box.textContent = 'Không nhận ra nội dung mail'; return; }
+  const need = missingOf(readForm()).map(x => x[0]);
+  box.textContent = 'Đã điền: ' + got.join(' · ')
+    + (miss.length ? ' · Không đọc được: ' + miss.join(', ') : '')
+    + (need.length ? ' · Còn thiếu: ' + need.join(', ') : ' · Sẵn sàng, bấm Lưu ca');
+  if (miss.length || need.length) box.classList.add('bad');
 }
 function renderQuick() {
   const seen = new Set(), out = [];
