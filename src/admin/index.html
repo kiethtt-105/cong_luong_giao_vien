@@ -281,6 +281,8 @@
       $('askInL').textContent = o.label || '';
       inp.value = hasIn ? String(o.input) : '';
       inp.readOnly = !!o.readonly;
+      inp.type = o.password ? 'password' : 'text';
+      inp.autocomplete = o.password ? 'current-password' : 'off';
       const ok = $('askOk');
       ok.textContent = o.ok || 'Đồng ý';
       ok.classList.toggle('danger', !!o.danger);
@@ -297,6 +299,9 @@
       if (hasIn) { inp.focus(); inp.select(); }
     });
   }
+
+  // Hỏi lại mật khẩu trước thao tác nhạy cảm; trả null nếu hủy
+  const askPw = (title, msg, ok, danger) => ask({ title, msg, ok, danger, label: 'Mật khẩu đăng nhập của bạn', input: '', password: true });
 
   const READS = new Set(['users', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'catalog', 'shifts', 'shiftSearch', 'feedbackList']);
   const memo = new Map();
@@ -527,8 +532,9 @@
     return '<div class="u" data-u="' + esc(u.id) + '"><div class="u-top"><label class="u-ck"><input type="checkbox" data-uck aria-label="Chọn ' + esc(u.id) + '"' + (selU.has(u.id) ? ' checked' : '') + ' /></label><span class="u-av">' + esc(u.id.charAt(0).toUpperCase()) + '</span><div class="u-main"><span class="u-id">' + esc(u.id) + '</span><div class="u-tags">' +
       (u.role === 'admin' ? '<span class="tag adm">Quản trị viên</span>' : '<span class="tag mu">Giáo viên</span>') + (isMe(u) ? '<span class="tag mu">Bạn</span>' : '') +
       (u.status === 'ACTIVE' ? '<span class="tag ok">Hoạt động</span>' : '<span class="tag wn">Đã khóa</span>') +
+      (u.emailVerified ? '' : '<span class="tag wn">' + (u.email ? 'Email chưa xác thực' : 'Chưa có email') + '</span>') +
       (u.fails ? '<span class="tag wn">Sai mật khẩu ' + u.fails + ' lần</span>' : '') + '</div></div></div>' +
-      '<div class="u-stats"><div><span>Ca trực</span><b>' + u.shifts + (u.trash ? ' (+' + u.trash + ' trong thùng rác)' : '') + '</b></div>' +
+      '<div class="u-stats"><div><span>Email</span><b style="overflow-wrap:anywhere">' + (u.email ? esc(u.email) : '—') + '</b></div><div><span>Ca trực</span><b>' + u.shifts + (u.trash ? ' (+' + u.trash + ' trong thùng rác)' : '') + '</b></div>' +
       '<div><span>Xác thực 2 lớp</span><b>' + (has2 ? esc(mfa) : 'Chưa bật') + '</b></div>' +
       '<div><span>Mã dự phòng</span><b>' + (u.rec ? 'còn ' + u.rec.left : '—') + '</b></div>' +
       '<div><span>Hoạt động cuối</span><b title="' + esc(u.seen ? short(u.seen) : '') + '">' + (u.seen ? esc(ago(u.seen)) : 'Chưa ghi nhận') + '</b></div>' +
@@ -543,13 +549,14 @@
       (has2 ? '<button class="btn sm" data-a="rec">Mã dự phòng</button><button class="btn sm" data-a="mfaoff">Tắt 2 lớp</button>' : '') +
       (protect ? '' : '<button class="btn sm danger" data-a="del">Xóa tài khoản</button>') + '</div></div>';
   }
-  const UF = [['all', 'Tất cả'], ['admin', 'Quản trị viên'], ['locked', 'Đã khóa'], ['no2fa', 'Chưa bật 2 lớp'], ['recent', 'Dùng app 7 ngày'], ['fails', 'Có lần sai'], ['idle', 'Không dùng 30 ngày'], ['deleted', 'Đã xóa']];
+  const UF = [['all', 'Tất cả'], ['admin', 'Quản trị viên'], ['locked', 'Đã khóa'], ['no2fa', 'Chưa bật 2 lớp'], ['noemail', 'Chưa xác thực email'], ['recent', 'Dùng app 7 ngày'], ['fails', 'Có lần sai'], ['idle', 'Không dùng 30 ngày'], ['deleted', 'Đã xóa']];
   function userList() {
     const q = filter.trim().toLowerCase();
-    let l = data.users.filter(u => u.id.includes(q) && (ufilter === 'deleted' ? !!u.deleted : !u.deleted));
+    let l = data.users.filter(u => (u.id.includes(q) || (u.email || '').includes(q)) && (ufilter === 'deleted' ? !!u.deleted : !u.deleted));
     if (ufilter === 'admin') l = l.filter(u => u.role === 'admin');
     else if (ufilter === 'locked') l = l.filter(u => u.status !== 'ACTIVE');
     else if (ufilter === 'no2fa') l = l.filter(u => !u.totp && !u.passkeys);
+    else if (ufilter === 'noemail') l = l.filter(u => !u.emailVerified);
     else if (ufilter === 'fails') l = l.filter(u => u.fails);
     else if (ufilter === 'idle') l = l.filter(idle);
     else if (ufilter === 'recent') l = l.filter(x => x.seen && Date.now() - new Date(x.seen) < 7 * 864e5);
@@ -599,7 +606,7 @@
     const u = data.users;
     pane.innerHTML = intro('Người dùng', 'Quản lý tài khoản giáo viên: khóa, đổi quyền, đặt lại mật khẩu, xem hoặc xóa ca của từng người.',
         '<div class="u-act"><button class="btn primary" data-a="newUser">Tạo tài khoản</button><button class="btn" data-a="sFind">Tìm ca</button><button class="btn" data-a="csv">Xuất CSV</button><button class="btn danger" data-a="purgeAll">Dọn thùng rác</button></div>')
-      + '<div class="adm-tools"><label class="search">' + ico('search') + '<input id="q" type="search" placeholder="Tìm theo mã giáo viên" value="' + esc(filter) + '" aria-label="Tìm theo mã giáo viên" autocomplete="off" /></label>' +
+      + '<div class="adm-tools"><label class="search">' + ico('search') + '<input id="q" type="search" placeholder="Tìm theo mã hoặc email" value="' + esc(filter) + '" aria-label="Tìm theo mã giáo viên" autocomplete="off" /></label>' +
       '<select id="usort" aria-label="Sắp xếp"><option value="id">Sắp xếp: mã A-Z</option><option value="shifts">Sắp xếp: nhiều ca nhất</option><option value="fails">Sắp xếp: sai mật khẩu nhiều nhất</option><option value="last">Sắp xếp: hoạt động gần nhất</option><option value="created">Sắp xếp: mới tạo nhất</option></select>' +
       '<span class="mu" id="uCnt"></span></div>'
       + '<div class="adm-chips">' + UF.map(([k, l]) => '<button type="button" class="chip' + (ufilter === k ? ' on' : '') + '" data-uf="' + k + '">' + l + (k === 'deleted' ? ' · ' + data.users.filter(x => x.deleted).length : '') + '</button>').join('') + '</div>'
@@ -750,17 +757,20 @@
       await api('userSet', { uid, role: up ? 'admin' : 'user' }); return refresh('Đã đổi quyền của ' + uid);
     }
     if (a === 'reset') {
-      if (!await ask({ title: 'Đặt lại mật khẩu', msg: 'Tạo mật khẩu tạm cho ' + uid + '? Mật khẩu cũ mất hiệu lực ngay. Hãy gửi mật khẩu tạm cho họ và bảo họ đổi lại.', ok: 'Tạo mật khẩu' })) return;
-      const r = await api('userReset', { uid });
+      const pw = await askPw('Đặt lại mật khẩu', 'Tạo mật khẩu tạm cho ' + uid + '? Mật khẩu cũ mất hiệu lực ngay. Hãy gửi mật khẩu tạm cho họ và bảo họ đổi lại.', 'Tạo mật khẩu');
+      if (pw === null) return;
+      const r = await api('userReset', { uid, pw });
       await refresh();
       await ask({ title: 'Mật khẩu tạm', msg: 'Của ' + uid + '. Chỉ hiện một lần, hãy sao chép ngay.', input: r.password, readonly: true, ok: 'Sao chép', copy: true, single: true });
       return;
     }
     if (a === 'rec') {
-      let r = await api('recShow', { uid });
+      const pw = await askPw('Mã dự phòng', 'Xác nhận để xem mã dự phòng của ' + uid + '.', 'Xem mã');
+      if (pw === null) return;
+      let r = await api('recShow', { uid, pw });
       if (!r.codes.some(x => !x.used)) {
         if (!await ask({ title: 'Mã dự phòng', msg: uid + ' chưa có mã nào xem lại được (mã tạo trước đây chỉ lưu dạng băm). Tạo bộ mã mới? Các mã cũ sẽ mất hiệu lực.', ok: 'Tạo mã mới' })) return;
-        r = { codes: (await api('recIssue', { uid })).codes.map(code => ({ code, used: false })) };
+        r = { codes: (await api('recIssue', { uid, pw })).codes.map(code => ({ code, used: false })) };
         await refresh();
       }
       await ask({ title: 'Mã dự phòng của ' + uid, msg: r.codes.map(x => x.code + (x.used ? '  (đã dùng)' : '')).join('\n'), ok: 'Sao chép', copy: true, copyText: r.codes.filter(x => !x.used).map(x => x.code).join('\n'), single: true });
@@ -772,8 +782,9 @@
       await api('userLogout', { uid }); return refresh('Đã đăng xuất mọi thiết bị của ' + uid);
     }
     if (a === 'mfaoff') {
-      if (!await ask({ title: 'Tắt xác thực 2 lớp', msg: 'Tắt toàn bộ xác thực 2 lớp (ứng dụng, passkey, mã dự phòng) của ' + uid + '? Chỉ làm khi họ mất thiết bị.', ok: 'Tắt', danger: true })) return;
-      await api('userMfaOff', { uid }); return refresh('Đã tắt xác thực 2 lớp của ' + uid);
+      const pw = await askPw('Tắt xác thực 2 lớp', 'Tắt toàn bộ xác thực 2 lớp (ứng dụng, passkey, mã dự phòng) của ' + uid + '? Chỉ làm khi họ mất thiết bị.', 'Tắt', true);
+      if (pw === null) return;
+      await api('userMfaOff', { uid, pw }); return refresh('Đã tắt xác thực 2 lớp của ' + uid);
     }
     if (a === 'del') {
       if (!await ask({ title: 'Xóa tài khoản', msg: 'Chuyển ' + uid + ' vào thùng rác? Họ bị khóa ngay, dữ liệu được giữ ' + data.effective.ACCOUNT_TRASH_DAYS + ' ngày và có thể khôi phục. Hết hạn sẽ tự xóa vĩnh viễn.', ok: 'Chuyển vào thùng rác', danger: true })) return;
@@ -786,7 +797,9 @@
       const c = await ask({ title: 'Xóa vĩnh viễn tài khoản', msg: 'Xóa vĩnh viễn tài khoản và toàn bộ ca, hồ sơ, xác thực 2 lớp của ' + uid + '. Không thể khôi phục.', label: 'Gõ lại mã giáo viên để xác nhận', input: '', ok: 'Xóa vĩnh viễn', danger: true });
       if (c === null) return;
       if (c.trim().toLowerCase() !== uid.toLowerCase()) return toast('Mã nhập lại không khớp, chưa xóa');
-      await api('userPurge', { uid, confirm: c });
+      const pw = await askPw('Xóa vĩnh viễn tài khoản', 'Bước cuối: nhập mật khẩu để xóa ' + uid + '.', 'Xóa vĩnh viễn', true);
+      if (pw === null) return;
+      await api('userPurge', { uid, confirm: c, pw });
       if (openUid === uid) openUid = '';
       return refresh('Đã xóa vĩnh viễn ' + uid);
     }

@@ -346,6 +346,7 @@ const ACTIONS = {
   },
 
   userReset: async (b, me, audit, ses) => {
+    await needPassword(me, b.pw);
     const id = uidOf(b.uid);
     const pw = crypto.randomBytes(9).toString('base64url');
     await db.accSetPass(id, await hashPassword(pw));
@@ -355,7 +356,8 @@ const ACTIONS = {
     return { password: pw };
   },
 
-  userMfaOff: async b => {
+  userMfaOff: async (b, me) => {
+    await needPassword(me, b.pw);
     const id = uidOf(b.uid);
     await db.sbq('DELETE', 'mfa_totp?user_id=eq.' + q(id), { prefer: 'return=minimal' });
     await db.sbq('DELETE', 'mfa_credentials?user_id=eq.' + q(id), { prefer: 'return=minimal' });
@@ -364,13 +366,15 @@ const ACTIONS = {
     return true;
   },
 
-  recShow: async b => {
+  recShow: async (b, me) => {
+    await needPassword(me, b.pw);
     const id = uidOf(b.uid);
     const rows = await db.sbq('GET', 'mfa_recovery?select=user_id,code_enc,used_at&user_id=eq.' + q(id) + '&order=used_at.desc.nullsfirst');
     return { total: rows.length, codes: rows.map(r => ({ code: decRec(r), used: !!r.used_at })).filter(x => x.code) };
   },
 
-  recIssue: async b => {
+  recIssue: async (b, me) => {
+    await needPassword(me, b.pw);
     const id = uidOf(b.uid);
     const st = await M.status(id);
     if (!st.totp && !st.passkeys.length) throw bad('Tài khoản này chưa bật xác thực 2 lớp');
@@ -434,6 +438,7 @@ const ACTIONS = {
   },
 
   userPurge: async (b, me) => {
+    await needPassword(me, b.pw);
     const id = uidOf(b.uid);
     if (id === me) throw bad('Không thể tự xóa chính mình');
     if (s(b.confirm, 40).toLowerCase() !== id) throw bad('Mã xác nhận không khớp');
