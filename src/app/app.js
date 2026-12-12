@@ -321,7 +321,7 @@ function calcSalary(r) {
   const k = ranksAt(r.date).find(x => x.rank === rankAt(r.date) && x.type === r.type);
   if (!k) return 0;
   if (r.type === 'MAKEUP') return Math.round(k.rate * hours * (pctOf(r) / 100));
-  if (k.usePct) return Math.round(k.rate * hours * ((r.pct || 100) / 100));
+  if (k.usePct) return Math.round(k.rate * hours * ((r.pct === '' || r.pct == null ? 100 : Number(r.pct)) / 100));
   return Math.round(k.rate * hours);
 }
 

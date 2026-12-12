@@ -74,7 +74,7 @@ const TB = (label, pk, cols, o = {}) => ({
   cols: cols.split(' ').map(x => { const [n, t] = x.split(':'); return { n, t }; })
 });
 const DB = {
-  accounts: TB('Tài khoản', ['user_id'], 'user_id:t role:t status:t created_at:d updated_at:d', { add: false, sort: 'created_at', dir: 'desc' }),
+  accounts: TB('Tài khoản', ['user_id'], 'user_id:t role:t status:t created_at:d updated_at:d', { add: false, del: false, sort: 'created_at', dir: 'desc' }),
   profiles: TB('Hồ sơ', ['user_id'], 'user_id:t config:j updated_at:d'),
   shifts: TB('Ca trực', ['id'], 'id:t user_id:t date:a type:t bu:t shift:t start_time:t end_time:t salary:n link:t pct:n note:t class_code:t students:n checkouts:j cancel:b checked:b created_at:d updated_at:d deleted_at:e', { sort: 'date', dir: 'desc' }),
   catalog_ranks: TB('Danh mục · Bậc lương', ['rank', 'type'], 'rank:t type:t rate:n use_pct:b flat:b'),
@@ -82,9 +82,9 @@ const DB = {
   catalog_types: TB('Danh mục · Quy tắc loại trực', ['type'], 'type:t need_link:b need_students:b need_class:b sort:n'),
   catalog_shifts: TB('Danh mục · Ca', ['shift'], 'shift:t time:t hours:n sort:n'),
   app_settings: TB('Cài đặt hệ thống', ['key'], 'key:t value:t updated_at:d'),
-  mfa_totp: TB('2 lớp · TOTP', ['user_id'], 'user_id:t enabled:b last_step:d created_at:d confirmed_at:d', { add: false, edit: false }),
-  mfa_credentials: TB('2 lớp · Passkey', ['credential_id'], 'credential_id:t user_id:t name:t alg:d counter:d transports:d created_at:d last_used_at:d', { add: false, edit: false, sort: 'created_at', dir: 'desc' }),
-  mfa_recovery: TB('2 lớp · Mã dự phòng', ['user_id', 'code_hash'], 'user_id:t used_at:d code_hash:d', { add: false, edit: false }),
+  mfa_totp: TB('2 lớp · TOTP', ['user_id'], 'user_id:t enabled:b last_step:d created_at:d confirmed_at:d', { add: false, edit: false, del: false }),
+  mfa_credentials: TB('2 lớp · Passkey', ['credential_id'], 'credential_id:t user_id:t name:t alg:d counter:d transports:d created_at:d last_used_at:d', { add: false, edit: false, del: false, sort: 'created_at', dir: 'desc' }),
+  mfa_recovery: TB('2 lớp · Mã dự phòng', ['user_id', 'code_hash'], 'user_id:t used_at:d code_hash:d', { add: false, edit: false, del: false }),
   mfa_fail: TB('Sai mã 2 lớp', ['user_id'], 'user_id:t n:d first_at:d', { add: false, edit: false }),
   login_fail: TB('Sai mật khẩu', ['user_id'], 'user_id:t n:d first_at:d', { add: false, edit: false }),
   user_sessions: TB('Phiên đăng nhập', ['sid'], 'sid:d user_id:t ua:t geo:t started_at:d last_seen_at:d expires_at:d revoked_at:d', { add: false, edit: false, del: false, sort: 'last_seen_at', dir: 'desc' }),
@@ -693,6 +693,11 @@ const ACTIONS = {
       const got = await db.sbq('PATCH', b.table + '?select=' + names + '&' + keyFilter(t, b.key), { body, prefer: 'return=representation' });
       if (!got.length) throw bad('Không tìm thấy dòng (có thể đã bị xóa)');
       await audit('dbSave', b.table, { op: 'update', key: b.key, changes: diffRow(before, body) });
+      // Khóa tài khoản qua bảng dữ liệu cũng phải đăng xuất và báo mail như userSet
+      if (b.table === 'accounts' && body.status === 'DISABLED' && before && before.status !== 'DISABLED') {
+        await kick(before.user_id);
+        await Mail.notify(null, before.user_id, 'disabled');
+      }
       return got[0];
     } catch (e) { throw dbErr(e); }
   },

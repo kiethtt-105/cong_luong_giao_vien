@@ -222,11 +222,11 @@ const sessions = (() => {
     const hit = cache.get(p.sid);
     if (hit && Date.now() - hit.at < CACHE_MS) return;
     const [acc, ses] = await Promise.all([
-      sb('GET', 'accounts?select=sessions_valid_after,sessions_keep_sid&user_id=eq.' + q(p.uid)),
+      sb('GET', 'accounts?select=sessions_valid_after,sessions_keep_sid,status&user_id=eq.' + q(p.uid)),
       sb('GET', 'user_sessions?select=revoked_at&sid=eq.' + q(p.sid))
     ]);
     const a = acc[0];
-    if (!a) throw gone();
+    if (!a || a.status !== 'ACTIVE') throw gone();
     const cut = a.sessions_valid_after ? Date.parse(a.sessions_valid_after) : 0;
     if (cut && (p.iat || 0) < cut && a.sessions_keep_sid !== p.sid) throw gone();
     if (ses[0] && ses[0].revoked_at) throw gone();
@@ -872,15 +872,15 @@ async function tryPassword(uid, pw) {
   if (acc.found) {
     await failHit(uid);
     const st = await failState(uid);
-    if (st.n > cfg.LOGIN_MAX_FAILS) {
-      // Báo chủ tài khoản đúng một lần khi bắt đầu bị khóa (các lần sau bị chặn ở dòng trên, không tới đây)
-      if (st.n === cfg.LOGIN_MAX_FAILS + 1) await require('./_mail').notify(null, uid, 'locked', { minutes: st.wait || cfg.LOGIN_WINDOW_MIN });
-      throw tooMany(st.wait || cfg.LOGIN_WINDOW_MIN);
-    }
+    if (st.n > cfg.LOGIN_MAX_FAILS) throw tooMany(st.wait || cfg.LOGIN_WINDOW_MIN);
   }
   const ok = (await checkPassword(String(pw || ''), acc.found ? acc.hash : '')) && acc.found;
   if (ok) await failClear(uid).catch(() => {});
   else if (!acc.found) await failHit(uid).catch(() => {});
+  // Lần sai chạm ngưỡng khóa: báo chủ tài khoản (các lần sau bị chặn ở acc.wait nên không gửi lặp)
+  if (!ok && acc.found && (await failState(uid)).n === cfg.LOGIN_MAX_FAILS) {
+    await require('./_mail').notify(null, uid, 'locked', { minutes: cfg.LOGIN_WINDOW_MIN });
+  }
   return { ...acc, ok };
 }
 

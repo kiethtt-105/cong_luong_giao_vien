@@ -58,7 +58,11 @@ async function issueEmailCode(uid, email, purpose) {
     prefer: 'resolution=merge-duplicates,return=minimal'
   });
   const sent = await Mail.send(email, 'verify', { name: await Mail.nameOf(uid), username: uid, code, expiresMin: 10 });
-  if (sent === false) throw new HttpError(502, 'MAIL_FAIL', 'Không gửi được email, hãy thử lại sau');
+  if (sent === false) {
+    // Gửi lỗi thì bỏ thời gian chờ 1 phút để người dùng bấm gửi lại được ngay (vẫn tính vào giới hạn 5 mã/giờ)
+    await db.sbq('PATCH', 'email_codes?user_id=eq.' + q(uid) + '&purpose=eq.' + purpose, { body: { sent_at: new Date(now - 60000).toISOString() }, prefer: 'return=minimal' });
+    throw new HttpError(502, 'MAIL_FAIL', 'Không gửi được email, hãy thử lại sau');
+  }
   return true;
 }
 
@@ -231,9 +235,12 @@ const ACTIONS = {
     const row = await pendingRow(uid);
     if (!row || Date.parse(row.expires_at) < Date.now()) throw new HttpError(400, 'CODE_EXPIRED', 'Mã đã hết hạn, hãy gửi mã mới');
     if (row.attempts >= 5) throw new HttpError(429, 'TOO_MANY', 'Nhập sai quá nhiều lần, hãy gửi mã mới');
+    // Giành lượt thử TRƯỚC khi so mã: chỉ ghi được khi attempts chưa bị request khác tăng, tránh đoán song song
+    const claim = await db.sbq('PATCH', 'email_codes?select=user_id&user_id=eq.' + q(uid) + '&purpose=eq.' + row.purpose + '&attempts=eq.' + row.attempts,
+      { body: { attempts: row.attempts + 1 }, prefer: 'return=representation' });
+    if (!claim.length) throw new HttpError(429, 'TOO_FAST', 'Đang kiểm tra mã khác, hãy thử lại');
     const a = Buffer.from(Mail.hashCode(uid, row.email, code)), b = Buffer.from(String(row.code_hash));
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      await db.sbq('PATCH', 'email_codes?user_id=eq.' + q(uid) + '&purpose=eq.' + row.purpose, { body: { attempts: row.attempts + 1 }, prefer: 'return=minimal' });
       throw new HttpError(400, 'BAD_CODE', 'Mã không đúng');
     }
     const prev = await accMail(uid);

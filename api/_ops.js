@@ -256,7 +256,7 @@ function expected(r, config, cat) {
   const hours = hoursOf(r);
   if (!k || !hours) return null;
   if (r.type === 'MAKEUP') return db.calcSalary(r, k.rate, hours);
-  if (k.usePct) return Math.round(k.rate * hours * ((Number(r.pct) || 100) / 100));
+  if (k.usePct) return Math.round(k.rate * hours * ((r.pct === '' || r.pct == null ? 100 : Number(r.pct)) / 100));
   return Math.round(k.rate * hours);
 }
 

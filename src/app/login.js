@@ -120,7 +120,7 @@ $('mfaBack').onclick = () => {
 };
 
 // Đếm ngược hạn mã: nút "Gửi lại mã" chỉ bật khi mã đã hết hạn
-const CODE_TTL = 300; // giây, phải khớp hạn mã trên máy chủ
+const CODE_TTL = 600; // giây, phải khớp hạn mã trên máy chủ
 let vfTimer = 0;
 function countdown() {
   clearInterval(vfTimer);
