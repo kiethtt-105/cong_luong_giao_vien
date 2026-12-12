@@ -1114,18 +1114,30 @@ const shortDm = iso => iso.slice(8) + '/' + iso.slice(5, 7);
 function calEvTip(r) {
   return [[r.start, r.end].filter(Boolean).join('–'), r.type, r.classCode, r.students ? r.students + ' HV' : '', r.bu, r.cancel ? 'Cancel' : '', r.check ? 'Đã check' : '', coStat(r)].filter(Boolean).join(' · ') + (r.note ? '\nGhi chú: ' + r.note : '');
 }
-function calCell(iso, a, t, wk, wi) {
+const clashIds = list => {
+  const L = list.filter(r => !r.cancel && r.start && r.end), out = new Set();
+  L.forEach((x, i) => L.forEach((y, j) => { if (i !== j && x.start < y.end && y.start < x.end) out.add(x.id); }));
+  return out;
+};
+function calCell(iso, a, t, wk, wi, mx) {
   const live = a.filter(r => !r.cancel);
   const done = live.length && iso <= t && live.every(r => r.check);
   const late = iso < t && live.some(r => !r.check);
+  const cf = clashIds(a);
+  const hrs = sumSt(live);
+  const hv = mx ? Math.min(1, hrs / mx) : 0;
   const evs = a.map(r => {
     const l2 = [r.classCode, r.students ? r.students + ' HV' : '', r.bu].filter(Boolean).join(' · ');
-    if (!wk) return `<span class="cv-ev cv-chip${r.cancel ? ' x' : ''}${r.check ? ' is-ck' : ''}" style="--th:${hue(r.type)}" title="${esc(calEvTip(r))}"><em class="l1"><b>${esc(r.start)}</b><u>${esc(r.type)}</u></em></span>`;
-    return `<span class="cv-ev${r.cancel ? ' x' : ''}${r.check ? ' is-ck' : ''}" style="--th:${hue(r.type)}" title="${esc(calEvTip(r))}"><em class="l1"><b>${esc(r.start)}<s>${r.end ? '–' + esc(r.end) : ''}</s></b><u>${esc(r.type)}</u>${r.check ? '<i class="cv-ck">✓</i>' : ''}</em>${l2 ? `<em class="l2"><strong>${esc(r.type)}</strong>${l2 ? ' · ' + esc(l2) : ''}</em>` : `<em class="l2"><strong>${esc(r.type)}</strong></em>`}</span>`;
+    const isLate = iso < t && !r.check && !r.cancel;
+    const mark = (r.check ? '<i class="cv-ck" title="Đã check">✓</i>' : '') + (isLate ? '<i class="cv-lt" title="Đã qua, chưa check">!</i>' : '') + (cf.has(r.id) ? '<i class="cv-cf" title="Trùng giờ với ca khác">⚠</i>' : '');
+    const cls = 'cv-ev' + (wk ? '' : ' cv-chip') + (r.cancel ? ' x' : '') + (r.check ? ' is-ck' : '') + (isLate ? ' is-late' : '') + (cf.has(r.id) ? ' is-cf' : '');
+    const l1 = `<em class="l1"><b>${esc(r.start)}<s>${r.end ? '–' + esc(r.end) : ''}</s></b><u>${esc(r.type)}</u>${mark}</em>`;
+    const l2h = wk ? `<em class="l2"><strong>${esc(r.type)}</strong>${l2 ? ' · ' + esc(l2) : ''}</em>` : (l2 ? `<em class="l2">${esc(l2)}</em>` : '');
+    return `<span class="${cls}" style="--th:${hue(r.type)}" title="${esc(calEvTip(r))}">${l1}${l2h}</span>`;
   }).join('') + '<span class="cv-more" hidden></span>';
   const dots = a.slice(0, 3).map(r => `<i style="--th:${hue(r.type)}"></i>`).join('');
-  const cls = ['cv-cell', a.length ? 'has' : '', iso === t ? 'today' : '', iso === calSel ? 'sel' : '', done ? 'done' : '', late ? 'late' : ''].filter(Boolean).join(' ');
-  return `<button type="button" class="${cls}" data-act="calDay" data-d="${iso}"><span class="cv-d"><span class="cv-wl">${CV_WD[wi]}</span><span class="cv-num">${Number(iso.slice(8))}</span><span class="cv-n">${a.length ? a.length + ' ca' : ''}</span></span><span class="cv-dots">${dots}</span><span class="cv-evs">${evs}</span></button>`;
+  const cls = ['cv-cell', a.length ? 'has' : '', iso === t ? 'today' : '', iso === calSel ? 'sel' : '', done ? 'done' : '', late ? 'late' : '', wi >= 5 ? 'wkend' : '', iso < t ? 'past' : ''].filter(Boolean).join(' ');
+  return `<button type="button" class="${cls}" style="--hv:${hv.toFixed(2)}" data-act="calDay" data-d="${iso}"><span class="cv-d"><span class="cv-wl">${CV_WD[wi]}</span><span class="cv-num">${Number(iso.slice(8))}</span>${live.length ? `<span class="cv-h">${fmtSt(hrs)}h</span>` : ''}<span class="cv-n">${a.length ? a.length + ' ca' : ''}</span></span><span class="cv-dots">${dots}</span><span class="cv-evs">${evs}</span></button>`;
 }
 
 function fitCal() {
@@ -1147,31 +1159,69 @@ window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCal);
 
 let calType = '';
+let calKey = '';
+const CV_EMPTY = '<svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="44" rx="10"/><path d="M8 26h48M20 6v10M44 6v10"/><path d="M32 34v14M25 41h14" stroke="var(--pri)"/></svg>';
+function cvTimeline(day) {
+  const L = day.filter(r => r.start && r.end);
+  if (!L.length) return '';
+  let from = 7, to = 22;
+  L.forEach(r => { from = Math.min(from, Math.floor(toMin(r.start) / 60)); to = Math.max(to, Math.ceil(toMin(r.end) / 60)); });
+  const span = (to - from) * 60, step = to - from > 12 ? 3 : 2;
+  let ticks = '';
+  for (let h = from; h <= to; h += step) ticks += `<span style="left:${((h - from) * 60 / span * 100).toFixed(1)}%">${h}h</span>`;
+  const blocks = L.map(r => `<i style="left:${((toMin(r.start) - from * 60) / span * 100).toFixed(1)}%;width:${Math.max(3, (toMin(r.end) - toMin(r.start)) / span * 100).toFixed(1)}%;--th:${hue(r.type)}" title="${esc(r.start + '–' + r.end + ' · ' + r.type)}"></i>`).join('');
+  const n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
+  const now = calSel === today() && nm >= from * 60 && nm <= to * 60 ? `<em class="now" style="left:${((nm - from * 60) / span * 100).toFixed(1)}%"></em>` : '';
+  return `<div class="cv-tl" aria-hidden="true">${blocks}${now}${ticks}</div>`;
+}
+function cvNext() {
+  const now = new Date();
+  const st = r => new Date(r.date + 'T' + r.start + ':00'), en = r => new Date(r.date + 'T' + (r.end || r.start) + ':00');
+  const r = rows.filter(x => !x.cancel && x.start && en(x) > now).sort((x, y) => st(x) - st(y))[0];
+  if (!r) return '';
+  const live = st(r) <= now, t = today();
+  const day = r.date === t ? 'Hôm nay' : r.date === addDays(t, 1) ? 'Ngày mai' : fmtDate(r.date);
+  const sub = [day, r.classCode, r.bu].filter(Boolean).join(' · ');
+  return `<button type="button" class="cv-next" data-act="calDay" data-d="${r.date}" style="--th:${hue(r.type)}"><span class="cv-nx-k">${live ? 'Đang diễn ra' : 'Ca tiếp theo'}</span><b>${esc(r.start)}–${esc(r.end || '')} · ${esc(r.type)}</b><span>${esc(sub)}</span><em>${live ? 'Đang trực' : leftTxt(st(r) - now, r.date)}</em></button>`;
+}
 function vCal() {
   if (!calSel.startsWith(month)) calSel = today().startsWith(month) ? today() : month + '-01';
   const t = today(), wk = calView === 'week';
   const ftype = l => (calType ? l.filter(r => r.type === calType) : l);
-  let cells = '', scope, label;
   const group = list => { const by = {}; list.forEach(r => (by[r.date] = by[r.date] || []).push(r)); return by; };
+  const ws0 = wkStartOf(calSel);
+  const key = (wk ? 'w' + ws0 : 'm' + month);
+  const anim = !!calKey && key !== calKey, dir = key > calKey ? 1 : -1;
+  calKey = key;
+  const maxHrs = by => Math.max(0, ...Object.keys(by).map(d => sumSt(ftype(by[d]).filter(r => !r.cancel))));
+  let cells = '', scope, label, rowsN = 1;
   if (wk) {
     month = calSel.slice(0, 7);
-    const ws = wkStartOf(calSel), we = addDays(ws, 6);
-    scope = rows.filter(r => r.date >= ws && r.date <= we);
-    const by = group(scope);
-    for (let i = 0; i < 7; i++) { const iso = addDays(ws, i); cells += calCell(iso, ftype(by[iso] || []).slice().sort(byDateAsc), t, true, i); }
-    label = shortDm(ws) + ' – ' + shortDm(we);
+    const we = addDays(ws0, 6);
+    scope = rows.filter(r => r.date >= ws0 && r.date <= we);
+    const by = group(scope), mx = maxHrs(by);
+    for (let i = 0; i < 7; i++) { const iso = addDays(ws0, i); cells += calCell(iso, ftype(by[iso] || []).slice().sort(byDateAsc), t, true, i, mx); }
+    label = shortDm(ws0) + ' – ' + shortDm(we);
   } else {
     const [y, m] = month.split('-').map(Number);
     const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
     const days = new Date(y, m, 0).getDate();
     const total = Math.ceil((lead + days) / 7) * 7;
+    rowsN = total / 7;
     scope = rows.filter(r => r.date.startsWith(month));
-    const by = group(scope);
+    const by = group(scope), mx = maxHrs(by);
     for (let i = 0; i < total; i++) {
       const d = i - lead + 1;
-      if (d < 1 || d > days) { cells += '<div class="cv-cell off"></div>'; continue; }
-      const iso = month + '-' + pad(d);
-      cells += calCell(iso, ftype(by[iso] || []).slice().sort(byDateAsc), t, false, i % 7);
+      if (d < 1 || d > days) cells += '<div class="cv-cell off"></div>';
+      else { const iso = month + '-' + pad(d); cells += calCell(iso, ftype(by[iso] || []).slice().sort(byDateAsc), t, false, i % 7, mx); }
+      if (i % 7 === 6) {
+        const wl = [];
+        for (let k = 0; k < 7; k++) { const dd = i - 6 + k - lead + 1; if (dd >= 1 && dd <= days) wl.push(...ftype(by[month + '-' + pad(dd)] || []).filter(r => !r.cancel)); }
+        const pl = wl.filter(r => r.date <= t), ck = pl.filter(r => r.check).length;
+        cells += wl.length
+          ? `<div class="cv-wk"><b>${wl.length} ca</b><span>${fmtSt(sumSt(wl))}h</span><em>${mny(sumSal(wl))}</em><i class="cv-wkb" style="--p:${pl.length ? Math.round(ck / pl.length * 100) : 0}%"></i></div>`
+          : '<div class="cv-wk empty">–</div>';
+      }
     }
     label = monthLabel(month);
   }
@@ -1181,11 +1231,20 @@ function vCal() {
   const chk = pastLive.filter(r => r.check).length;
   const pct = pastLive.length ? Math.round(chk / pastLive.length * 100) : 0;
   const cancelN = scope.length - live.length;
+  // So với kỳ trước (tháng trước / tuần trước)
+  const pm = stepMonth(month, -1);
+  const prev = (wk ? rows.filter(r => r.date >= addDays(ws0, -7) && r.date < ws0) : rows.filter(r => r.date.startsWith(pm))).filter(r => !r.cancel);
+  const pl = wk ? 'tuần trước' : 'T' + Number(pm.slice(5));
+  const dl = (a, b, unit) => {
+    if (!a && !b) return '';
+    const d = Math.round((a - b) * 10) / 10;
+    return `<span class="dl ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '▲ ' + String(d).replace('.', ',') + unit : d < 0 ? '▼ ' + String(-d).replace('.', ',') + unit : 'Bằng'} so với ${pl}</span>`;
+  };
   const stats = '<section class="cv-stats">'
-    + `<div class="cv-st main"><span class="cv-lb">${wk ? 'Lương tuần này' : 'Lương ' + esc(monthLabel(month).toLowerCase())}</span><strong>${mny(sumSal(past))}</strong><em>Dự kiến cả ${wk ? 'tuần' : 'tháng'}: ${mny(sumSal(scope))}</em></div>`
-    + `<div class="cv-st"><span class="cv-lb">Số ca</span><strong>${live.length}</strong><em>${cancelN ? cancelN + ' ca cancel (PH không đến)' : past.length + ' ca đã diễn ra'}</em></div>`
-    + `<div class="cv-st"><span class="cv-lb">Giờ dạy</span><strong>${fmtSt(sumSt(live))}</strong><em>giờ</em></div>`
-    + `<div class="cv-st"><span class="cv-lb">Đã check</span><strong>${chk}<small>/${pastLive.length}</small></strong><span class="cv-bar" style="--p:${pct}%"><i></i></span></div>`
+    + `<div class="cv-st main"><span class="cv-ic">${ico('star')}</span><span class="cv-lb">${wk ? 'Lương tuần này' : 'Lương ' + esc(monthLabel(month).toLowerCase())}</span><strong>${mny(sumSal(past))}</strong><em>Dự kiến cả ${wk ? 'tuần' : 'tháng'}: ${mny(sumSal(scope))}</em></div>`
+    + `<div class="cv-st"><span class="cv-ic">${ico('list')}</span><span class="cv-lb">Số ca</span><strong>${live.length}</strong><em>${cancelN ? cancelN + ' ca cancel (PH không đến)' : past.length + ' ca đã diễn ra'}</em>${dl(live.length, prev.length, ' ca')}</div>`
+    + `<div class="cv-st"><span class="cv-ic">${ico('up')}</span><span class="cv-lb">Giờ dạy</span><strong>${fmtSt(sumSt(live))}<small>giờ</small></strong>${dl(Math.round(sumSt(live) * 10) / 10, Math.round(sumSt(prev) * 10) / 10, ' giờ') || '<em>giờ</em>'}</div>`
+    + `<div class="cv-st"><span class="cv-ic">${ico('check')}</span><span class="cv-lb">Đã check</span><strong>${chk}<small>/${pastLive.length}</small></strong><span class="cv-bar" style="--p:${pct}%"><i></i></span></div>`
     + '</section>';
   const day = ftype(rows.filter(r => r.date === calSel)).sort(byDateAsc);
   const wi = (parseYmd(calSel).getDay() + 6) % 7;
@@ -1194,17 +1253,27 @@ function vCal() {
   if (calType && !tc[calType]) calType = '';
   const legend = Object.keys(tc).length
     ? '<div class="cv-leg"><span class="cv-lg-t">Lọc theo loại</span>' + Object.keys(tc).map(k => `<button type="button" class="${calType === k ? 'on' : ''}" data-act="calType" data-v="${esc(k)}" style="--th:${hue(k)}"><i></i>${esc(k)}<b>${tc[k]}</b></button>`).join('') + '</div>' : '';
-  const side = `<aside class="cv-side"><section class="cal-day cv-day"><div class="cv-dh"><span class="cv-dn"><small>${CV_WD[wi]}</small><b>${Number(calSel.slice(8))}</b></span>`
+  // Tuần của ngày đang chọn: cột giờ từng ngày
+  const wkRows = rows.filter(r => r.date >= ws0 && r.date <= addDays(ws0, 6));
+  const wkLive = ftype(wkRows).filter(r => !r.cancel);
+  const wkPast = wkLive.filter(r => r.date <= t), wkCk = wkPast.filter(r => r.check).length;
+  const perDay = CV_WD.map((_, i) => { const d = addDays(ws0, i); return { d, h: sumSt(wkLive.filter(r => r.date === d)) }; });
+  const mxD = Math.max(1, ...perDay.map(x => x.h));
+  const wsum = `<section class="cv-wsum"><div class="cv-ws-h"><b>Tuần ${shortDm(ws0)} – ${shortDm(addDays(ws0, 6))}</b></div>`
+    + `<div class="cv-ws-k"><div><b>${wkLive.length}</b><span>ca</span></div><div><b>${fmtSt(sumSt(wkLive))}</b><span>giờ</span></div><div><b>${wkCk}<small>/${wkPast.length}</small></b><span>đã check</span></div></div>`
+    + `<div class="cv-wb">${perDay.map((x, i) => `<button type="button" class="${x.d === calSel ? 'on' : ''}" data-act="calDay" data-d="${x.d}" title="${fmtSt(x.h)} giờ"><i style="--b:${x.h ? Math.max(6, Math.round(x.h / mxD * 100)) : 4}%"></i><small>${CV_WD[i]}</small></button>`).join('')}</div></section>`;
+  const side = `<aside class="cv-side">${cvNext()}<section class="cal-day cv-day"><div class="cv-dh"><span class="cv-dn"><small>${CV_WD[wi]}</small><b>${Number(calSel.slice(8))}</b></span>`
     + `<div class="cv-dt"><b>${fmtDate(calSel)}</b>${calSel === t ? '<span class="today-tag">Hôm nay</span>' : ''}<span>${day.length ? day.length + ' ca · ' + mny(sumSal(day)) : 'Chưa có ca'}</span></div></div>`
-    + (day.length ? `<div class="day-items cv-shs">${day.map(cvShift).join('')}</div>` : '<div class="cv-empty">Ngày này chưa có ca nào</div>')
+    + cvTimeline(day)
+    + (day.length ? `<div class="day-items cv-shs">${day.map(cvShift).join('')}</div>` : `<div class="cv-empty">${CV_EMPTY}<b>Ngày này còn trống</b><span>Thêm ca mới hoặc dán mail Office Hour</span></div>`)
     + '<button type="button" class="btn primary block cv-add" data-act="addDate">Thêm ca ngày này</button></section>'
-    + '</aside>';
+    + wsum + '</aside>';
   const seg = [['month', 'Tháng'], ['week', 'Tuần']].map(([v, l]) => `<button type="button" class="${calView === v ? 'on' : ''}" data-act="calView" data-v="${v}">${l}</button>`).join('');
   return '<div class="tps cv">'
     + `<div class="cv-top">${periodBar(label)}<div class="seg cv-seg">${seg}</div></div>`
     + stats + legend
     + '<div class="cv-main">'
-    + `<section class="cv-board${wk ? ' wk' : ''}"><div class="cv-wd">${CV_WD.map(x => `<span>${x}</span>`).join('')}</div><div class="cv-grid">${cells}</div></section>`
+    + `<section class="cv-board${wk ? ' wk' : ''}${anim ? ' anim' : ''}" style="--cv-rows:${rowsN};--dx:${dir * 18}px"><div class="cv-wd">${CV_WD.map(x => `<span>${x}</span>`).join('')}${wk ? '' : '<span class="cv-wkh">Tuần</span>'}</div><div class="cv-grid">${cells}</div></section>`
     + side + '</div></div>';
 }
 
@@ -2324,7 +2393,7 @@ const ACT = {
   selDel: bulkDelete,
   selDone: () => { endSel(); renderAll(); },
   selAll: () => KEY_ACT.all(),
-  calDay: b => { calSel = b.dataset.d; renderAll(); },
+  calDay: b => { calSel = b.dataset.d; month = calSel.slice(0, 7); renderAll(); },
   calType: b => { calType = calType === b.dataset.v ? '' : b.dataset.v; renderAll(); },
   calView: b => { calView = b.dataset.v === 'week' ? 'week' : 'month'; renderAll(); },
   saveCfg,
