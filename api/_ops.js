@@ -14,6 +14,7 @@ async function hardDeleteUser(id) {
   await del('login_fail');
   await del('mfa_fail');
   await del('user_sessions');
+  await del('email_codes');
   await M.cleanup(id);
   await del('accounts');
 }

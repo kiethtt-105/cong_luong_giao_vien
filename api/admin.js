@@ -64,7 +64,7 @@ const diffRow = (oldR, body) => {
   return o;
 };
 const QUIET = ['feedbackList', 'users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];
-const SELF_LOG = ['feedbackSet', 'feedbackDelete', 'dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave'];
+const SELF_LOG = ['feedbackSet', 'feedbackDelete', 'dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave', 'settingsSave'];
 const logAct = (actor, action, target, detail) =>
   db.sbq('POST', 'admin_log', { body: { actor, action, target: String(target || '').slice(0, 200), detail }, prefer: 'return=minimal' })
     .catch(e => console.error('[admin_log]', e.detail || e.message));
@@ -293,7 +293,7 @@ const ACTIONS = {
 
   users: async () => {
     const [acc, sh, tp, pk, lf, set, rc] = await Promise.all([
-      getAll('accounts?select=user_id,role,status,created_at,last_seen_at,deleted_at&order=user_id'),
+      getAll('accounts?select=user_id,role,status,created_at,last_seen_at,deleted_at,email,email_verified_at&order=user_id'),
       getAll('shifts?select=user_id,deleted_at&order=id'),
       getAll('mfa_totp?select=user_id&enabled=is.true&order=user_id'),
       getAll('mfa_credentials?select=user_id&order=user_id'),
@@ -312,6 +312,7 @@ const ACTIONS = {
     return {
       users: acc.map(a => ({
         id: a.user_id, role: a.role, status: a.status, created: a.created_at || null, seen: a.last_seen_at || null, deleted: a.deleted_at || null,
+        email: a.email || '', emailVerified: !!a.email_verified_at,
         shifts: cnt[a.user_id] || 0, trash: trash[a.user_id] || 0,
         totp: totp.has(a.user_id), passkeys: pks[a.user_id] || 0, fails: fails[a.user_id] || 0, rec: rec[a.user_id] || { left: 0, show: 0 }
       })),
@@ -594,7 +595,7 @@ const ACTIONS = {
     return { removed: got.length };
   },
 
-  settingsSave: async b => {
+  settingsSave: async (b, me, audit) => {
     const v = b.values && typeof b.values === 'object' ? b.values : {};
     const rows = [];
     SET_KEYS.forEach(k => {
@@ -615,7 +616,11 @@ const ACTIONS = {
       }
     });
     if (!rows.length) throw bad('Không có cài đặt hợp lệ');
+    const old = new Map((await db.sbq('GET', 'app_settings?select=key,value')).map(r => [r.key, r.value]));
     await db.sbq('POST', 'app_settings?on_conflict=key', { body: rows, prefer: 'resolution=merge-duplicates,return=minimal' });
+    const changes = {};
+    rows.forEach(r => { if (old.get(r.key) !== r.value) changes[r.key] = [old.has(r.key) ? old.get(r.key) : null, r.value]; });
+    if (Object.keys(changes).length) await audit('settingsSave', '', { changes });
     await loadSettings(true);
     return true;
   },
