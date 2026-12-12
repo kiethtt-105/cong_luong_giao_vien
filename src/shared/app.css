@@ -1954,3 +1954,72 @@ body[data-page=cal]{background-attachment:fixed;background-image:
 .cv-wb button.on small{color:var(--pri)}
 @media(max-width:1023px){.cv-next{order:-1}}
 @media(prefers-reduced-motion:reduce){.cv *{animation:none!important;transition:none!important}}
+
+/* ===== Sửa lỗi hiển thị (12/12/2026) ===== */
+/* Sắp tới: hàng ca rộng hơn thẻ nên mất lương và nút check */
+.up-rows{grid-template-columns:minmax(0,1fr)}
+@media(max-width:700px){.up-day{grid-template-columns:minmax(0,1fr)}}
+
+/* Tổng quan (điện thoại): LMS đè lên Cơ sở */
+@media(max-width:700px){
+  .tps-tbl tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tps-tbl td{white-space:normal}
+}
+/* Tổng quan (máy tính): cột Trạng thái bị cắt */
+@media(min-width:1024px) and (max-width:1599px){
+  .tps-card .tps-tbl:not(.rc-tbl) th,.tps-card .tps-tbl:not(.rc-tbl) td{padding-left:8px;padding-right:8px}
+}
+
+/* Đối soát: nút "So sánh & check" tràn ra ngoài màn hình */
+@media(max-width:640px){
+  .rc-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rc-actions .btn{min-width:0;padding-left:10px;padding-right:10px;white-space:normal}
+}
+
+/* Màn hình hẹp (320-400px): nút tháng đè chữ, bộ All/Checked tràn thẻ */
+@media(max-width:400px){
+  .period{flex-wrap:wrap}
+  .period .pm{min-width:max-content;padding:0 8px}
+  .tps-ctl .seg{display:flex;width:100%}
+  .tps-ctl .seg button{flex:1;min-width:0;padding-left:4px;padding-right:4px}
+}
+
+/* Lịch: thẻ "Ca tiếp theo" bị ép dẹt ở cột phải */
+.cv-side{grid-auto-rows:max-content}
+/* Lịch: mốc giờ đầu và cuối bị cắt */
+.cv-tl span:first-of-type{transform:none;margin-left:4px}
+.cv-tl span:last-of-type{transform:translateX(-100%);margin-left:-4px}
+/* Lịch: biểu tượng ngôi sao đè chữ */
+.cv-st .cv-lb{padding-right:36px}
+/* Lịch: ô ngày quá hẹp ở 1024-1199px nên xếp cột phải xuống dưới */
+@media(min-width:1024px) and (max-width:1199px){
+  .cv-main{grid-template-columns:minmax(0,1fr)}
+  .cv-side{position:static;max-height:none;overflow:visible}
+}
+/* Lịch: máy tính bảng, bỏ giờ kết thúc trong ô để không cắt chữ */
+@media(min-width:701px) and (max-width:900px){
+  .cv-board:not(.wk) .cv-ev .l1 s,.cv-board:not(.wk) .cv-ev .l1 u{display:none}
+  .cv-board:not(.wk) .cv-d{gap:3px}
+  .cv-board:not(.wk) .cv-h{font-size:10px}
+}
+
+/* Thanh trên (máy tính): mất chấm đồng bộ và chữ báo lỗi / offline */
+.tabbar button.sync i{width:8px!important;height:8px!important;flex:none}
+.tabbar button.sync:not([data-s=ok]) span{display:inline!important}
+/* Sắp tới (điện thoại): ghi chú bị cắt ngang dòng, mã lớp và số HV bị che */
+@media(max-width:700px){
+  .up-rows .it-note{display:block;-webkit-line-clamp:unset;overflow:visible}
+  .up-rows .it-sub{white-space:normal;overflow-wrap:anywhere}
+}
+/* 320-400px: "24,00" bị gãy dòng, ô tìm ca quá hẹp */
+@media(max-width:400px){
+  .stat b{font-size:calc(24px*var(--fs,1));white-space:nowrap}
+  .tps-card .tools{flex-wrap:wrap}
+  .tps-card .tools .search{flex:1 1 100%}
+}
+/* Sắp tới (điện thoại): xếp lương trên nút check để tên cơ sở không bị bẻ từng chữ */
+@media(max-width:700px){
+  .up-rows .it{gap:10px;padding-right:12px}
+  .up-rows .it .it-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .up-mrow .brk-row b{white-space:nowrap}
+}

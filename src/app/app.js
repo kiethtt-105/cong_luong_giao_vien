@@ -879,9 +879,9 @@ function statsHtml(list) {
   return `<div class="stat-grid"><div class="stat"><span>Tổng số</span><b>${n}</b></div>`
     + `<div class="stat ok"><span>Checked</span><b>${ck.length}</b></div>`
     + `<div class="stat"><span>Unchecked</span><b>${n - ck.length}</b></div>`
-    + `<div class="stat dim"><span>Giờ đã check</span><b class="pri">${sumSt(ck).toFixed(1)}</b></div>`
+    + `<div class="stat dim"><span>Giờ đã check</span><b class="pri">${fmtSt(sumSt(ck))}</b></div>`
     + `<div class="stat sal"><span>Lương dự tính</span><button type="button" class="eye-b" data-act="sal" aria-label="${showSal ? 'Ẩn lương' : 'Xem lương'}">${ico(showSal ? 'eye' : 'eyeOff')}</button><b class="pri">${mny(sumSal(list))}</b></div></div>`
-    + `<div class="stat-sub"><div>Lớp học: <b>${cls}</b></div><div>Office hours (Makeup/Trial/Fixed): <b>${oh}</b></div><div>Tỷ lệ check: <b>${n ? (ck.length / n * 100).toFixed(1) : '0.0'}%</b></div></div>`;
+    + `<div class="stat-sub"><div>Lớp học: <b>${cls}</b></div><div>Office hours (Makeup/Trial/Fixed): <b>${oh}</b></div><div>Tỷ lệ check: <b>${n ? (ck.length / n * 100).toFixed(1).replace('.', ',') : '0,0'}%</b></div></div>`;
 }
 
 function fillList() {
