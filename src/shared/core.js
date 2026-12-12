@@ -576,7 +576,7 @@ function dockTools() {
   const bar = document.getElementById('tabbar'), ab = document.querySelector('#app .appbar'), app = document.getElementById('app');
   if (!bar || !ab || !app) return;
   const wide = matchMedia('(min-width:1024px)').matches;
-  [['sync', bar, ab], ['kbBtn', bar, ab], ['admBtn', bar, app]].forEach(([id, onWide, onNarrow]) => {
+  [['sync', bar, ab], ['fbFab', bar, ab], ['kbBtn', bar, ab], ['admBtn', bar, app]].forEach(([id, onWide, onNarrow]) => {
     const el = id === 'admBtn' ? document.querySelector('.adm-btn') : document.getElementById(id);
     const to = wide ? onWide : onNarrow;
     if (el && el.parentNode !== to) to.appendChild(el);
@@ -939,9 +939,10 @@ document.addEventListener('click', e => {
   const w = document.createElement('div');
   w.className = 'fbw';
   w.innerHTML = '<section class="fb-pop" id="fbPop" role="dialog" aria-label="Góp ý và đánh giá" hidden></section>'
-    + '<button type="button" class="fb-fab" id="fbFab" aria-label="Góp ý và đánh giá" aria-expanded="false">' + ico('chat') + '</button>';
+    + '<button type="button" class="icon-btn fb-top" id="fbFab" title="Góp ý" aria-label="Góp ý và đánh giá" aria-expanded="false">' + ico('chat') + '</button>';
   app.appendChild(w);
   const pop = w.querySelector('#fbPop'), fab = w.querySelector('#fbFab');
+  app.querySelector('.appbar').appendChild(fab); // nút nằm trên thanh trên, dockTools chuyển vị trí theo bề rộng
   function paint() {
     const stars = [1, 2, 3, 4, 5].map(n => '<button type="button" class="fb-star' + (st.stars >= n ? ' on' : '') + '" data-fb="star" data-n="' + n + '" aria-label="' + n + ' sao" aria-pressed="' + (st.stars >= n) + '"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC.star + '</svg></button>').join('');
     pop.innerHTML = '<div class="fb-head"><b>Góp ý và đánh giá</b><button type="button" class="icon-btn" data-fb="close" aria-label="Đóng">' + ico('close') + '</button></div>'
@@ -1001,5 +1002,5 @@ document.addEventListener('click', e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'fbText') { e.preventDefault(); send(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !document.querySelector('dialog[open]')) show(false); });
-  document.addEventListener('pointerdown', e => { if (st.open && !w.contains(e.target) && !e.target.closest('#toast')) show(false); });
+  document.addEventListener('pointerdown', e => { if (st.open && !w.contains(e.target) && !fab.contains(e.target) && !e.target.closest('#toast')) show(false); });
 })();

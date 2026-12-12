@@ -787,6 +787,7 @@ function fillNext() {
 }
 
 const kindOf = r => (['TA', 'LEC'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
+const kindVi = r => (kindOf(r) === 'CLASS' ? 'Lớp học' : 'Office hour');
 const roleOf = r => ({ FIXED: 'Fixed', MAKEUP: 'Makeup' }[String(r.type).toUpperCase()] || r.type);
 const ohOf = r => r.classCode || (String(r.type).toUpperCase() === 'FIXED' ? 'Trực trải nghiệm' : '—');
 const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('.', ',');
@@ -799,11 +800,11 @@ function tRow(r) {
   return `<tr class="rw${r.cancel ? ' is-cancel' : ''}${sel.has(r.id) ? ' picked' : ''}${isOpened(r) ? ' opened' : ''}" data-id="${esc(r.id)}">`
     + `<td class="c ic-c"><span class="pick-box" role="checkbox" aria-checked="${sel.has(r.id)}" aria-label="Chọn ca">${ico('check')}</span></td>`
     + `<td class="tm">${esc(r.start) || '—'} ${fmtFull(r.date)}${rsHtml(r.id)}</td>`
-    + `<td>${kindOf(r)}</td><td>${esc(roleOf(r))}</td>`
+    + `<td>${kindVi(r)}</td><td>${esc(roleOf(r))}</td>`
     + `<td>${esc(ohOf(r))}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : ''}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}</td>`
     + `<td>${esc(r.bu) || '—'}</td><td class="c">${r.cancel ? 0 : Number(r.students) || 0}</td><td class="c">${congOf(r)}</td>`
     + `<td class="sal">${mny(r.salary)}${warn}</td>`
-    + `<td class="c"><button type="button" class="st-pill ${r.check ? 'ok' : 'no'}" data-act="chk" aria-pressed="${r.check ? 'true' : 'false'}">${r.check ? 'Checked' : 'Unchecked'}</button>${r.cancel ? ' <span class="tag cancel">Cancel</span>' : ''}</td></tr>`;
+    + `<td class="c"><button type="button" class="st-pill ${r.check ? 'ok' : 'no'}" data-act="chk" aria-pressed="${r.check ? 'true' : 'false'}">${r.check ? 'Đã check' : 'Chưa check'}</button>${r.cancel ? ' <span class="tag cancel">Cancel</span>' : ''}</td></tr>`;
 }
 
 function showRowInfo(id) {
@@ -824,14 +825,14 @@ function showRowInfo(id) {
   const rowsInfo = [
     ['Ngày', fmtFull(r.date)],
     ['Giờ', [r.start, r.end].filter(Boolean).join(' – ') + (congOf(r) ? ' (' + congOf(r) + ' giờ)' : '')],
-    ['Loại', kindOf(r) + ' · ' + roleOf(r)],
+    ['Loại', kindVi(r) + ' · ' + roleOf(r)],
     ['Lớp / OH', ohOf(r)],
     ['Mã lớp', r.classCode],
     ['Ca / Shift', r.shift],
     ['Cơ sở', r.bu],
     ['Học viên', r.cancel ? '0 (đã cancel)' : String(Number(r.students) || 0)],
     ['Lương', '\u0000sal'],
-    ['Trạng thái', (r.check ? 'Checked' : 'Unchecked') + (r.cancel ? ' · Cancel' : '')],
+    ['Trạng thái', (r.check ? 'Đã check' : 'Chưa check') + (r.cancel ? ' · Cancel' : '')],
     ['Checkout / Passed', coStat(r)],
     ['Ghi chú', r.note]
   ].filter(x => x[1] && String(x[1]).trim());
@@ -856,9 +857,19 @@ function showRowInfo(id) {
 }
 
 let upOpen = false;
+// Màn hình hẹp: Tổng quan dùng cùng thẻ ca gom theo ngày như trang Sắp tới
+const narrowMq = matchMedia('(max-width:700px)');
+narrowMq.addEventListener('change', () => { if (cur === 'home') renderAll(); });
+function listHtml(list) {
+  if (!narrowMq.matches) return tableHtml(list);
+  const LIM = 300, by = {};
+  list.slice(0, LIM).forEach(r => (by[r.date] = by[r.date] || []).push(r));
+  return '<div class="up-days">' + Object.keys(by).map(d => upDayCard(d, by[d])).join('') + '</div>'
+    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca · thu hẹp bộ lọc để xem thêm.</p>` : '');
+}
 function tableHtml(list) {
   const LIM = 300;
-  return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Students</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
+  return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Học viên</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
     + list.slice(0, LIM).map(tRow).join('') + '</tbody></table>'
     + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
 }
@@ -869,19 +880,19 @@ function upHtml(up) {
   return `<div class="up-card${upOpen ? ' open' : ''}"><button type="button" class="up-h" data-act="upMore" aria-expanded="${upOpen}">`
     + `<span class="up-t">Ca sắp tới</span><span class="up-n">${up.length} ca</span>`
     + `<span class="up-s">Gần nhất: ${esc(f.start || '')} ${esc(fmtDate(f.date))}</span><b class="up-m">${mny(sumSal(live))}</b><i class="up-chev" aria-hidden="true"></i></button>`
-    + (upOpen ? `<div class="tps-scroll up-body">${tableHtml(up)}</div>` : '') + '</div>';
+    + (upOpen ? `<div class="tps-scroll up-body">${listHtml(up)}</div>` : '') + '</div>';
 }
 
 function statsHtml(list) {
   const ck = list.filter(r => r.check), n = list.length;
   const cls = new Set(list.map(r => r.classCode).filter(Boolean)).size;
   const oh = list.filter(r => kindOf(r) === 'OFFICE_HOURS').length;
-  return `<div class="stat-grid"><div class="stat"><span>Tổng số</span><b>${n}</b></div>`
-    + `<div class="stat ok"><span>Checked</span><b>${ck.length}</b></div>`
-    + `<div class="stat"><span>Unchecked</span><b>${n - ck.length}</b></div>`
+  return `<div class="stat-strip"><div class="stat-grid"><div class="stat"><span>Tổng số</span><b>${n}</b></div>`
+    + `<div class="stat ok"><span>Đã check</span><b>${ck.length}</b></div>`
+    + `<div class="stat"><span>Chưa check</span><b>${n - ck.length}</b></div>`
     + `<div class="stat dim"><span>Giờ đã check</span><b class="pri">${fmtSt(sumSt(ck))}</b></div>`
     + `<div class="stat sal"><span>Lương dự tính</span><button type="button" class="eye-b" data-act="sal" aria-label="${showSal ? 'Ẩn lương' : 'Xem lương'}">${ico(showSal ? 'eye' : 'eyeOff')}</button><b class="pri">${mny(sumSal(list))}</b></div></div>`
-    + `<div class="stat-sub"><div>Lớp học: <b>${cls}</b></div><div>Office hours (Makeup/Trial/Fixed): <b>${oh}</b></div><div>Tỷ lệ check: <b>${n ? (ck.length / n * 100).toFixed(1).replace('.', ',') : '0,0'}%</b></div></div>`;
+    + `<div class="stat-sub"><div>Lớp học: <b>${cls}</b></div><div>Office hour: <b>${oh}</b></div><div>Tỷ lệ check: <b>${n ? (ck.length / n * 100).toFixed(1).replace('.', ',') : '0,0'}%</b></div></div></div>`;
 }
 
 function fillList() {
@@ -894,7 +905,7 @@ function fillList() {
   const up = all.filter(r => r.date > t).sort((x, y) => x.date.localeCompare(y.date) || (x.start || '').localeCompare(y.start || ''));
   $('hStats').innerHTML = statsHtml(scope);
   if ($('hUp')) $('hUp').innerHTML = upHtml(up);
-  el.innerHTML = list.length ? tableHtml(list) : (up.length ? '<div class="empty"><b>Chưa có ca đã diễn ra</b></div>' : emptyHtml());
+  el.innerHTML = list.length ? listHtml(list) : (up.length ? '<div class="empty"><b>Chưa có ca đã diễn ra</b></div>' : emptyHtml());
 }
 
 function typeCard(list) {
@@ -1086,7 +1097,7 @@ function closeOpen() {
 
 function vHome() {
   const nm = cfg.hoTen || 'Giáo viên';
-  const seg = [['', 'All'], ['da', 'Checked'], ['chua', 'Unchecked']]
+  const seg = [['', 'Tất cả'], ['da', 'Đã check'], ['chua', 'Chưa check']]
     .map(([v, l]) => `<button type="button" class="${flt.st === v ? 'on' : ''}" data-act="fst" data-v="${v}">${l}</button>`).join('');
   const typeOpts = '<option value="">Tất cả dữ liệu</option>' + TYPES.map(t => `<option value="${esc(t)}"${flt.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const tab = (act, v, ic, label, on) => `<button type="button" class="ptab${on ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ico(ic)}${label}</button>`;
@@ -1279,7 +1290,7 @@ function vCal() {
 
 function upDayCard(d, list) {
   const dt = parseYmd(d), n = daysBetween(today(), d);
-  const rel = n === 1 ? 'Ngày mai' : 'Còn ' + n + ' ngày';
+  const rel = n === 0 ? 'Hôm nay' : n === 1 ? 'Ngày mai' : n === -1 ? 'Hôm qua' : n < 0 ? -n + ' ngày trước' : 'Còn ' + n + ' ngày';
   return `<section class="up-day"><div class="up-date"><small>${CV_WD[(dt.getDay() + 6) % 7]}</small><b>${pad(dt.getDate())}</b><em>Th ${dt.getMonth() + 1}</em><span>${rel}</span></div>`
     + `<div class="up-rows"><div class="up-sum"><b>${list.length} ca</b><span>${fmtSt(sumSt(list))} giờ</span><em>${mny(sumSal(list))}</em></div>${list.map(item).join('')}</div></section>`;
 }
@@ -1545,7 +1556,7 @@ function rcRowHtml(x) {
     const bd = b[k], ok = hit && !bd;
     return `<div class="rc-c${bd ? ' x' : ok ? ' ok' : ''} ${cls}"><span class="l">${label}${ok ? '<i class="ck" aria-label="Khớp">✓</i>' : ''}</span><b>${v}</b>${bd ? `<small>sổ: ${esc(altOf(x, k))}</small>${fix(k)}` : ''}</div>`;
   };
-  const pill = st => `<span class="st-pill ${st === 'checked' ? 'ok' : 'no'}">${st === 'checked' ? 'Checked' : 'Unchecked'}</span>`;
+  const pill = st => `<span class="st-pill ${st === 'checked' ? 'ok' : 'no'}">${st === 'checked' ? 'Đã check' : 'Chưa check'}</span>`;
   const st = h.tps || h.book;
   const stCell = `<div class="rc-c${b.tps ? ' x' : ''}"><span class="l">Trạng thái${h.tps ? '' : ' (sổ)'}</span><b>${st ? pill(st) : '—'}</b>${b.tps ? `<small>${rcNm()} chưa duyệt</small>` : ''}</div>`;
   const ops = [];
