@@ -574,37 +574,27 @@ const ACT = {
       if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message);
     }
   },
-  purge: async b => {
+  purge: b => {
     const r = (trashList || []).find(x => x.id === b.dataset.id);
     if (!r) return;
     if (!navigator.onLine) return toast('Đang offline');
-    if (!(await showConfirm('Xóa vĩnh viễn ca ngày ' + fmtFull(r.date) + '? Không thể khôi phục lại.', 'Xóa vĩnh viễn'))) return;
-    b.disabled = true;
-    try {
+    morphConfirm(b, { prompt: 'Xóa vĩnh viễn?', onConfirm: async () => {
       await Api.purgeShifts([r.id]);
       trashList = trashList.filter(x => x.id !== r.id);
       render();
       toast('Đã xóa vĩnh viễn ca ' + fmtFull(r.date));
-    } catch (e) {
-      b.disabled = false;
-      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message);
-    }
+    } });
   },
-  emptyTrash: async b => {
+  emptyTrash: b => {
     const n = (trashList || []).length;
     if (!n) return;
     if (!navigator.onLine) return toast('Đang offline');
-    if (!(await showConfirm('Xóa vĩnh viễn toàn bộ ' + n + ' ca trong thùng rác? Không thể khôi phục lại.', 'Dọn sạch thùng rác'))) return;
-    b.disabled = true;
-    try {
+    morphConfirm(b, { prompt: 'Xóa vĩnh viễn ' + n + ' ca?', confirmLabel: 'Dọn sạch', onConfirm: async () => {
       await Api.emptyTrash();
       trashList = [];
       render();
       toast('Đã dọn sạch thùng rác');
-    } catch (e) {
-      b.disabled = false;
-      if (e.code !== 'SESSION_EXPIRED') toast('Lỗi: ' + e.message);
-    }
+    } });
   },
   savePass: async b => {
     const o = $('pwOld').value.trim(), n = $('pwNew').value.trim(), n2 = $('pwNew2').value.trim();

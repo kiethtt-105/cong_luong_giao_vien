@@ -1075,3 +1075,60 @@ document.addEventListener('click', e => {
     raf = requestAnimationFrame(step);
   }).observe(view, { childList: true, subtree: true });
 })();
+// Xác nhận tại chỗ: nút biến thành câu hỏi + Hủy/Đồng ý (chuyển thể từ component ConfirmMorph)
+function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
+  if (btn.hidden) return;
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const box = document.createElement('span');
+  box.className = 'cm';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', prompt);
+  box.tabIndex = -1;
+  const from = btn.offsetWidth, askedAt = performance.now();
+  let timer = 0, busy = false;
+  const close = () => {
+    clearTimeout(timer);
+    document.removeEventListener('pointerdown', outside, true);
+    const had = box.contains(document.activeElement);
+    box.remove();
+    btn.hidden = false;
+    if (had) btn.focus({ preventScroll: true });
+  };
+  const outside = e => { if (!busy && !box.contains(e.target)) close(); };
+  const arm = () => { clearTimeout(timer); timer = setTimeout(close, 6000); };
+  const face = (text, buttons) => {
+    box.innerHTML = '<span class="cm-t" role="status"></span>';
+    box.firstChild.textContent = text;
+    buttons.forEach(([label, cls, fn]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn sm ' + cls;
+      b.textContent = label;
+      b.onclick = e => { e.preventDefault(); e.stopPropagation(); fn(); };
+      box.appendChild(b);
+    });
+    const main = box.querySelector('button:last-of-type');
+    if (main) main.focus({ preventScroll: true }); else box.focus({ preventScroll: true });
+  };
+  const run = async () => {
+    // Bấm quá sát lúc mở là dư âm của cú bấm đầu, không tính là đồng ý
+    if (busy || performance.now() - askedAt < 280) return;
+    busy = true;
+    clearTimeout(timer);
+    face('Đang xóa…', []);
+    try { await onConfirm(); close(); }
+    catch (e) {
+      busy = false;
+      face(e.message || 'Không xóa được', [['Đóng', 'ghost', close], ['Thử lại', '', run]]);
+    }
+  };
+  box.onkeydown = e => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); close(); } };
+  box.onpointerenter = () => clearTimeout(timer);
+  box.onpointerleave = () => { if (!busy) arm(); };
+  btn.after(box);
+  btn.hidden = true;
+  face(prompt, [['Hủy', 'ghost', close], [confirmLabel, 'danger', run]]);
+  if (!reduced) box.animate([{ maxWidth: from + 'px', opacity: .4 }, { maxWidth: box.offsetWidth + 'px', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+  document.addEventListener('pointerdown', outside, true);
+  arm();
+}

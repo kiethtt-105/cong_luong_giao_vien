@@ -2718,12 +2718,13 @@ $('f').addEventListener('keydown', e => {
 });
 $('fNext').onclick = () => guardSave(true);
 $('fDup').onclick = dupForm;
-$('fDel').onclick = async () => {
+$('fDel').onclick = () => {
   const r = editId && findRow(editId);
   if (!r) return;
-  $('dlg').close();
-  deleteRows([r]);
+  morphConfirm($('fDel'), { prompt: 'Xóa ca này?', onConfirm: () => { $('dlg').close(); deleteRows([r]); } });
 };
+// Đóng form khi đang hỏi thì trả nút Xóa về như cũ
+$('dlg').addEventListener('close', () => { const c = $('dlg').querySelector('.cm'); if (c) { c.previousElementSibling.hidden = false; c.remove(); } });
 $('dupForm').addEventListener('submit', e => {
   e.preventDefault();
   const list = [...sel].map(findRow).filter(Boolean).sort(byDateAsc);
