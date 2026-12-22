@@ -11,10 +11,10 @@ const NAV_KEY = uk('gv_nav');
 // Lịch sử thao tác: lưu trên thiết bị này, giữ 200 mục mới nhất
 const LOG_KEY = uk('gv_log_v1');
 const readLog = () => { try { const a = JSON.parse(lsGet(LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
-function addLog(act, list) {
+function addLog(act, list, ch) {
   if (!list.length) return;
   const r = list[0];
-  lsSet(LOG_KEY, JSON.stringify([{ t: Date.now(), act, n: list.length, d: r.date, s: r.start, c: r.classCode || r.type || '' }, ...readLog()].slice(0, 200)));
+  lsSet(LOG_KEY, JSON.stringify([{ t: Date.now(), act, n: list.length, d: r.date, s: r.start, c: r.classCode || r.type || '', ch }, ...readLog()].slice(0, 200)));
 }
 const SAL_KEY = 'gv_sal';
 

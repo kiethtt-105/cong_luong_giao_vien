@@ -244,14 +244,24 @@ function menuHtml(active) {
 
 const vKeys = () => keysCard();
 
+let logF = '';
+const LOG_CATS = [['', 'Tất cả'], ['Thêm', 'Thêm ca'], ['Sửa', 'Sửa ca'], ['Check', 'Check'], ['Xóa', 'Xóa']];
+const logCat = x => (x.act === 'Bỏ check' ? 'Check' : x.act);
 function vLog() {
   const log = readLog();
   const two = n => String(n).padStart(2, '0');
-  const when = t => { const d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ' ' + two(d.getDate()) + '/' + two(d.getMonth() + 1); };
-  const items = log.map(x => `<div class="rc-item"><div class="top"><span>${esc(x.act)} ${x.n > 1 ? x.n + ' ca' : 'ca'}</span><span class="badge">${when(x.t)}</span></div>`
-    + `<div class="why">${x.n > 1 ? 'Gồm ca ' : 'Ca '}${esc(x.s || '')} ngày ${esc(String(x.d || '').split('-').reverse().join('/'))} · ${esc(x.c)}</div></div>`).join('');
-  return `<div class="card"><div class="head"><h3>Lịch sử thao tác</h3><span class="rk">${log.length} mục</span></div>`
-    + '<p class="hint">Thêm, sửa, check và xóa ca trên thiết bị này. Giữ 200 mục mới nhất.</p>'
+  const dmy = s => String(s || '').split('-').reverse().join('/');
+  const chips = LOG_CATS.map(([v, l]) => `<button type="button" class="chip${logF === v ? ' on' : ''}" data-act="logF" data-v="${v}">${l} · ${log.filter(x => !v || logCat(x) === v).length}</button>`).join('');
+  let day = '';
+  const items = log.filter(x => !logF || logCat(x) === logF).map(x => {
+    const t = new Date(x.t), d = two(t.getDate()) + '/' + two(t.getMonth() + 1) + '/' + t.getFullYear();
+    const head = d === day ? '' : `<div class="up-m">${d}</div>`;
+    day = d;
+    const ch = (x.ch || []).map(([l, a, b]) => `<div class="why">${esc(l)}: ${esc((l === 'Ngày' ? dmy(a) : a) || '(trống)')} → <b>${esc((l === 'Ngày' ? dmy(b) : b) || '(trống)')}</b></div>`).join('');
+    return head + `<div class="rc-item"><div class="top"><span>${esc(x.act)} ${x.n > 1 ? x.n + ' ca' : 'ca'}</span><span class="badge">${two(t.getHours())}:${two(t.getMinutes())}</span></div>`
+      + `<div class="why">${x.n > 1 ? 'Gồm ca ' : 'Ca '}${esc(x.s || '')} ngày ${esc(dmy(x.d))} · ${esc(x.c)}</div>${ch}</div>`;
+  }).join('');
+  return `<div class="card"><div class="head"><h3>Lịch sử thao tác</h3></div><div class="chips">${chips}</div>`
     + (items || '<p class="hint">Chưa có thao tác nào.</p>') + '</div>';
 }
 
@@ -506,6 +516,7 @@ const ACT = {
     location.replace('login.html?r=out');
   }),
   logout,
+  logF: b => { logF = b.dataset.v; render(); },
   trashReload: () => { trashList = null; trashErr = ''; render(); },
   restore: async b => {
     const r = (trashList || []).find(x => x.id === b.dataset.id);
