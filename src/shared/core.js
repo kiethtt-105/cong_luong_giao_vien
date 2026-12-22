@@ -1004,3 +1004,73 @@ document.addEventListener('click', e => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !document.querySelector('dialog[open]')) show(false); });
   document.addEventListener('pointerdown', e => { if (st.open && !w.contains(e.target) && !fab.contains(e.target) && !e.target.closest('#toast')) show(false); });
 })();
+/* ===== Hiệu ứng thêm: vuốt trên ca, số tiền chạy. Xóa từ đây đến cuối file để tắt ===== */
+(() => {
+  // Vuốt phải: check / bỏ check. Vuốt trái: mở ca để sửa. Không xóa gì bằng cử chỉ.
+  let s = null, swiped = 0;
+  const reset = () => {
+    if (!s) return;
+    s.el.style.transition = 'translate .3s cubic-bezier(.34,1.4,.64,1)';
+    s.el.style.translate = '';
+    delete s.el.dataset.swipe;
+    s = null;
+  };
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('#view .it[data-id]');
+    const bar = document.getElementById('selBar');
+    if (!el || e.pointerType === 'mouse' || (bar && !bar.hidden) || e.target.closest('a,button')) return;
+    s = { el, x: e.clientX, y: e.clientY, dx: 0, on: false };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!s) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > 10) { s = null; return; }
+      if (Math.abs(dx) < 12) return;
+      s.on = true;
+      if (typeof lpT !== 'undefined') clearTimeout(lpT); // đang vuốt thì không kích hoạt nhấn giữ
+      s.el.style.transition = 'none';
+    }
+    s.dx = Math.max(-96, Math.min(96, dx));
+    s.el.style.translate = s.dx + 'px 0';
+    s.el.dataset.swipe = Math.abs(s.dx) < 70 ? '' : s.dx > 0 ? 'chk' : 'edit';
+  });
+  document.addEventListener('pointerup', () => {
+    if (!s || !s.on) { s = null; return; }
+    const { el, dx } = s;
+    reset();
+    swiped = Date.now();
+    if (dx >= 70) { const b = el.querySelector('[data-act="chk"]'); if (b) b.click(); }
+    else if (dx <= -70) { swiped = 0; el.click(); swiped = Date.now(); }
+    if (Math.abs(dx) >= 70 && navigator.vibrate) navigator.vibrate(12);
+  });
+  document.addEventListener('pointercancel', reset);
+  // Chặn cú chạm thật phát sinh ngay sau khi vuốt
+  document.addEventListener('click', e => {
+    if (e.isTrusted && Date.now() - swiped < 350) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
+  // Số tổng lương chạy từ giá trị cũ tới giá trị mới (bỏ qua khi đang ẩn lương)
+  const view = document.getElementById('view');
+  if (!view || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let last = null, raf = 0;
+  new MutationObserver(() => {
+    const el = view.querySelector('.hero .amt');
+    if (!el || el.children.length || el.dataset.run) return;
+    const text = el.textContent, m = text.match(/\d[\d.]*/);
+    if (!m) { last = null; return; }
+    const to = Number(m[0].replace(/\./g, '')), from = last;
+    last = to;
+    if (from === null || from === to) return;
+    cancelAnimationFrame(raf);
+    el.dataset.run = '1';
+    const t0 = performance.now();
+    const step = t => {
+      const p = Math.min(1, (t - t0) / 500), v = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+      el.textContent = p < 1 ? text.replace(m[0], v.toLocaleString('vi-VN')) : text;
+      if (p < 1) raf = requestAnimationFrame(step);
+      else setTimeout(() => delete el.dataset.run);
+    };
+    raf = requestAnimationFrame(step);
+  }).observe(view, { childList: true, subtree: true });
+})();
