@@ -447,6 +447,15 @@ function dropLocal(ids) {
 function commitRows(list, msg) {
   list.forEach(r => { delete rej[r.id]; });
   saveFlags();
+  // So với bản cũ (trước khi ghi đè) để biết là thêm, sửa hay check
+  const by = {};
+  list.forEach(r => {
+    const old = findRow(r.id);
+    const onlyChk = old && old.check !== r.check && JSON.stringify(wire({ ...old, check: r.check })) === JSON.stringify(wire(r));
+    const act = !old ? 'Thêm' : onlyChk ? (r.check ? 'Check' : 'Bỏ check') : 'Sửa';
+    (by[act] = by[act] || []).push(r);
+  });
+  Object.keys(by).forEach(act => addLog(act, by[act]));
   putLocal(list);
   chunk(list, 100).forEach(c => enqueue({ k: 'save', rows: c.map(wire) }));
   saveCache();
@@ -484,6 +493,7 @@ function deleteRows(list) {
       renderAll();
     },
     onEnd: () => {
+      addLog('Xóa', list);
       ids.forEach(id => hiding.delete(id));
       chunk(ids, 100).forEach(c => enqueue({ k: 'remove', ids: c }));
       pdelDone(ids);

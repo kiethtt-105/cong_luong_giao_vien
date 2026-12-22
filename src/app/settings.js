@@ -1,5 +1,5 @@
 let cur = 'set', rows = [], ranks = [], savedAt = 0;
-const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', keys: 'Phím tắt' };
+const TITLES = { set: 'Cài đặt', dev: 'Thiết bị đăng nhập', mfa: 'Bảo mật 2 lớp', trash: 'Thùng rác', pass: 'Đổi mật khẩu', email: 'Xác thực email', keys: 'Phím tắt', log: 'Lịch sử thao tác' };
 const isWide = () => window.matchMedia('(min-width:1024px)').matches;
 
 let mfa = null, mfaErr = '', mfaSetup = null, mfaCodes = null, mfaPwVal = '';
@@ -238,18 +238,29 @@ function menuHtml(active) {
   const em = emailSt ? (emailSt.verified ? ['Đã xong', true] : ['Nên làm', false]) : ['', false];
   return grp('Tài khoản', row('go', 'pass', 'lock', 'Đổi mật khẩu'))
     + grp('Bảo mật', row('go', 'mfa', 'check', 'Bảo mật 2 lớp', { badge: st[1] ? 'Đã bật' : st[0], ok: st[1] }) + row('go', 'dev', 'screen', 'Thiết bị đăng nhập', { badge: devList ? String(devList.length) : '' }))
-    + grp('Hỗ trợ', row('go', 'trash', 'trash', 'Thùng rác'))
+    + grp('Hỗ trợ', row('go', 'log', 'list', 'Lịch sử thao tác') + row('go', 'trash', 'trash', 'Thùng rác'))
     + `<div class="menu">${row('logout', '', 'out', 'Đăng xuất', { cls: 'out' })}</div>`;
 }
 
 const vKeys = () => keysCard();
+
+function vLog() {
+  const log = readLog();
+  const two = n => String(n).padStart(2, '0');
+  const when = t => { const d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ' ' + two(d.getDate()) + '/' + two(d.getMonth() + 1); };
+  const items = log.map(x => `<div class="rc-item"><div class="top"><span>${esc(x.act)} ${x.n > 1 ? x.n + ' ca' : 'ca'}</span><span class="badge">${when(x.t)}</span></div>`
+    + `<div class="why">${x.n > 1 ? 'Gồm ca ' : 'Ca '}${esc(x.s || '')} ngày ${esc(String(x.d || '').split('-').reverse().join('/'))} · ${esc(x.c)}</div></div>`).join('');
+  return `<div class="card"><div class="head"><h3>Lịch sử thao tác</h3><span class="rk">${log.length} mục</span></div>`
+    + '<p class="hint">Thêm, sửa, check và xóa ca trên thiết bị này. Giữ 200 mục mới nhất.</p>'
+    + (items || '<p class="hint">Chưa có thao tác nào.</p>') + '</div>';
+}
 
 function vSet() {
   return profileCard() + overviewCard() + menuHtml('');
 }
 
 function vWide() {
-  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, dev: vDev, trash: vTrash, keys: vKeys })[cur]()}</div>`;
+  return profileCard() + `<div class="set-nav">${menuHtml(cur)}</div><div class="set-pane${cur === 'mfa' && mfa && !mfaErr ? ' cols' : ''}">${({ mfa: vMfa, pass: vPass, email: vEmail, dev: vDev, trash: vTrash, log: vLog, keys: vKeys })[cur]()}</div>`;
 }
 
 function vPass() {
@@ -353,7 +364,7 @@ function render(top = false) {
   Dd.close();
   if (isWide() && cur === 'set') cur = 'mfa';
   renderChrome();
-  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, pass: vPass, email: vEmail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
+  $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, log: vLog, pass: vPass, email: vEmail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
   if (cur === 'mfa') afterMfa();
   if (cur === 'email' && emailSt === null && !emailBusy && !emailErr) loadEmail();
