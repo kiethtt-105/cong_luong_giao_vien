@@ -1208,6 +1208,43 @@ function calBreak(list) {
   return `<section class="cv-brs">${table('Theo cơ sở', 'bu')}${table('Theo loại trực', 'type')}</section>`;
 }
 
+// Chế độ Tuần: trục giờ bên trái, mỗi ngày một cột, ca cao theo thời lượng
+function cvWeekGrid(ws0, list, t) {
+  const HH = 52, days = CV_WD.map((_, i) => addDays(ws0, i));
+  const ok = r => r.start && r.end && r.end > r.start;
+  let from = 8, to = 21;
+  list.filter(ok).forEach(r => { from = Math.min(from, Math.floor(toMin(r.start) / 60)); to = Math.max(to, Math.ceil(toMin(r.end) / 60)); });
+  const y = m => (m - from * 60) / 60 * HH;
+  const head = days.map((d, i) => `<button type="button" class="tg-d${d === t ? ' today' : ''}${d === calSel ? ' sel' : ''}" data-act="calDay" data-d="${d}"><small>${CV_WD[i]}</small><b>${Number(d.slice(8))}</b></button>`).join('');
+  const hours = Array.from({ length: to - from }, (_, i) => `<span style="top:${i * HH}px">${from + i}:00</span>`).join('');
+  const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  const cols = days.map(d => {
+    const day = list.filter(r => r.date === d && ok(r)).sort(byDateAsc), cf = clashIds(day);
+    // Ca chồng giờ được chia làn để không che nhau
+    const lanes = [], lane = new Map();
+    let group = [], end = '';
+    const width = new Map();
+    const close = () => { group.forEach(r => width.set(r, lanes.length)); group = []; lanes.length = 0; };
+    day.forEach(r => {
+      if (group.length && r.start >= end) close();
+      let k = lanes.findIndex(e => e <= r.start);
+      if (k < 0) k = lanes.length;
+      lanes[k] = r.end; lane.set(r, k); group.push(r);
+      if (group.length === 1 || r.end > end) end = r.end;
+    });
+    close();
+    const evs = day.map(r => {
+      const w = 100 / width.get(r);
+      const cls = 'tg-ev' + (r.cancel ? ' x' : '') + (r.check ? ' ck' : '') + (cf.has(r.id) ? ' cf' : '');
+      return `<button type="button" class="${cls}" data-act="calEv" data-id="${esc(r.id)}" title="${esc(calEvTip(r))}" style="--th:${hue(r.type)};top:${y(toMin(r.start))}px;height:${Math.max(24, y(toMin(r.end)) - y(toMin(r.start)) - 2)}px;left:${lane.get(r) * w}%;width:${w}%">`
+        + `<b>${esc(r.classCode || r.type)}${r.check ? ' ✓' : ''}</b><span>${esc(r.start)}–${esc(r.end)}</span><span>${esc([r.type, r.bu].filter(Boolean).join(' · '))}</span></button>`;
+    }).join('');
+    const line = d === t && nm >= from * 60 && nm <= to * 60 ? `<i class="tg-now" style="top:${y(nm)}px"></i>` : '';
+    return `<div class="tg-col${d === t ? ' today' : ''}">${evs}${line}</div>`;
+  }).join('');
+  return `<div class="tg-scroll"><div class="tg-in"><div class="tg-head"><span></span>${head}</div><div class="tg-body" style="height:${(to - from) * HH}px;--hh:${HH}px"><div class="tg-hours">${hours}</div>${cols}</div></div></div>`;
+}
+
 function vCal() {
   if (!calSel.startsWith(month)) calSel = today().startsWith(month) ? today() : month + '-01';
   const t = today(), wk = calView === 'week';
@@ -1298,7 +1335,7 @@ function vCal() {
     + `<div class="cv-top">${periodBar(label)}<div class="seg cv-seg">${seg}</div></div>`
     + stats + legend
     + '<div class="cv-main">'
-    + `<section class="cv-board${wk ? ' wk' : ''}${anim ? ' anim' : ''}" style="--cv-rows:${rowsN};--dx:${dir * 18}px"><div class="cv-wd">${CV_WD.map(x => `<span>${x}</span>`).join('')}${wk ? '' : '<span class="cv-wkh">Tuần</span>'}</div><div class="cv-grid">${cells}</div></section>`
+    + (wk ? `<section class="cv-board tg${anim ? ' anim' : ''}" style="--dx:${dir * 18}px">${cvWeekGrid(ws0, ftype(wkRows), t)}</section>` : `<section class="cv-board${anim ? ' anim' : ''}" style="--cv-rows:${rowsN};--dx:${dir * 18}px"><div class="cv-wd">${CV_WD.map(x => `<span>${x}</span>`).join('')}<span class="cv-wkh">Tuần</span></div><div class="cv-grid">${cells}</div></section>`)
     + side + '</div></div>';
 }
 
@@ -2404,6 +2441,7 @@ const ACT = {
   selDel: bulkDelete,
   selDone: () => { endSel(); renderAll(); },
   selAll: () => KEY_ACT.all(),
+  calEv: b => showRowInfo(b.dataset.id),
   calDay: b => { calSel = b.dataset.d; month = calSel.slice(0, 7); renderAll(); },
   calType: b => { calType = calType === b.dataset.v ? '' : b.dataset.v; renderAll(); },
   calView: b => { calView = b.dataset.v === 'week' ? 'week' : 'month'; renderAll(); },
