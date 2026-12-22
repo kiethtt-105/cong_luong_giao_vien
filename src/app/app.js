@@ -1603,12 +1603,20 @@ function fillRc() {
     + `<div class="rc-list">${list.map(rcRowHtml).join('') || '<p class="rc-empty">Không có dòng nào</p>'}</div></section>`;
 }
 
+const rcGuide = () => '<div class="rc-guide"><p class="rc-lead">So các ca trong sổ với <b>bảng TPS</b> hoặc <b>mail lương của HR</b>. Nguồn dữ liệu được tự nhận dạng.</p>'
+  + '<ol class="rc-steps"><li>Mở TPS hoặc mail HR, <b>bôi đen cả bảng</b> rồi sao chép.</li><li>Bấm <b>Dán từ clipboard</b>, hoặc dán vào ô bên dưới.</li><li>Bấm <b>So sánh &amp; check</b> để xem ca khớp, ca lệch và ca thiếu.</li></ol>'
+  + '<div class="rc-sample"><table><thead><tr>' + ['Thời gian', 'Loại', 'Vai trò', 'Lớp/OH', 'Cơ sở', 'Số HV', 'Công', 'Trạng thái', 'Lương'].map(x => '<th>' + x + '</th>').join('') + '</tr></thead>'
+  + '<tbody><tr>' + ['10:00 26/12/2026', 'CLASS', 'TA', 'TK-ROB-PREB42', '01TK', '11', '2', 'Đã xác nhận', '105.000 đ'].map(x => '<td>' + x + '</td>').join('') + '</tr></tbody></table>'
+  + '<span class="rc-sample-tag">Ví dụ một dòng TPS</span></div></div>';
+
 function vRecon() {
   if (!rcRestored) { rcRestored = true; if (!hrText) { try { hrText = sessionStorage.getItem(RC_KEY) || ''; } catch {} if (hrText) rcRead(); } }
   const folded = rcTps.length && !rcEdit;
   return '<div class="tps"><div class="rc-grid">'
     + `<section class="card">`
-    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu">${esc(hrText)}</textarea></label>`
+    + '<div class="head"><h3>Đối soát lương</h3></div>'
+    + (folded ? '' : rcGuide())
+    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu" placeholder="Dán bảng TPS hoặc mail HR vào đây (Ctrl+V)">${esc(hrText)}</textarea></label>`
     + (folded ? `<div class="rc-fold"><span>Đã đọc <b>${rcTps.length}</b> dòng từ ${rcNm()}</span><button type="button" class="btn sm" data-act="rcEdit">Xem/sửa văn bản</button><button type="button" class="btn sm" data-act="rcClear">Dán lại</button></div>` : '')
     + `<div class="rc-actions"><button type="button" class="btn lg" data-act="rcPaste">Dán từ clipboard</button><button type="button" class="btn primary lg" data-act="rcRun">So sánh &amp; check</button>${rcOkIds().length ? `<button type="button" class="btn lg" data-act="rcCheck">Check ${rcOkIds().length} ca khớp</button>` : ''}</div></section>`
     + '</div><div id="rcOut"></div></div>';
