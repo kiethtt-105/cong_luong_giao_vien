@@ -587,7 +587,7 @@ let rcRestored = false;
 let hrText = '', rcTps = [], rcFilter = '', rcResult = [], lastViewKey = '', lpT = 0, lpFired = false, booting = false;
 const skBlock = (h, w = '100%') => `<div class="sk" style="height:${h}px;width:${w}"></div>`;
 const skeleton = () => '<div class="col-a">' + skBlock(40) + skBlock(138) + skBlock(76) + '</div><div class="col-b">' + skBlock(38) + '<div class="sk-list">' + Array.from({ length: 6 }, () => skBlock(56)).join('') + '</div></div>';
-const TITLES = { home: 'Tổng quan', cal: 'Lịch', up: 'Sắp tới', recon: 'Đối soát', profile: 'Hồ sơ & Rank' };
+const TITLES = { home: 'Tổng quan', cal: 'Lịch', recon: 'Đối soát', profile: 'Hồ sơ & Rank' };
 const SUB = {};
 (function restoreNav() {
   try {
@@ -611,7 +611,7 @@ const bootAdd = () => {
   if (findOnBoot) { findOnBoot = false; setTimeout(() => { const q = $('q'); if (q) { q.focus(); q.select(); } }, 150); }
 };
 (function hashNav() {
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1) === 'up' ? 'cal' : location.hash.slice(1);
   if (Object.hasOwn(TITLES, h)) {
     cur = h;
     history.replaceState(null, '', location.pathname + location.search);
@@ -627,8 +627,8 @@ const bootAdd = () => {
   const pg = document.body.dataset.page;
   if (pg && Object.hasOwn(TITLES, pg)) cur = pg;
 })();
-const SPA_TABS = ['home', 'cal', 'up', 'recon', 'profile'];
-const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', up: 'Sắp tới · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên' };
+const SPA_TABS = ['home', 'cal', 'recon', 'profile'];
+const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên' };
 const goPage = tab => {
   if (SPA_TABS.includes(tab)) { if (tab !== cur) go(tab); return; }
   saveNav();
@@ -857,7 +857,7 @@ function showRowInfo(id) {
 }
 
 let upOpen = false;
-// Màn hình hẹp: Tổng quan dùng cùng thẻ ca gom theo ngày như trang Sắp tới
+// Màn hình hẹp: Tổng quan dùng cùng thẻ ca gom theo ngày 
 const narrowMq = matchMedia('(max-width:700px)');
 narrowMq.addEventListener('change', () => { if (cur === 'home') renderAll(); });
 function listHtml(list) {
@@ -1309,22 +1309,6 @@ function upDayCard(d, list) {
     + `<div class="up-rows"><div class="up-sum"><b>${list.length} ca</b><span>${fmtSt(sumSt(list))} giờ</span><em>${mny(sumSal(list))}</em></div>${list.map(item).join('')}</div></section>`;
 }
 
-function vUp() {
-  const list = rows.filter(r => r.date > today()).sort(byDateAsc);
-  if (!list.length) return '<div class="empty"><b>Chưa có ca sắp tới</b><button type="button" class="btn primary" data-act="add">Thêm ca</button></div>';
-  const groups = {};
-  list.forEach(r => (groups[r.date.slice(0, 7)] = groups[r.date.slice(0, 7)] || []).push(r));
-  const keys = Object.keys(groups);
-  const sum = `<section class="hero"><span class="lb">Dự kiến sắp tới</span><b class="amt">${mny(sumSal(list))}</b><div class="mini"><span><b>${list.length}</b>ca</span><span><b>${fmtSt(sumSt(list))}</b>giờ</span><span><b>${keys.length}</b>tháng</span></div></section>`;
-  const maxN = Math.max(...keys.map(k => groups[k].length));
-  const brk = `<section class="card"><div class="head"><h3>Theo tháng</h3></div>${keys.map(k => `<div class="up-mrow"><div class="brk-row"><span>${monthLabel(k)}</span><span class="muted">${groups[k].length} ca · ${fmtSt(sumSt(groups[k]))} giờ</span><b>${mny(sumSal(groups[k]))}</b></div><div class="brk-bar"><i style="width:${Math.round(groups[k].length / maxN * 100)}%"></i></div></div>`).join('')}</section>`;
-  const byDay = l => { const by = {}; l.forEach(r => (by[r.date] = by[r.date] || []).push(r)); return by; };
-  return '<div class="col-a">' + sum + brk + '</div><div class="col-b">' + keys.map(k => {
-    const by = byDay(groups[k]);
-    return `<div class="up-m">${monthLabel(k)}<em>${groups[k].length} ca · ${fmtSt(sumSt(groups[k]))} giờ</em></div><div class="up-days">${Object.keys(by).sort().map(d => upDayCard(d, by[d])).join('')}</div>`;
-  }).join('') + '</div>';
-}
-
 function vProfile() { return vProfileBody(); }
 function vProfileBody() {
   const t = today(), now = rankAt(t), h = parseHist();
@@ -1635,10 +1619,7 @@ function renderChrome() {
   $('back').hidden = !SUB[cur];
   const hl = SUB[cur] || cur;
   document.querySelectorAll('#tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === hl));
-  const up = rows.filter(r => r.date > today()).length;
-  $('upN').hidden = !up;
-  $('upN').textContent = up > 99 ? '99+' : up;
-  const canSel = ['home', 'cal', 'up'].includes(cur);
+  const canSel = ['home', 'cal'].includes(cur);
   const selOn = selMode && canSel;
   $('selBar').hidden = !selOn;
   if (selOn) {
@@ -1662,11 +1643,11 @@ function renderView() {
   }
   const y = window.scrollY;
   const lt = $('hList') ? $('hList').scrollTop : 0;
-  if (booting && !rows.length && ['home', 'cal', 'up'].includes(cur)) { v.innerHTML = skeleton(); return; }
+  if (booting && !rows.length && ['home', 'cal'].includes(cur)) { v.innerHTML = skeleton(); return; }
   Dd.close();
   Pk.close();
   if (cur !== 'profile') { pfUntil = 0; pfShow = false; }
-  v.innerHTML = ({ home: vHome, cal: vCal, up: vUp, recon: vRecon, profile: vProfile })[cur]();
+  v.innerHTML = ({ home: vHome, cal: vCal, recon: vRecon, profile: vProfile })[cur]();
   Pk.init(v);
   if (cur === 'profile') syncCfgBtn();
   if (cur === 'home') {
@@ -1697,7 +1678,7 @@ function go(v, opts = {}) {
   const was = cur;
   cur = v;
   if (SUB[v] && !opts.pop && was !== v) history.pushState({ v }, '');
-  if (!['home', 'cal', 'up'].includes(v)) { selMode = false; sel.clear(); }
+  if (!['home', 'cal'].includes(v)) { selMode = false; sel.clear(); }
   const ae = document.activeElement;
   if (ae && ae.blur) ae.blur();
   if (was !== v && SPA_TABS.includes(v)) {
@@ -2513,12 +2494,12 @@ const ACT = {
   goProfile: () => goPage('profile'),
   sal: toggleSal
 };
-const inList = () => ['home', 'cal', 'up'].includes(cur);
+const inList = () => ['home', 'cal'].includes(cur);
 const needSel = fn => () => { if (inList() && sel.size) fn(); else toast('Chọn ca trước (phím ' + keyOf('all') + ' để chọn tất cả)'); };
 const KEY_ACT = {
   home: () => goPage('home'),
   cal: () => goPage('cal'),
-  up: () => goPage('up'),
+
   profile: () => goPage('profile'),
   recon: () => goPage('recon'),
   set: () => goPage('set'),

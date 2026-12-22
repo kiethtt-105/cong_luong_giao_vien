@@ -345,9 +345,6 @@ function renderChrome() {
   $('abTitle').textContent = isWide() ? TITLES.set : TITLES[cur];
   $('back').hidden = cur === 'set' || isWide();
   document.querySelectorAll('#tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === 'set'));
-  const up = rows.filter(r => r.date > today()).length;
-  $('upN').hidden = !up;
-  $('upN').textContent = up > 99 ? '99+' : up;
   paintSync();
 }
 
@@ -581,7 +578,7 @@ const ACT = {
   }
 };
 
-const NAV_TABS = ['home', 'cal', 'up', 'profile', 'recon'];
+const NAV_TABS = ['home', 'cal', 'profile', 'recon'];
 const KEY_ACT = Object.fromEntries(NAV_TABS.map(t => [t, () => { navTo(PAGE[t]); }]));
 KEY_ACT.add = () => navTo('index.html#add');
 KEY_ACT.home = () => navTo(PAGE.home);

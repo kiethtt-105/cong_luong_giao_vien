@@ -768,10 +768,10 @@ input[type=range]:focus{box-shadow:none}
 .tab-x{display:none!important}
 @media(min-width:640px){
   .tab-x{display:flex!important}
-  .tabbar{grid-template-columns:repeat(7,1fr);width:min(calc(100% - 32px),720px)}
+  .tabbar{grid-template-columns:repeat(6,1fr);width:min(calc(100% - 32px),720px)}
 }
 @media(min-width:1024px){
-  .tabbar{grid-template-columns:repeat(7,1fr);width:min(860px,calc(100% - 48px))}
+  .tabbar{grid-template-columns:repeat(6,1fr);width:min(860px,calc(100% - 48px))}
 }
 
 .dd{position:fixed;z-index:100002;display:grid;gap:2px;align-content:start;padding:6px;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line-hi);border-radius:14px;box-shadow:var(--pop);scrollbar-width:thin}
@@ -821,7 +821,7 @@ input.pk[readonly]{background:var(--card);color:var(--ink);cursor:pointer}
 .grp input.pk[readonly]{background:var(--card)}
 @media(max-width:400px){.appbar h1{font-size:calc(22px*var(--fs,1))}.hero .amt{font-size:calc(32px*var(--fs,1))}}
 
-.tabbar{position:fixed!important;left:50%!important;top:auto!important;right:auto!important;bottom:calc(10px + var(--sb))!important;transform:translateX(-50%)!important;width:min(calc(100% - 16px),780px)!important;height:68px!important;padding:6px!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) 60px repeat(3,minmax(0,1fr))!important;gap:3px!important;align-items:stretch!important;border:1px solid var(--line-hi)!important;border-radius:26px!important;background:var(--bar-solid)!important;box-shadow:var(--pop)!important;}
+.tabbar{position:fixed!important;left:50%!important;top:auto!important;right:auto!important;bottom:calc(10px + var(--sb))!important;transform:translateX(-50%)!important;width:min(calc(100% - 16px),780px)!important;height:68px!important;padding:6px!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr)) 60px repeat(3,minmax(0,1fr))!important;gap:3px!important;align-items:stretch!important;border:1px solid var(--line-hi)!important;border-radius:26px!important;background:var(--bar-solid)!important;box-shadow:var(--pop)!important;}
 .tabbar button,.tabbar button:not(.tab-add){position:relative;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;width:auto!important;height:100%!important;padding:0 2px!important;border-radius:20px!important;font-size:calc(11.5px*min(var(--fs,1),1.15))!important;font-weight:700!important;letter-spacing:-.01em;color:var(--mut);white-space:nowrap!important;background:transparent!important;box-shadow:none!important;transition:background var(--t-fast),color var(--t-fast),transform var(--t-fast) var(--ease)}
 .tabbar button span{display:inline!important}
 .tabbar button::before{display:none!important}
@@ -1023,7 +1023,7 @@ td.tm .rs-line{min-width:150px}
 .tabbar button.tab-add .ic{width:26px!important;height:26px!important;stroke-width:2.5}
 .tabbar button.tab-add i{height:auto!important;display:grid;place-items:center}
 .tabbar button.tab-add:active{transform:scale(.92)}
-@media(max-width:400px){.tabbar{gap:1px!important;grid-template-columns:repeat(3,minmax(0,1fr)) 54px repeat(3,minmax(0,1fr))!important}.tabbar button.tab-add,.tabbar button.tab-add:hover:not(.on){width:46px!important;height:46px!important}}
+@media(max-width:400px){.tabbar{gap:1px!important;grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat(3,minmax(0,1fr))!important}.tabbar button.tab-add,.tabbar button.tab-add:hover:not(.on){width:46px!important;height:46px!important}}
 .fab{display:none!important}
 
 html::after{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:100001;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent,var(--pri),transparent) no-repeat;background-size:40% 100%}
