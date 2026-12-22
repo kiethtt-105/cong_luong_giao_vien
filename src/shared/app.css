@@ -2164,3 +2164,23 @@ dialog::backdrop{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 @media(hover:hover){#view .it[data-id]{transition:translate .2s,box-shadow .2s}#view .it[data-id]:hover{translate:0 -2px;box-shadow:0 14px 30px -18px rgba(var(--pri-rgb),.7)}}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .it .it-time{background:hsl(var(--th,195) 35% 18%);color:hsl(var(--th,195) 75% 84%)}}
 :root[data-theme=dark] .it .it-time{background:hsl(var(--th,195) 35% 18%);color:hsl(var(--th,195) 75% 84%)}
+
+/* ===== Tab Lịch: tông pastel tím (cảm hứng Ready). Xóa từ đây đến cuối file để tắt ===== */
+.cal,.cv-d{--cal:#7a3c89;--cal-soft:rgba(148,96,168,.13)}
+.cal{padding:8px;border-radius:28px;background:linear-gradient(180deg,var(--cal-soft),transparent 120px),var(--card);box-shadow:0 22px 44px -28px rgba(116,44,135,.45);overflow:hidden}
+.cal-grid{gap:4px;background:transparent}
+.cal-cell,.cal-cell.off{border:0;border-radius:16px}
+.cal-cell.off{background:transparent;opacity:.35}
+.cal-cell:has(.cal-dots i){background:var(--cal-soft)}
+.cal-cell:not(.off):active{transform:scale(.94)}
+.cal-cell{transition:background .2s,transform .25s var(--spring)}
+.cal-cell.today .d{color:var(--cal);box-shadow:inset 0 0 0 2px var(--cal)}
+.cal-cell.sel{background:linear-gradient(160deg,#9460a8,#742c87);color:#fff;box-shadow:0 10px 20px -10px #742c87}
+.cal-cell.sel .d{background:#fff;color:#4a1b65;box-shadow:none}
+.cal-cell.sel .cal-dots i{background:#fff}
+.cal-cell.sel .cal-dots em{color:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.cal,.cv-d){--cal:#d3a9e0;--cal-soft:rgba(185,135,204,.16)}}
+:root[data-theme=dark] :is(.cal,.cv-d){--cal:#d3a9e0;--cal-soft:rgba(185,135,204,.16)}
+
+/* sửa lỗi của bước trước: danh sách dạng bảng trên màn hình rộng không tách thành thẻ */
+@media(min-width:1024px){#view .day-items .it[data-id]{border-width:0 0 1px;border-radius:0;box-shadow:none;translate:none}}
