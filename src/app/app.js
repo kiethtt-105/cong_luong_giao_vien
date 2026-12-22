@@ -1688,6 +1688,11 @@ function renderAll() {
 }
 
 const LOW_END = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || !!(navigator.connection && navigator.connection.saveData);
+function slideIn(dir) {
+  [...$('view').children].slice(0, 6).forEach((el, i) => el.animate(
+    [{ opacity: 0, translate: (dir * 36) + 'px 0' }, { opacity: 1, translate: '0 0' }],
+    { duration: 380, delay: i * 40, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+}
 function go(v, opts = {}) {
   const was = cur;
   cur = v;
@@ -1701,17 +1706,9 @@ function go(v, opts = {}) {
     document.title = PAGE_TITLE[v] || document.title;
   }
   const swap = () => { renderAll(); window.scrollTo(0, 0); };
-  const vt = was !== v && document.startViewTransition && !LOW_END && !matchMedia('(prefers-reduced-motion:reduce)').matches;
-  if (vt) document.startViewTransition(swap);
-  else {
-    swap();
-    if (was !== v && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
-      const el = $('view');
-      el.classList.remove('fade');
-      void el.offsetWidth;
-      el.classList.add('fade');
-    }
-  }
+  // Vẽ ngay rồi chỉ chạy transform/opacity: không chụp ảnh màn hình nên không khựng, máy yếu vẫn chạy
+  swap();
+  if (was !== v && !matchMedia('(prefers-reduced-motion:reduce)').matches) slideIn(SPA_TABS.indexOf(v) < SPA_TABS.indexOf(was) ? -1 : 1);
 }
 
 const monthKey = () => (cur === 'recon' ? rcYm : month);
@@ -3056,4 +3053,22 @@ document.addEventListener('click', e => {
       if (id) rowsOf(id).length ? paint(false) : close();
     });
   }).observe($('view'), { childList: true, subtree: true });
+})();
+
+/* ===== Nền tab trượt theo tab đang chọn. Xóa từ đây đến cuối file để tắt ===== */
+(() => {
+  const bar = $('tabbar'), pill = document.createElement('span');
+  pill.className = 'tab-pill';
+  bar.prepend(pill);
+  const move = () => {
+    const b = bar.querySelector('button.on:not(.tab-add)');
+    pill.style.opacity = b && b.offsetWidth ? 1 : 0;
+    if (!b) return;
+    pill.style.width = b.offsetWidth + 'px';
+    pill.style.height = b.offsetHeight + 'px';
+    pill.style.translate = b.offsetLeft + 'px ' + b.offsetTop + 'px';
+  };
+  new MutationObserver(move).observe(bar, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  new ResizeObserver(move).observe(bar);
+  if (document.fonts) document.fonts.ready.then(move);
 })();
