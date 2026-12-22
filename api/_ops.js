@@ -28,6 +28,8 @@ async function sweep() {
   for (const t of ['admin_log', 'visit_log']) {
     out.logs += (await db.sbq('DELETE', t + '?select=id&at=lt.' + q(iso(cfg.LOG_DAYS)), { prefer: 'return=representation' })).length;
   }
+  out.logs += await db.sbq('DELETE', 'shift_log?select=id&at=lt.' + q(iso(cfg.LOG_DAYS)), { prefer: 'return=representation' })
+    .then(r => r.length).catch(e => { console.error('[sweep shift_log]', e.detail || e.message); return 0; });
   for (const t of ['login_fail', 'mfa_fail']) {
     await db.sbq('DELETE', t + '?first_at=lt.' + q(iso(1)), { prefer: 'return=minimal' });
   }
@@ -338,7 +340,7 @@ async function anomalies(b) {
 }
 
 const TABLES = ['accounts', 'profiles', 'shifts', 'catalog_ranks', 'catalog_bus', 'catalog_types', 'catalog_shifts', 'catalog_rank_versions',
-  'app_settings', 'mfa_totp', 'mfa_credentials', 'mfa_recovery', 'login_fail', 'mfa_fail', 'user_sessions', 'admin_log', 'visit_log'];
+  'app_settings', 'mfa_totp', 'mfa_credentials', 'mfa_recovery', 'login_fail', 'mfa_fail', 'user_sessions', 'admin_log', 'visit_log', 'shift_log'];
 
 async function health() {
   const checks = [];

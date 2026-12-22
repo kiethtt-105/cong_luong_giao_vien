@@ -244,22 +244,46 @@ function menuHtml(active) {
 
 const vKeys = () => keysCard();
 
-let logF = '';
+let logF = '', logList = null, logErr = '', logBusy = false;
 const LOG_CATS = [['', 'Tất cả'], ['Thêm', 'Thêm ca'], ['Sửa', 'Sửa ca'], ['Check', 'Check'], ['Xóa', 'Xóa']];
-const logCat = x => (x.act === 'Bỏ check' ? 'Check' : x.act);
+const logCat = x => (x.action === 'Bỏ check' ? 'Check' : x.action === 'Khôi phục' ? 'Xóa' : x.action);
+
+async function loadLog() {
+  logBusy = true;
+  logErr = '';
+  try {
+    logList = await Api.history();
+  } catch (e) {
+    if (e.code === 'SESSION_EXPIRED') { logBusy = false; return; }
+    logErr = e.message || 'Không tải được lịch sử';
+  }
+  logBusy = false;
+  if (cur === 'log') render();
+}
+
 function vLog() {
-  const log = readLog();
+  if (logErr) return `<div class="empty"><b>${esc(logErr)}</b><button type="button" class="btn" data-act="logReload">Thử lại</button></div>`;
+  if (logList === null) return '<p class="hint more">Đang tải…</p>';
   const two = n => String(n).padStart(2, '0');
   const dmy = s => String(s || '').split('-').reverse().join('/');
-  const chips = LOG_CATS.map(([v, l]) => `<button type="button" class="chip${logF === v ? ' on' : ''}" data-act="logF" data-v="${v}">${l} · ${log.filter(x => !v || logCat(x) === v).length}</button>`).join('');
+  // Các ca đổi trong cùng một lần lưu có chung thời điểm: gộp thành một mục
+  const groups = [];
+  logList.forEach(x => {
+    const g = groups[groups.length - 1];
+    if (g && g.at === x.at && g.action === x.action) g.n++;
+    else groups.push({ ...x, n: 1 });
+  });
+  const chips = LOG_CATS.map(([v, l]) => `<button type="button" class="chip${logF === v ? ' on' : ''}" data-act="logF" data-v="${v}">${l} · ${groups.filter(x => !v || logCat(x) === v).length}</button>`).join('');
   let day = '';
-  const items = log.filter(x => !logF || logCat(x) === logF).map(x => {
-    const t = new Date(x.t), d = two(t.getDate()) + '/' + two(t.getMonth() + 1) + '/' + t.getFullYear();
-    const head = d === day ? '' : `<div class="up-m">${d}</div>`;
+  const items = groups.filter(x => !logF || logCat(x) === logF).map(x => {
+    const t = new Date(x.at), d = two(t.getDate()) + '/' + two(t.getMonth() + 1) + '/' + t.getFullYear();
+    const head = d === day ? '' : `<div class="up-m" style="margin-left:0">${d}</div>`;
     day = d;
-    const ch = (x.ch || []).map(([l, a, b]) => `<div class="why">${esc(l)}: ${esc((l === 'Ngày' ? dmy(a) : a) || '(trống)')} → <b>${esc((l === 'Ngày' ? dmy(b) : b) || '(trống)')}</b></div>`).join('');
-    return head + `<div class="rc-item"><div class="top"><span>${esc(x.act)} ${x.n > 1 ? x.n + ' ca' : 'ca'}</span><span class="badge">${two(t.getHours())}:${two(t.getMinutes())}</span></div>`
-      + `<div class="why">${x.n > 1 ? 'Gồm ca ' : 'Ca '}${esc(x.s || '')} ngày ${esc(dmy(x.d))} · ${esc(x.c)}</div>${ch}</div>`;
+    const i = x.info || {};
+    const val = (l, v) => (l === 'Ngày' ? dmy(v) : l === 'Cancel' ? (v === 'true' ? 'Có' : 'Không') : v) || '(trống)';
+    const ch = x.n > 1 ? '' : (i.ch || []).map(([l, a, b]) => `<div class="why">${esc(l)}: ${esc(val(l, a))} → <b>${esc(val(l, b))}</b></div>`).join('');
+    return head + `<div class="rc-item"><div class="top"><span>${esc(x.action)} ${x.n > 1 ? x.n + ' ca' : 'ca'}</span><span class="badge">${two(t.getHours())}:${two(t.getMinutes())}</span></div>`
+      + `<div class="why">${x.n > 1 ? 'Gồm ca ' : 'Ca '}${esc(i.s || '')} ngày ${esc(dmy(i.d))} · ${esc(i.c || '')}</div>${ch}</div>`;
   }).join('');
   return `<div class="card"><div class="head"><h3>Lịch sử thao tác</h3></div><div class="chips">${chips}</div>`
     + (items || '<p class="hint">Chưa có thao tác nào.</p>') + '</div>';
@@ -376,6 +400,7 @@ function render(top = false) {
   renderChrome();
   $('view').innerHTML = '<div class="tps narrow">' + (isWide() ? vWide() : ({ set: vSet, mfa: vMfa, trash: vTrash, log: vLog, pass: vPass, email: vEmail, dev: vDev, keys: vKeys })[cur]()) + '</div>';
   if (cur === 'trash' && trashList === null && !trashBusy && !trashErr) loadTrash();
+  if (cur === 'log' && logList === null && !logBusy && !logErr) loadLog();
   if (cur === 'mfa') afterMfa();
   if (cur === 'email' && emailSt === null && !emailBusy && !emailErr) loadEmail();
   if ((cur === 'dev' || cur === 'set' || isWide()) && devList === null && !devBusy && !devErr) loadDev();
@@ -388,6 +413,7 @@ function go(v, opts = {}) {
   cur = v;
   if (v !== 'set' && !opts.pop && was !== v && !isWide()) history.pushState({ v }, '');
   if (v === 'trash' && was !== 'trash') { trashList = null; trashErr = ''; }
+  if (v === 'log' && was !== 'log') { logList = null; logErr = ''; }
   if (v === 'dev' && was !== 'dev') { devList = null; devErr = ''; }
   if (v === 'email' && was !== 'email') { emailSt = null; emailErr = ''; emailStep = ''; }
   if (v === 'mfa' && was !== 'mfa') { mfaErr = ''; mfaSetup = null; mfaCodes = null; loadMfa(); }
@@ -517,6 +543,7 @@ const ACT = {
   }),
   logout,
   logF: b => { logF = b.dataset.v; render(); },
+  logReload: () => { logList = null; logErr = ''; render(); },
   trashReload: () => { trashList = null; trashErr = ''; render(); },
   restore: async b => {
     const r = (trashList || []).find(x => x.id === b.dataset.id);

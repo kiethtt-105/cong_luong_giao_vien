@@ -46,6 +46,8 @@ const ACTIONS = {
     return db.sbSave(uid, rows, db.catalogSets(await db.catalog()));
   },
   remove: (b, uid) => db.sbRemove(uid, cleanIds(b.ids)),
+  // Lịch sử thao tác ca của chính mình (bảng shift_log do trigger trong database ghi)
+  history: (b, uid) => db.sbq('GET', 'shift_log?select=at,action,shift_id,info&user_id=eq.' + q(uid) + '&order=at.desc,id.desc&limit=200'),
   trash: (b, uid) => db.sbTrash(uid),
   restore: (b, uid) => db.sbRestore(uid, cleanIds(b.ids)),
   purge: (b, uid) => db.sbPurge(uid, cleanIds(b.ids)),

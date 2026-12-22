@@ -90,6 +90,7 @@ const DB = {
   user_sessions: TB('Phiên đăng nhập', ['sid'], 'sid:d user_id:t ua:t geo:t started_at:d last_seen_at:d expires_at:d revoked_at:d', { add: false, edit: false, del: false, sort: 'last_seen_at', dir: 'desc' }),
   catalog_rank_versions: TB('Danh mục · Đơn giá theo ngày', ['effective_from'], 'effective_from:d note:t ranks:d created_by:t created_at:d', { add: false, edit: false, del: false, sort: 'effective_from', dir: 'desc' }),
   admin_log: TB('Nhật ký quản trị', ['id'], 'id:d at:d actor:t action:t target:t detail:j', { add: false, edit: false, del: false, sort: 'at', dir: 'desc' }),
+  shift_log: TB('Lịch sử ca', ['id'], 'id:d at:d user_id:t action:t shift_id:t info:j', { add: false, edit: false, del: false, sort: 'at', dir: 'desc' }),
   feedback: TB('Góp ý và đánh giá', ['id'], 'id:d user_id:t kind:t stars:n status:t content:t admin_note:t created_at:d', { add: false, sort: 'created_at', dir: 'desc' }),
   visit_log: TB('Nhật ký truy cập', ['id'], 'id:d at:d user_id:t result:t geo:t ua:t', { add: false, edit: false, del: false, sort: 'at', dir: 'desc' })
 };

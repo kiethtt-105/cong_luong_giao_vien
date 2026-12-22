@@ -447,21 +447,6 @@ function dropLocal(ids) {
 function commitRows(list, msg) {
   list.forEach(r => { delete rej[r.id]; });
   saveFlags();
-  // So với bản cũ (trước khi ghi đè) để biết là thêm, sửa hay check
-  const by = {};
-  list.forEach(r => {
-    const old = findRow(r.id);
-    const onlyChk = old && old.check !== r.check && JSON.stringify(wire({ ...old, check: r.check })) === JSON.stringify(wire(r));
-    const act = !old ? 'Thêm' : onlyChk ? (r.check ? 'Check' : 'Bỏ check') : 'Sửa';
-    (by[act] = by[act] || []).push(r);
-    if (act === 'Sửa') {
-      r.logCh = [['date', 'Ngày'], ['start', 'Bắt đầu'], ['end', 'Kết thúc'], ['type', 'Loại'], ['bu', 'Cơ sở'], ['classCode', 'Mã lớp'], ['students', 'Số HV'], ['note', 'Ghi chú'], ['link', 'Link LMS'], ['cancel', 'Cancel']]
-        .filter(([k]) => String(old[k] || '') !== String(r[k] || ''))
-        .map(([k, l]) => [l, k === 'cancel' ? (old[k] ? 'Có' : 'Không') : String(old[k] || ''), k === 'cancel' ? (r[k] ? 'Có' : 'Không') : String(r[k] || '')]);
-    }
-  });
-  Object.keys(by).forEach(act => addLog(act, by[act], by[act].length === 1 ? by[act][0].logCh : undefined));
-  list.forEach(r => { delete r.logCh; });
   putLocal(list);
   chunk(list, 100).forEach(c => enqueue({ k: 'save', rows: c.map(wire) }));
   saveCache();
@@ -499,7 +484,6 @@ function deleteRows(list) {
       renderAll();
     },
     onEnd: () => {
-      addLog('Xóa', list);
       ids.forEach(id => hiding.delete(id));
       chunk(ids, 100).forEach(c => enqueue({ k: 'remove', ids: c }));
       pdelDone(ids);
