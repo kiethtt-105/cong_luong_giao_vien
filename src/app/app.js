@@ -2989,3 +2989,71 @@ document.addEventListener('click', e => {
   if (b.dataset.mail === 'open') mailDialog();
   else { mailSt = undefined; renderAll(); }
 });
+/* ===== Khung chi tiết ca bên phải (màn hình rộng). Xóa từ đây đến cuối file để tắt ===== */
+(() => {
+  const wide = matchMedia('(min-width:1024px)'), original = showRowInfo;
+  const pn = document.createElement('aside');
+  pn.className = 'pn';
+  pn.setAttribute('aria-label', 'Chi tiết ca');
+  pn.inert = true;
+  document.body.appendChild(pn);
+  let id = null, html = '';
+
+  const rowsOf = x => document.querySelectorAll('#view [data-id="' + CSS.escape(x) + '"]');
+  const mark = () => {
+    document.querySelectorAll('#view .pn-cur').forEach(el => el.classList.remove('pn-cur'));
+    if (id) rowsOf(id).forEach(el => el.classList.add('pn-cur'));
+  };
+  const close = () => {
+    id = null; html = ''; mark();
+    pn.classList.remove('on');
+    document.body.classList.remove('pn-on');
+    pn.inert = true;
+  };
+  function paint(animate) {
+    const r = findRow(id);
+    if (!r) return close();
+    const url = safeUrl(r.link);
+    const items = [['Giờ', (r.start || '—') + (r.end ? ' – ' + r.end : '')], ['Cơ sở', r.bu], ['Mã lớp', r.classCode], ['Học viên', r.students || ''], ['Checkout', coStat(r)], ['Ghi chú', r.note],
+      ['Trạng thái', r.cancel ? 'Cancel' : r.check ? 'Đã check' : 'Chưa check']].filter(x => x[1]);
+    const next = `<header><span class="tag" style="--th:${hue(r.type)}">${esc(r.type)}</span><button type="button" class="icon-btn" data-pn="close" aria-label="Đóng">${ico('close')}</button></header>
+      <h2>${esc(fmtDate(r.date))}</h2><strong class="pn-sal">${mny(r.salary)}</strong>
+      <dl>${items.map((x, i) => `<div style="--i:${i}"><dt>${x[0]}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl>
+      <footer>${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}<button type="button" class="btn" data-pn="chk">${r.check ? 'Bỏ check' : 'Check ca'}</button><button type="button" class="btn primary" data-pn="edit">Sửa ca</button></footer>`;
+    if (next !== html) {
+      pn.innerHTML = html = next;
+      pn.classList.remove('swap');
+      if (animate) { void pn.offsetWidth; pn.classList.add('swap'); }
+    }
+    mark();
+  }
+
+  showRowInfo = rowId => {
+    if (!wide.matches) return original(rowId);
+    id = rowId;
+    paint(true);
+    if (!id) return;
+    pn.inert = false;
+    pn.classList.add('on');
+    document.body.classList.add('pn-on');
+  };
+  pn.addEventListener('click', e => {
+    const b = e.target.closest('[data-pn]'), r = id && findRow(id);
+    if (!b) return;
+    if (b.dataset.pn === 'close') close();
+    else if (r && b.dataset.pn === 'chk') setChecked([r.id], !r.check);
+    else if (r) openForm(r.id);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && id && !document.querySelector('dialog[open]')) close(); });
+  wide.addEventListener('change', close);
+  // Danh sách vẽ lại (check, sửa, xóa, đổi tháng): cập nhật khung, hoặc đóng nếu ca không còn hiển thị
+  let queued = false;
+  new MutationObserver(() => {
+    if (!id || queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      if (id) rowsOf(id).length ? paint(false) : close();
+    });
+  }).observe($('view'), { childList: true, subtree: true });
+})();
