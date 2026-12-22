@@ -1195,6 +1195,19 @@ function cvNext() {
   const sub = [day, r.classCode, r.bu].filter(Boolean).join(' · ');
   return `<button type="button" class="cv-next" data-act="calDay" data-d="${r.date}" style="--th:${hue(r.type)}"><span class="cv-nx-k">${live ? 'Đang diễn ra' : 'Ca tiếp theo'}</span><b>${esc(r.start)}–${esc(r.end || '')} · ${esc(r.type)}</b><span>${esc(sub)}</span><em>${live ? 'Đang trực' : leftTxt(st(r) - now, r.date)}</em></button>`;
 }
+// Bảng tách theo cơ sở và loại trực (không tính ca cancel, gồm cả ca sắp tới)
+function calBreak(list) {
+  if (!list.length) return '';
+  const table = (title, key) => {
+    const by = {};
+    list.forEach(r => (by[r[key] || 'Chưa ghi'] = by[r[key] || 'Chưa ghi'] || []).push(r));
+    const body = Object.keys(by).sort((a, b) => by[b].length - by[a].length).map(k =>
+      `<tr><th>${esc(k)}</th><td>${by[k].length} ca</td><td>${fmtSt(sumSt(by[k]))}h</td><td>${mny(sumSal(by[k]))}</td></tr>`).join('');
+    return `<div class="cv-br"><h3>${title}</h3><table>${body}</table></div>`;
+  };
+  return `<section class="cv-brs">${table('Theo cơ sở', 'bu')}${table('Theo loại trực', 'type')}</section>`;
+}
+
 function vCal() {
   if (!calSel.startsWith(month)) calSel = today().startsWith(month) ? today() : month + '-01';
   const t = today(), wk = calView === 'week';
@@ -1256,7 +1269,8 @@ function vCal() {
     + `<div class="cv-st"><span class="cv-ic">${ico('list')}</span><span class="cv-lb">Số ca</span><strong>${live.length}</strong><em>${cancelN ? cancelN + ' ca cancel (PH không đến)' : past.length + ' ca đã diễn ra'}</em>${dl(live.length, prev.length, ' ca')}</div>`
     + `<div class="cv-st"><span class="cv-ic">${ico('up')}</span><span class="cv-lb">Giờ dạy</span><strong>${fmtSt(sumSt(live))}<small>giờ</small></strong>${dl(Math.round(sumSt(live) * 10) / 10, Math.round(sumSt(prev) * 10) / 10, ' giờ') || '<em>giờ</em>'}</div>`
     + `<div class="cv-st"><span class="cv-ic">${ico('check')}</span><span class="cv-lb">Đã check</span><strong>${chk}<small>/${pastLive.length}</small></strong><span class="cv-bar" style="--p:${pct}%"><i></i></span></div>`
-    + '</section>';
+    + '</section>'
+    + calBreak(live);
   const day = ftype(rows.filter(r => r.date === calSel)).sort(byDateAsc);
   const wi = (parseYmd(calSel).getDay() + 6) % 7;
   const tc = {};

@@ -2184,3 +2184,15 @@ dialog::backdrop{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 
 /* sửa lỗi của bước trước: danh sách dạng bảng trên màn hình rộng không tách thành thẻ */
 @media(min-width:1024px){#view .day-items .it[data-id]{border-width:0 0 1px;border-radius:0;box-shadow:none;translate:none}}
+
+/* ===== Tab Lịch: bảng tách số liệu và tông tím cho lưới lịch thật (.cv-*) ===== */
+.cv-brs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:14px}
+.cv-br{padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow-x:auto}
+.cv-br h3{font-size:calc(14px*var(--fs,1));margin-bottom:6px}
+.cv-br table{width:100%;border-collapse:collapse;font-size:calc(13px*var(--fs,1));font-variant-numeric:tabular-nums}
+.cv-br :is(th,td){padding:6px 0 6px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.cv-br th{padding-left:0;text-align:left;font-weight:600;white-space:normal}
+#view .cv-cell:not(.off){border-radius:14px}
+#view .cv-cell.has{background:rgba(148,96,168,.11)}
+#view .cv-cell.today{box-shadow:inset 0 0 0 1.5px #9460a8}
+#view .cv-cell.sel{box-shadow:inset 0 0 0 2.5px #742c87,0 10px 20px -12px #742c87}
