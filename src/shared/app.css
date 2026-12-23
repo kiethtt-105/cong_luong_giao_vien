@@ -2258,3 +2258,8 @@ body{transition:padding-right .42s cubic-bezier(.32,.72,0,1)}
 @media(max-width:800px){.view>.tps.gc{grid-template-columns:minmax(0,1fr)}.gc-side{border-right:0;border-bottom:1px solid var(--line)}.gc-mh,.gc-mini{display:none}.gc-fs{display:flex;flex-wrap:wrap;gap:12px}}
 .cm{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;max-width:100%;overflow:hidden;padding:3px 3px 3px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
 .cm-t{font-size:calc(13px*var(--fs,1));font-weight:600;white-space:nowrap}
+/* Sửa lỗi điện thoại: nhãn tháng bị nút ‹ đè (màn hẹp) */
+.pf-card .pf-period { flex-wrap: wrap; }
+.pf-card .pf-period .pm { flex: 1 0 max-content; min-width: max-content; }
+/* Sửa lỗi điện thoại: hai mũi tên đổi tuần bị tách hai dòng */
+@media (max-width: 600px) { .gc-bar h2 { flex: 1 0 100%; } }
