@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thống kê · Bảng Công Giáo Viên</title>
+<script>try{if(!localStorage.getItem("gv_uid"))location.replace("login.html")}catch(e){}</script>
+<script src="/shared/ui.js"></script>
+<link rel="stylesheet" href="/shared/app.css">
+<style>
+.st{max-width:1080px;margin:auto;padding:16px 16px 48px;color:var(--ink)}
+.st header,.st nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.st header h1{margin:0 auto 0 0;font-size:24px}
+.st button{font:inherit;padding:7px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);cursor:pointer}
+.st button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.st section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;min-width:0}
+.st h2{font-size:15px;margin:0 0 12px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+.kpi b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.kpi span,.kpi small,.mut{color:var(--mut);font-size:13px}
+.heat{display:grid;grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:14px;gap:3px;overflow-x:auto;padding-bottom:6px}
+.heat i{border-radius:3px;background:var(--seg)}
+.bars{display:flex;gap:6px;align-items:flex-end;height:180px;overflow-x:auto}
+.bars div{flex:1;min-width:34px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:11px}
+.bars i{display:block;background:var(--pri);border-radius:6px 6px 0 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 12px}
+.row{display:grid;grid-template-columns:minmax(70px,1fr) 2fr auto;gap:10px;align-items:center;margin:9px 0;font-size:13px;overflow-wrap:anywhere}
+.row i{display:block;height:8px;border-radius:8px;background:var(--pri)}
+</style>
+</head>
+<body>
+<main class="st">
+<header><h1>Thống kê</h1><nav id="nav"></nav></header>
+<div id="out" aria-live="polite"><p class="mut">Đang tải dữ liệu…</p></div>
+<p><a href="index.html">Về Tổng quan</a></p>
+</main>
+<div id="toast" role="status"></div>
+<script src="/shared/core.js"></script>
+<script src="/app/stats.js"></script>
+</body>
+</html>

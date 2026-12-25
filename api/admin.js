@@ -63,7 +63,7 @@ const diffRow = (oldR, body) => {
   });
   return o;
 };
-const QUIET = ['feedbackList', 'users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];
+const QUIET = ['adminStats', 'feedbackList', 'users', 'shifts', 'catalog', 'dbTables', 'dbRows', 'report', 'trend', 'anomalies', 'health', 'backupInspect', 'userSessions', 'shiftSearch'];
 const SELF_LOG = ['feedbackSet', 'feedbackDelete', 'dbSave', 'dbDelete', 'catalogSave', 'sweepNow', 'versionSave', 'versionDelete', 'backupCreate', 'backupRestore', 'shiftSave', 'settingsSave'];
 const logAct = (actor, action, target, detail) =>
   db.sbq('POST', 'admin_log', { body: { actor, action, target: String(target || '').slice(0, 200), detail }, prefer: 'return=minimal' })
@@ -170,6 +170,16 @@ const ISO_DAY = v => {
 const likeTerm = v => s(v, 50).replace(/[,()*%\\"':]/g, ' ').trim();
 
 const ACTIONS = {
+  // Số liệu cho trang Thống kê (quyền admin đã được kiểm tra ở handler bên dưới)
+  adminStats: async () => {
+    const d = new Date();
+    const from = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 12, 1)).toISOString().slice(0, 10);
+    const [list, accounts] = await Promise.all([
+      getAll('shifts?select=user_id,date,type,bu,salary,students,cancel,checked&deleted_at=is.null&date=gte.' + from + '&order=date,user_id,id'),
+      getAll('accounts?select=user_id&deleted_at=is.null&order=user_id')
+    ]);
+    return { accounts: accounts.length, rows: list.map(({ user_id, ...r }) => ({ ...r, uid: user_id, salary: Number(r.salary) || 0 })) };
+  },
   userLogout: async (b, me, audit, ses) => {
     const id = uidOf(b.uid);
     await sessions.revokeAll(id, id === me ? ses.sid : '');
