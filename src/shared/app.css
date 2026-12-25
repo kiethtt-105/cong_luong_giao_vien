@@ -2303,3 +2303,17 @@ details[open]::details-content{height:auto}
 .search{transition:box-shadow .2s}
 .search:focus-within{box-shadow:0 0 0 3px rgba(var(--pri-rgb),.18)}
 @media (prefers-reduced-motion:reduce){details::details-content,.search{transition:none}.pw-eye svg,.icon-btn svg{animation:none}}
+
+/* Độ mạnh mật khẩu, lỗi nhập, tiêu đề thống kê, phím tắt */
+.fx-pw{display:block;margin-top:6px;font-size:12px;font-style:normal;color:var(--mut)}
+.fx-pw>i{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:4px}
+.fx-pw b{height:5px;border-radius:5px;background:var(--seg);transition:background .25s}
+.fx-pw[data-l="1"] b:nth-child(-n+1){background:var(--bad)}
+.fx-pw[data-l="2"] b:nth-child(-n+2){background:var(--warn)}
+.fx-pw[data-l="3"] b:nth-child(-n+3){background:var(--info)}
+.fx-pw[data-l="4"] b{background:var(--ok)}
+.login-error:not([hidden]){animation:fx-rise .22s ease-out}
+.st h2{animation:fx-rise .5s ease-out both}
+kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;text-align:center}
+@keyframes fx-rise{from{opacity:0;translate:0 6px}}
+@media (prefers-reduced-motion:reduce){.login-error,.st h2{animation:none!important}}
