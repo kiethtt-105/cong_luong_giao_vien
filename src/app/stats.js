@@ -27,6 +27,22 @@
     return `<section><h2>${title}</h2>${list.map(x => `<div class="row"><span>${esc(x.name)}</span><span><i style="width:${x.v / max * 100}%"></i></span><span>${byPay ? money(x.v) : x.n + ' ca'}</span></div>`).join('') || '<p class="mut">Chưa có ca nào trong khoảng này.</p>'}</section>`;
   }
 
+  // Biểu đồ donut: tối đa 5 phần, phần còn lại gộp vào "Khác"
+  function donut(title, rows, key) {
+    let list = Object.entries(group(rows, key)).map(([name, l]) => ({ name, n: l.length })).sort((a, b) => b.n - a.n);
+    if (list.length > 6) list = [...list.slice(0, 5), { name: 'Phần còn lại', n: sum(list.slice(5), x => x.n) }];
+    const total = sum(list, x => x.n) || 1;
+    const color = i => ['var(--pri)', 'var(--info)', 'var(--ok)', 'var(--warn)', 'var(--mut)', 'var(--mut2)'][i];
+    let at = 0;
+    const arcs = list.map((x, i) => {
+      const part = x.n / total * 100, c = `<circle r="40" cx="50" cy="50" pathLength="100" stroke="${color(i)}" stroke-dasharray="${Math.max(0, part - (list.length > 1 ? .8 : 0))} 100" stroke-dashoffset="${-at}"><title>${esc(x.name)}: ${x.n} ca</title></circle>`;
+      at += part;
+      return c;
+    }).join('');
+    const legend = list.map((x, i) => `<li><i style="background:${color(i)}"></i><span>${esc(x.name)}</span><b>${x.n} ca</b><small>${Math.round(x.n / total * 100)}%</small></li>`).join('');
+    return `<section><h2>${title}</h2>${list.length ? `<div class="donut"><svg viewBox="0 0 100 100" role="img" aria-label="${title}"><g transform="rotate(-90 50 50)">${arcs}</g><text x="50" y="55">${sum(list, x => x.n)}</text></svg><ul>${legend}</ul></div>` : '<p class="mut">Chưa có ca nào trong khoảng này.</p>'}</section>`;
+  }
+
   function heat(rows) {
     const byDay = group(rows, r => r.date.slice(0, 10));
     const max = Math.max(1, ...Object.values(byDay).map(l => l.length));
@@ -68,7 +84,7 @@
       `<section class="kpi">${kpi.map(k => `<div><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join('')}</section>` +
       heat(done) +
       `<section><h2>Lương theo tháng</h2><div class="bars">${months.map(m => `<div title="${money(m.v)}"><span>${m.n} ca</span><i style="height:${m.v / max * 75}%"></i><span>${m.label}</span></div>`).join('')}</div></section>` +
-      `<div class="two">${ranking('Theo cơ sở', done, r => r.bu)}${ranking('Theo loại trực', done, r => r.type)}</div>` +
+      `<div class="two">${donut('Theo cơ sở', done, r => r.bu)}${donut('Theo loại trực', done, r => r.type)}</div>` +
       (st.view === 'all' ? ranking('10 giáo viên có lương cao nhất', all, r => r.uid, true) : '');
   }
 

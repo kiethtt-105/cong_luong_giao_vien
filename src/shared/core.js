@@ -1316,3 +1316,105 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     };
   }
 })();
+
+/* ===== Kéo xuống để đóng bảng trượt (điện thoại), đếm ký tự ===== */
+(() => {
+  if (window.__gvFx3) return;
+  window.__gvFx3 = true;
+  let drag = null;
+  document.addEventListener('pointerdown', e => {
+    const head = e.target.closest?.('dialog.sheet .sh-head');
+    if (!head || e.pointerType !== 'touch' || innerWidth > 640 || e.target.closest('button, a, input, select')) return;
+    const d = head.closest('dialog'), close = d.querySelector('.sh-head [id$="Close"]');
+    if (close) drag = { d, close, y: e.clientY, at: e.timeStamp, move: 0 };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return;
+    drag.move = Math.max(0, e.clientY - drag.y);
+    drag.d.style.translate = '0 ' + drag.move + 'px';
+  });
+  const release = e => {
+    if (!drag) return;
+    const { d, close, move, at } = drag;
+    drag = null;
+    const shut = e.type === 'pointerup' && (move > d.offsetHeight / 3 || (move > 40 && move / (e.timeStamp - at) > .5));
+    d.style.translate = '';
+    // Đóng qua nút đóng sẵn có để giữ nguyên xử lý của app
+    if (shut) close.click();
+    else if (move) d.animate([{ translate: '0 ' + move + 'px' }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
+  };
+  document.addEventListener('pointerup', release);
+  document.addEventListener('pointercancel', release);
+
+  const count = e => {
+    const t = e.target;
+    if (!t.matches?.('textarea[maxlength]')) return;
+    let n = t.nextElementSibling;
+    if (!n?.classList.contains('fx-count')) {
+      n = document.createElement('em');
+      n.className = 'fx-count';
+      t.after(n);
+    }
+    n.textContent = t.value.length + '/' + t.maxLength;
+    n.toggleAttribute('data-near', t.value.length >= t.maxLength * .9);
+  };
+  document.addEventListener('input', count);
+  document.addEventListener('focusin', count);
+})();
+
+/* ===== Gợi ý độ mạnh mật khẩu mới, giữ nút +/- để tăng giảm liên tục ===== */
+(() => {
+  if (window.__gvFx4) return;
+  window.__gvFx4 = true;
+  // Chỉ gợi ý, không chặn: điều kiện bắt buộc vẫn do form và máy chủ kiểm tra
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.autocomplete !== 'new-password' || /2|confirm/i.test(t.id)) return;
+    const host = t.closest('.pw') || t;
+    let box = host.nextElementSibling;
+    if (!box?.classList.contains('fx-pw')) {
+      box = document.createElement('em');
+      box.className = 'fx-pw';
+      box.setAttribute('aria-live', 'polite');
+      box.innerHTML = '<i><b></b><b></b><b></b><b></b></i><span></span>';
+      host.after(box);
+    }
+    const v = t.value;
+    box.hidden = !v;
+    const has = [v.length >= 12, /\p{Ll}/u.test(v) && /\p{Lu}/u.test(v), /\p{N}/u.test(v), /[^\p{L}\p{N}\s]/u.test(v)];
+    const level = v.length < 8 ? 1 : Math.max(1, has.filter(Boolean).length);
+    const tips = ['từ 12 ký tự', 'chữ hoa và thường', 'số', 'ký hiệu'].filter((_, i) => !has[i]);
+    const word = v.length < 8 ? 'Quá ngắn, cần ít nhất 8 ký tự' : ['Yếu', 'Tạm được', 'Khá', 'Mạnh'][level - 1] + (tips.length ? '. Thêm ' + tips.join(', ') : '');
+    box.dataset.l = level;
+    box.lastChild.textContent = word;
+  });
+  // Chuyển giữa Đăng nhập và Đăng ký thì bỏ thanh cũ
+  document.addEventListener('click', e => {
+    if (e.target.closest?.('#authTabs')) document.querySelectorAll('.fx-pw').forEach(x => x.remove());
+  });
+
+  let wait = 0, repeated = false;
+  const stop = () => clearTimeout(wait);
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest?.('.stepper button');
+    if (!b || e.button !== 0) return;
+    stop();
+    repeated = false;
+    let delay = 160;
+    const tick = () => {
+      if (!b.isConnected || b.disabled) return;
+      repeated = true;
+      b.click();
+      delay = Math.max(50, delay * .86);
+      wait = setTimeout(tick, delay);
+    };
+    wait = setTimeout(tick, 400);
+  });
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, stop));
+  document.addEventListener('pointerout', e => { if (e.target.closest?.('.stepper button')) stop(); });
+  addEventListener('blur', stop);
+  // Đã lặp rồi thì bỏ cú click khi nhả tay, tránh cộng thêm một lần
+  document.addEventListener('click', e => {
+    if (e.isTrusted && repeated && e.target.closest?.('.stepper button')) { repeated = false; e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+})();

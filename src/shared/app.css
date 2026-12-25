@@ -2291,3 +2291,15 @@ button[data-fx-done]::after{content:"✓";margin-left:6px;font-weight:800;animat
 .pk-pop{animation:fx-pop .16s ease-out}
 @keyframes fx-pop{from{opacity:0;scale:.96}}
 @media (prefers-reduced-motion:reduce){.fx-menu,.pk-pop,button[data-fx-done]::after{animation:none}}
+
+/* Bảng trượt, đếm ký tự, đổi biểu tượng, mở rộng, ô tìm kiếm */
+@media (max-width:640px){dialog.sheet .sh-head{touch-action:none}}
+.fx-count{display:block;text-align:right;font-size:12px;color:var(--mut);font-style:normal}
+.fx-count[data-near]{color:var(--warn)}
+.pw-eye svg,.icon-btn svg{animation:fx-pop .18s ease-out}
+:root{interpolate-size:allow-keywords}
+details::details-content{height:0;overflow:clip;transition:height .28s ease,content-visibility .28s allow-discrete}
+details[open]::details-content{height:auto}
+.search{transition:box-shadow .2s}
+.search:focus-within{box-shadow:0 0 0 3px rgba(var(--pri-rgb),.18)}
+@media (prefers-reduced-motion:reduce){details::details-content,.search{transition:none}.pw-eye svg,.icon-btn svg{animation:none}}
