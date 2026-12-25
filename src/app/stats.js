@@ -73,10 +73,11 @@
   }
 
   async function paint() {
-    const btn = (act, val, text, on) => `<button type="button" data-a="${act}" data-v="${val}" aria-pressed="${on}">${text}</button>`;
+    const btn = (act, val, text, on) => `<button type="button" data-a="${act}" data-v="${val}" aria-pressed="${on}"${on && act !== 'hide' ? ' class="on"' : ''}>${text}</button>`;
+    const seg = html => `<div class="seg" role="group">${html}</div>`;
     el('nav').innerHTML =
-      (st.admin ? btn('view', 'me', 'Của tôi', st.view === 'me') + btn('view', 'all', 'Toàn hệ thống', st.view === 'all') : '') +
-      [3, 6, 12].map(m => btn('months', m, m + ' tháng', st.months === m)).join('') +
+      (st.admin ? seg(btn('view', 'me', 'Của tôi', st.view === 'me') + btn('view', 'all', 'Toàn hệ thống', st.view === 'all')) : '') +
+      seg([3, 6, 12].map(m => btn('months', m, m + ' tháng', st.months === m)).join('')) +
       btn('hide', '', 'Ẩn lương', st.hide);
     const view = st.view;
     try {

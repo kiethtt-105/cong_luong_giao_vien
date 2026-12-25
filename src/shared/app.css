@@ -2263,3 +2263,20 @@ body{transition:padding-right .42s cubic-bezier(.32,.72,0,1)}
 .pf-card .pf-period .pm { flex: 1 0 max-content; min-width: max-content; }
 /* Sửa lỗi điện thoại: hai mũi tên đổi tuần bị tách hai dòng */
 @media (max-width: 600px) { .gc-bar h2 { flex: 1 0 100%; } }
+
+/* ===== Hiệu ứng: nút, nhóm nút, xem nhanh thẻ ===== */
+.btn.block:active{transform:scale(.985)}
+.btn.icon-only:active,.icon-btn:active{transform:scale(.94)}
+.btn[aria-busy=true]::before{content:"";width:14px;height:14px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fx-spin .7s linear infinite}
+@keyframes fx-spin{to{transform:rotate(360deg)}}
+.seg{position:relative;isolation:isolate}
+.seg>button{position:relative;z-index:1}
+.seg>.fx-hi{position:absolute;left:0;top:0;border-radius:9px;background:var(--pri);pointer-events:none;transition:transform .3s cubic-bezier(.3,1.2,.4,1),width .3s,height .3s}
+.seg.fx>button.on{background:transparent;box-shadow:none}
+.fx-zoom{cursor:zoom-in}
+.fx-zoom:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
+dialog.fx-look{width:min(720px,94vw);max-height:90vh;padding:16px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);overflow:auto}
+dialog.fx-look::backdrop{background:rgba(0,0,0,.5)}
+dialog.fx-look>div{margin:0;padding:0}
+dialog.fx-look>button{display:block;margin:0 0 8px auto}
+@media (prefers-reduced-motion:reduce){.seg>.fx-hi{transition:none}.btn[aria-busy=true]::before{animation-duration:2s}}

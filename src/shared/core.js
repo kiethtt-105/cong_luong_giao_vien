@@ -1133,3 +1133,99 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   document.addEventListener('pointerdown', outside, true);
   arm();
 }
+/* ===== Hiệu ứng dùng chung: nút (đổi nhãn, đang tải), nhóm nút (nền trượt), xem nhanh thẻ ===== */
+(() => {
+  if (window.__gvFx) return;
+  window.__gvFx = true;
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const seen = new WeakMap(), lastHi = new Map();
+
+  function button(b) {
+    const text = b.textContent, width = b.offsetWidth, old = seen.get(b);
+    const busy = b.disabled && /(\.\.\.|…)\s*$/.test(text);
+    if (busy !== b.hasAttribute('aria-busy')) busy ? b.setAttribute('aria-busy', 'true') : b.removeAttribute('aria-busy');
+    if (old && old.text !== text && old.width && width && !calm() && b.animate) {
+      b.animate([{ width: old.width + 'px' }, { width: b.offsetWidth + 'px' }], { duration: 220, easing: 'ease-out' });
+    }
+    seen.set(b, { text, width: b.offsetWidth });
+  }
+
+  function segment(s) {
+    const on = s.querySelector(':scope > button.on');
+    let hi = s.querySelector(':scope > .fx-hi');
+    if (!on || !on.offsetWidth) { hi?.remove(); s.classList.remove('fx'); return; }
+    const key = s.id || [...s.querySelectorAll(':scope > button')].map(b => b.textContent).join('|');
+    const to = { transform: `translate(${on.offsetLeft}px, ${on.offsetTop}px)`, width: on.offsetWidth + 'px', height: on.offsetHeight + 'px' };
+    if (!hi) {
+      hi = document.createElement('span');
+      hi.className = 'fx-hi';
+      hi.setAttribute('aria-hidden', 'true');
+      // nhóm bị vẽ lại: bắt đầu từ vị trí cũ để nền vẫn trượt
+      Object.assign(hi.style, lastHi.get(key) || to);
+      s.prepend(hi);
+      s.classList.add('fx');
+      hi.getBoundingClientRect();
+    }
+    Object.assign(hi.style, to);
+    lastHi.set(key, to);
+  }
+
+  // Chỉ thẻ thuần hiển thị mới xem nhanh được, vì bản phóng to là bản sao không có sự kiện
+  function zoomable(c) {
+    const ok = !c.closest('dialog') && c.querySelector('h2, h3') && !c.querySelector('button, input, select, textarea, a');
+    c.classList.toggle('fx-zoom', !!ok);
+    if (ok) c.tabIndex = 0;
+  }
+
+  function look(card) {
+    const from = card.getBoundingClientRect();
+    const d = document.createElement('dialog');
+    d.className = 'fx-look st';
+    d.innerHTML = '<button type="button" class="btn sm">Đóng</button>';
+    const copy = card.cloneNode(true);
+    copy.classList.remove('fx-zoom');
+    copy.removeAttribute('tabindex');
+    copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    d.append(copy);
+    document.body.append(d);
+    d.showModal();
+    const to = d.getBoundingClientRect();
+    const start = { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: .4 };
+    const end = { transformOrigin: '0 0', transform: 'none', opacity: 1 };
+    const time = { duration: calm() ? 0 : 340, easing: 'cubic-bezier(.4,.1,.4,1)' };
+    d.animate([start, end], time);
+    let closing = false;
+    const close = () => {
+      if (closing) return;
+      closing = true;
+      d.animate([end, start], { ...time, fill: 'forwards' }).onfinish = () => { d.close(); d.remove(); card.focus({ preventScroll: true }); };
+    };
+    d.firstChild.onclick = close;
+    d.onclick = e => { if (e.target === d) close(); };
+    d.oncancel = e => { e.preventDefault(); close(); };
+  }
+
+  let queued = false;
+  const scan = () => {
+    queued = false;
+    document.querySelectorAll('.btn').forEach(button);
+    document.querySelectorAll('.seg').forEach(segment);
+    document.querySelectorAll('.card, .st section').forEach(zoomable);
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(scan); } };
+  new MutationObserver(queue).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'disabled', 'open'] });
+  addEventListener('resize', queue);
+  document.addEventListener('click', e => {
+    const c = e.target.closest?.('.fx-zoom');
+    if (c && !getSelection().toString()) look(c);
+  });
+  document.addEventListener('keydown', e => {
+    const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t.classList?.contains('fx-zoom')) { e.preventDefault(); look(t); return; }
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || !t.parentElement?.classList.contains('seg')) return;
+    const list = [...t.parentElement.querySelectorAll(':scope > button:not(:disabled)')];
+    const next = list[(list.indexOf(t) + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+    if (next) { e.preventDefault(); next.focus(); }
+  });
+  queue();
+})();
