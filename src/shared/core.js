@@ -1418,3 +1418,26 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     if (e.isTrusted && repeated && e.target.closest?.('.stepper button')) { repeated = false; e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
 })();
+
+/* ===== Lịch: chiều cao lưới giờ vừa đúng màn hình để trang không trượt thêm ===== */
+(() => {
+  if (window.__gvFit) return;
+  window.__gvFit = true;
+  let queued = false;
+  const fit = () => {
+    queued = false;
+    const box = document.querySelector('#view .gc .tg-scroll');
+    if (!box) return;
+    if (!matchMedia('(min-width:1024px) and (min-height:600px)').matches) { box.style.maxHeight = ''; return; }
+    const root = document.documentElement;
+    let height = innerHeight - (box.getBoundingClientRect().top + scrollY) - 14;
+    box.style.maxHeight = Math.max(240, height) + 'px';
+    // Trừ nốt phần lề còn thừa bên dưới (nếu có)
+    const over = root.scrollHeight - root.clientHeight;
+    if (over > 0) box.style.maxHeight = Math.max(240, height - over) + 'px';
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+  new MutationObserver(queue).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+  addEventListener('resize', queue);
+  queue();
+})();

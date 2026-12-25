@@ -34,7 +34,7 @@ const REWRITES = {
   '/admin': '/admin/index.html',
   '/admin/': '/admin/index.html'
 };
-for (const n of ['index', 'cal', 'up', 'profile', 'recon', 'login', 'settings']) REWRITES['/' + n + '.html'] = '/app/' + n + '.html';
+for (const n of ['index', 'cal', 'up', 'profile', 'recon', 'login', 'settings', 'stats']) REWRITES['/' + n + '.html'] = '/app/' + n + '.html';
 
 const notFound = res => { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end('Not found'); };
 

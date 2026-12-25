@@ -2317,3 +2317,11 @@ details[open]::details-content{height:auto}
 kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;text-align:center}
 @keyframes fx-rise{from{opacity:0;translate:0 6px}}
 @media (prefers-reduced-motion:reduce){.login-error,.st h2{animation:none!important}}
+
+/* Trang Lịch trên máy tính: chỉ còn một thanh trượt ở lưới giờ */
+@media (min-width:1024px) and (min-height:600px){
+  #app:has(.tps.gc) .pg-by{display:none}
+  #app:has(.tps.gc) .view{margin-bottom:0!important;padding-bottom:0!important}
+  body:has(#app .tps.gc){padding-bottom:0!important;min-height:0!important}
+  .gc .tg-scroll{min-height:0}
+}

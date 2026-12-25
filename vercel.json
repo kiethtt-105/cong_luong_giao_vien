@@ -13,7 +13,8 @@
     { "source": "/profile.html",  "destination": "/app/profile.html" },
     { "source": "/recon.html",    "destination": "/app/recon.html" },
     { "source": "/login.html",    "destination": "/app/login.html" },
-    { "source": "/settings.html", "destination": "/app/settings.html" }
+    { "source": "/settings.html", "destination": "/app/settings.html" },
+    { "source": "/stats.html",    "destination": "/app/stats.html" }
   ],
   "functions": {
     "api/*.js": {
