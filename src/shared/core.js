@@ -1229,3 +1229,90 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   });
   queue();
 })();
+
+/* ===== Menu chuột phải cho ca dạy, xác nhận chống bấm nhầm, phản hồi sao chép ===== */
+(() => {
+  if (window.__gvFx2) return;
+  window.__gvFx2 = true;
+  let pressed = null, mouse = true, menu = null, asked = 0;
+  document.addEventListener('pointerdown', e => {
+    mouse = e.pointerType === 'mouse';
+    pressed = e.target.closest?.('button') || pressed;
+    if (menu && !menu.contains(e.target)) closeMenu();
+  }, true);
+
+  const closeMenu = () => { menu?.remove(); menu = null; };
+  addEventListener('scroll', closeMenu, true);
+  addEventListener('resize', closeMenu);
+
+  // Chỉ dùng cho chuột: trên điện thoại giữ nguyên thao tác nhấn giữ sẵn có
+  document.addEventListener('contextmenu', e => {
+    const row = e.target.closest?.('#view [data-id]');
+    if (!row || !mouse || e.target.closest('input, textarea, a') || row.dataset.act === 'rcFix' || row.dataset.act === 'rcChk') return;
+    e.preventDefault();
+    closeMenu();
+    const id = row.dataset.id, text = row.innerText || row.title;
+    const find = () => document.querySelector('#view [data-id="' + CSS.escape(id) + '"]');
+    const form = btn => { find()?.click(); const b = document.getElementById(btn); if (b && !b.hidden && document.getElementById('dlg')?.open) b.click(); };
+    const chk = row.querySelector('[data-act=chk]');
+    const items = [
+      ['Mở ca', () => find()?.click()],
+      chk && ['Đổi trạng thái check', () => find()?.querySelector('[data-act=chk]')?.click()],
+      ['Nhân đôi', () => form('fDup')],
+      ['Sao chép thông tin', () => navigator.clipboard.writeText(text).then(() => typeof toast === 'function' && toast('Đã sao chép'), () => typeof toast === 'function' && toast('Không sao chép được'))],
+      ['Xóa ca', () => form('fDel'), 'danger']
+    ].filter(Boolean);
+    menu = document.createElement('div');
+    menu.className = 'fx-menu';
+    menu.setAttribute('role', 'menu');
+    for (const [label, run, tone] of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.className = tone || '';
+      b.textContent = label;
+      b.onclick = () => { closeMenu(); run(); };
+      menu.append(b);
+    }
+    menu.onkeydown = k => {
+      const list = [...menu.children], i = list.indexOf(document.activeElement);
+      if (k.key === 'Escape') closeMenu();
+      else if (k.key === 'ArrowDown' || k.key === 'ArrowUp') list[(i + (k.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
+      else return;
+      k.preventDefault();
+      k.stopPropagation();
+    };
+    document.body.append(menu);
+    menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + 'px';
+    menu.firstChild.focus();
+  });
+
+  const dlg = document.getElementById('confirmDlg');
+  if (dlg) {
+    new MutationObserver(() => {
+      if (!dlg.open) return;
+      asked = performance.now();
+      const danger = /xóa|xoá|thu hồi|đăng xuất|tắt/i.test(dlg.textContent.replace('Đồng ý', ''));
+      dlg.dataset.tone = danger ? 'danger' : '';
+      const from = pressed?.isConnected && pressed.getBoundingClientRect();
+      if (!from || !from.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const to = dlg.getBoundingClientRect();
+      dlg.animate([{ translate: `${from.x + from.width / 2 - to.x - to.width / 2}px ${from.y + from.height / 2 - to.y - to.height / 2}px`, scale: .3, opacity: 0 }, { translate: '0 0', scale: 1, opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.3,1.1,.4,1)' });
+    }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    // Cú bấm ngay khi hộp vừa hiện là phần đuôi của cú bấm trước, bỏ qua
+    document.addEventListener('click', e => {
+      if (e.target.closest?.('#confirmOk') && performance.now() - asked < 280) e.stopImmediatePropagation();
+    }, true);
+  }
+
+  if (navigator.clipboard?.writeText) {
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = text => {
+      const b = pressed;
+      return write(text).then(() => {
+        if (b?.isConnected) { b.setAttribute('data-fx-done', ''); setTimeout(() => b.removeAttribute('data-fx-done'), 1800); }
+      });
+    };
+  }
+})();
