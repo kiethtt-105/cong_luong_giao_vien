@@ -314,7 +314,7 @@ const isMakeupFull = r => (Number(r.students) || 0) > PAY.MAKEUP.moreThan;
 const pctOf = r => (r.type === 'MAKEUP' ? (isMakeupFull(r) ? PAY.MAKEUP.fullPct : PAY.MAKEUP.partialPct) : (r.pct === '' || r.pct == null ? '' : r.pct));
 
 const EVENT_PAY = 300000;
-const isEvent = r => String(r.type).toUpperCase() === 'EVENT';
+const isEvent = r => /^EN?VENT$/i.test(String(r.type).trim()); // danh mục đang ghi là ENVENT
 function calcSalary(r) {
   const hours = stOf(r.start, r.end);
   const students = Number(r.students) || 0;

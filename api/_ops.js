@@ -253,7 +253,7 @@ function rankOf(config, date) {
 }
 function expected(r, config, cat) {
   if (isFixedType(r.type)) return db.calcSalary(r);
-  if (String(r.type).toUpperCase() === 'EVENT') return null;
+  if (/^EN?VENT$/i.test(String(r.type).trim())) return null;
   const rank = rankOf(config, r.date);
   const k = db.ranksAt(cat, r.date).find(x => x.rank === rank && x.type === r.type);
   if (k && k.flat) return k.rate;
