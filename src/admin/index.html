@@ -98,6 +98,8 @@
     .bulk[hidden]{display:none}
     tr.gone td{color:var(--mut)}
     .tbl td.act{display:flex;gap:6px;flex-wrap:wrap;white-space:normal}
+    [data-ct] .scroll-x{max-height:60vh;max-height:60dvh;overflow:auto}
+    [data-ct] .tbl thead th{position:sticky;top:0;z-index:1;background:var(--card)}
     .set-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
     .set-sec{scroll-margin-top:80px;margin-bottom:12px}
     .set-sec>h3{margin:0 0 10px;font-size:calc(17px*var(--fs,1));font-weight:800}
@@ -972,23 +974,42 @@
     return '<td><input type="' + (c[2] === 'number' ? 'number" step="any" min="0' : 'text') + '" data-c="' + c[0] + '"' + lb + ' value="' + esc(v == null ? '' : v) + '" /></td>';
   }
   const rowHtml = (t, r) => '<tr>' + COLS[t].map(c => cellHtml(c, r[c[0]])).join('') + '<td><button type="button" class="btn sm danger" data-del>Xóa</button></td></tr>';
+  const norm = v => String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase();
+  function dupNote(t) {
+    const find = f => { const seen = new Set(), out = new Set(); cat[t].forEach(r => { const k = f(r); if (!k) return; if (seen.has(k)) out.add(k); seen.add(k); }); return [...out]; };
+    const a = find(r => REQ[t].map(k => norm(r[k])).join(' + ')), b = t === 'shifts' ? find(r => norm(r.time)) : [];
+    const msg = (a.length ? 'Trùng khóa: ' + a.join(', ') + '. ' : '') + (b.length ? 'Trùng khung giờ: ' + b.join(', ') + '.' : '');
+    return '<p class="hint"' + (msg ? ' style="color:var(--bad);font-weight:700"' : '') + '>' + esc(msg || 'Không phát hiện dòng trùng.') + '</p>';
+  }
+  let rk = null;
+  function rankBar() {
+    const n = new Map();
+    cat.ranks.forEach(r => n.set(r.rank, (n.get(r.rank) || 0) + 1));
+    const list = [...n.keys()].sort((a, b) => String(a).localeCompare(String(b), 'vi', { numeric: true }));
+    if (rk !== '' && !n.has(rk)) rk = list[0] || '';
+    return '<div class="adm-chips">' + [''].concat(list).map(k => '<button type="button" class="chip' + (rk === k ? ' on' : '') + '" data-rk="' + esc(k) + '">' + (k === '' ? 'Tất cả (' + cat.ranks.length + ')' : esc(k) + ' (' + n.get(k) + ')') + '</button>').join('') + '</div>';
+  }
+  const rankFilter = card => card.querySelectorAll('tbody tr').forEach(tr => { tr.hidden = !!rk && tr.querySelector('[data-c="rank"]').value !== rk; });
   const cardHtml = t => '<div class="card" data-ct="' + t + '"><div class="head"><h3>' + NAMES[t] + ' <span class="mu">(' + cat[t].length + ' dòng)</span></h3>' +
       '<div class="u-act"><button type="button" class="btn sm" data-add>Thêm dòng</button><button type="button" class="btn sm primary" data-save>Lưu bảng này</button></div></div>' +
-      '<p class="hint">' + NDESC[t] + '</p>' +
-      '<div class="scroll-x"><table class="tbl edit"><thead><tr>' + COLS[t].map(c => '<th' + (c[2] === 'check' ? ' class="c"' : '') + '>' + esc(c[1]) + '</th>').join('') + '<th></th></tr></thead><tbody>' + cat[t].map(r => rowHtml(t, r)).join('') + '</tbody></table></div>' +
+      '<p class="hint">' + NDESC[t] + '</p>' + dupNote(t) + (t === 'ranks' ? rankBar() : '') +
+      '<div class="scroll-x"><table class="tbl edit"><thead><tr>' + COLS[t].map(c => '<th' + (c[2] === 'check' ? ' class="c"' : '') + '>' + esc(c[1]) + '</th>').join('') + '<th></th></tr></thead><tbody>' + (t === 'ranks' ? [...cat[t]].sort((a, b) => String(a.rank).localeCompare(String(b.rank), 'vi', { numeric: true })) : cat[t]).map(r => rowHtml(t, r)).join('') + '</tbody></table></div>' +
       '<p class="hint">Thứ tự dòng là thứ tự hiển thị. Lưu sẽ thay toàn bộ bảng này; dòng để trống bị bỏ qua.</p></div>';
   function drawCatalog() {
     if (tab !== 'catalog' || !cat) return;
     pane.innerHTML = intro('Danh mục', 'Dữ liệu tham chiếu của ứng dụng: bậc lương, cơ sở, ca và quy tắc từng loại trực. Mỗi bảng được lưu riêng.') + Object.keys(NAMES).map(cardHtml).join('') + '<div id="verHost"></div>';
+    rankFilter(pane.querySelector('[data-ct="ranks"]'));
     Ins.versions();
   }
   pane.addEventListener('click', e => {
     if (tab !== 'catalog') return;
     const card = e.target.closest('[data-ct]'); if (!card) return;
     const t = card.dataset.ct;
+    const chip = e.target.closest('[data-rk]');
+    if (chip) { rk = chip.dataset.rk; card.querySelectorAll('[data-rk]').forEach(x => x.classList.toggle('on', x === chip)); return rankFilter(card); }
     if (e.target.closest('[data-del]')) { e.target.closest('tr').remove(); dirty.add(t); return; }
     if (e.target.closest('[data-add]')) {
-      const tb = card.querySelector('tbody'); tb.insertAdjacentHTML('beforeend', rowHtml(t, {})); dirty.add(t);
+      const tb = card.querySelector('tbody'); tb.insertAdjacentHTML('beforeend', rowHtml(t, t === 'ranks' && rk ? { rank: rk } : {})); dirty.add(t);
       tb.lastElementChild.querySelector('input').focus(); return;
     }
     if (e.target.closest('[data-save]')) run(async () => {
@@ -1014,7 +1035,7 @@
         }
         rows.push(o);
       });
-      if (badEl) { badEl.focus(); return toast(badMsg); }
+      if (badEl) { badEl.closest('tr').hidden = false; badEl.focus(); return toast(badMsg); }
       const keep = new Set(rows.map(KEY[t]));
       const gone = (cat[t] || []).filter(r => !keep.has(KEY[t](r))).map(r => REQ[t].map(k => r[k]).join(' '));
       const warn = gone.length ? ' Sẽ xóa: ' + gone.slice(0, 8).join(', ') + (gone.length > 8 ? ' và ' + (gone.length - 8) + ' dòng khác' : '') + '. Ca đang dùng mục đã xóa có thể bị tính lương sai.' : '';
@@ -1023,6 +1044,7 @@
       cat = await api('catalog');
       dirty.delete(t);
       card.outerHTML = cardHtml(t);
+      if (t === 'ranks') rankFilter(pane.querySelector('[data-ct="ranks"]'));
       toast('Đã lưu danh mục');
     });
   });
@@ -1237,7 +1259,7 @@
     });
   }
   const Ins = AdminInsights({ pane, api, run, ask, intro, short, tab: () => tab, show, getCat: () => cat });
-  $('tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
+  $('tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (b && !(b.dataset.t === 'catalog' && tab === 'catalog' && pane.querySelector('[data-ct]'))) show(b.dataset.t); };
   $('goApp').onclick = () => { location.href = '/index.html'; };
 
   const ADM_KEYS = { '1': 'home', '2': 'users', '3': 'log', '4': 'db', '5': 'catalog', '6': 'settings' };
