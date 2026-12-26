@@ -1884,11 +1884,11 @@ function renderCo() {
     const v = { ...coBlank(), ...(coVals[i] || {}) };
     const id = coId(v.link);
     const opts = CO_ST.map(x => `<option value="${x}"${x === v.status ? ' selected' : ''}>${x}</option>`).join('');
-    h += `<div class="co-row"><b class="co-n">HV ${i + 1}</b><button type="button" class="btn sm danger co-del" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button><div class="co-f">`
+    h += `<div class="co-row"><b class="co-n">HV ${i + 1}</b><div class="co-f">`
       + `<div class="row3">${txt('co-cand', 'Candidate', v.candidate)}${txt('co-course', 'Course', v.course, 'ROB4B')}`
       + `<label class="co-fl"><span>Status</span><select class="co-st st-${v.status.toLowerCase()}">${opts}</select></label></div>`
       + `<label class="co-fl"><span>ID checkout</span><div class="lnk-row"><input type="text" class="co-id" inputmode="numeric" autocomplete="off" value="${esc(id)}" /><a class="btn sm co-open" target="_blank" rel="noopener"${id ? ` href="${esc(coUrl(id))}"` : ' hidden'}>Mở ↗</a></div></label>`
-      + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2" placeholder="Chỉ cho học viên này">${esc(v.note)}</textarea></label>`
+      + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2" placeholder="Chỉ cho học viên này">${esc(v.note)}</textarea></label><button type="button" class="btn sm danger co-del" style="justify-self:end" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button>`
       + `</div></div>`;
   }
   const lost = coVals.slice(n).filter(coFilled).length;
