@@ -508,7 +508,7 @@ function rankAt(date) {
 }
 
 const DEFAULT_KEYS = [
-  ['home', 'Tổng quan', '1'], ['cal', 'Lịch', '2'], ['profile', 'Hồ sơ', '3'], ['recon', 'Đối soát', '4'], ['set', 'Cài đặt', '5'],
+  ['home', 'Tổng quan', '1'], ['cal', 'Lịch', '2'], ['profile', 'Hồ sơ', '3'], ['recon', 'Đối soát', '4'], ['lop', 'Lớp', '5'], ['set', 'Cài đặt', '6'],
   ['add', 'Thêm ca', 'N'], ['prev', 'Tháng / năm trước', '←'], ['next', 'Tháng / năm sau', '→'], ['sal', 'Xem / ẩn lương', 'S'], ['find', 'Tìm kiếm', 'F'],
   ['all', 'Chọn tất cả', 'A'], ['check', 'Check / bỏ check', 'C'], ['dup', 'Nhân đôi', 'D'], ['del', 'Xóa', 'Del']
 ];
@@ -527,7 +527,7 @@ function keyHints() {
     b.title = (b.textContent.replace(k, '').trim() || id) + ' (' + k + ')';
   });
 }
-const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'profile', 'recon', 'set']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
+const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'profile', 'recon', 'lop', 'set']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
 const keysBody = () => '<p class="hint">Bấm phím khi không đang gõ vào ô nhập. Bấm <kbd class="kh on">?</kbd> ở bất kỳ trang nào để mở bảng này.</p>'
   + KEY_GROUPS.map(([title, ids]) => '<div class="keys-sec"><h4>' + title + '</h4><div class="keys-grid">'
     + DEFAULT_KEYS.filter(x => ids.includes(x[0])).map(([, name, k]) => '<div class="keys-it"><span>' + esc(name) + '</span><kbd class="kh on">' + esc(k) + '</kbd></div>').join('')

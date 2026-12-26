@@ -2555,6 +2555,7 @@ const KEY_ACT = {
 
   profile: () => goPage('profile'),
   recon: () => goPage('recon'),
+  lop: () => goPage('lop'),
   set: () => goPage('set'),
   add: () => openForm(),
   prev: () => { if (['home', 'cal', 'recon'].includes(cur)) navPeriod(-1); },
