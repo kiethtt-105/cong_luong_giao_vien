@@ -50,7 +50,7 @@ const dirty = new Set(), gone = new Set();
 
 const style = document.createElement('style');
 style.textContent = `
-.view:has(>.lp){display:block!important;max-width:932px!important;width:100%;margin-inline:auto}
+.view:has(>.lp){display:block!important;max-width:1280px!important;width:100%;margin-inline:auto}
 .lp{color:var(--ink)}
 .lp .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .lp h1{display:none;margin:0 auto 0 0;font-size:26px}
