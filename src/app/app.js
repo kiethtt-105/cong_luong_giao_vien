@@ -589,9 +589,9 @@ async function saveCfg() {
 let cur = 'home', month = ymOf(new Date()), calSel = today(), rcYm = month;
 let selMode = false;
 const sel = new Set();
-const flt = { q: '', type: '', st: '', bu: '', nolink: false, diff: false, noatt: false, all: false };
-const fltCount = () => (flt.all ? 1 : 0) + (flt.bu ? 1 : 0) + (flt.nolink ? 1 : 0) + (flt.diff ? 1 : 0) + (flt.noatt ? 1 : 0) + (flt.type ? 1 : 0) + (flt.st ? 1 : 0);
-const resetFlt = () => Object.assign(flt, { q: '', type: '', st: '', bu: '', nolink: false, diff: false, noatt: false, all: false });
+const flt = { q: '', type: '', st: '', bu: '', nolink: false, diff: false, all: false };
+const fltCount = () => (flt.all ? 1 : 0) + (flt.bu ? 1 : 0) + (flt.nolink ? 1 : 0) + (flt.diff ? 1 : 0) + (flt.type ? 1 : 0) + (flt.st ? 1 : 0);
+const resetFlt = () => Object.assign(flt, { q: '', type: '', st: '', bu: '', nolink: false, diff: false, all: false });
 const saveNav = () => { try { sessionStorage.setItem(NAV_KEY, JSON.stringify({ cur, month, calSel, rcYm, flt })); } catch {} };
 let editId = null, editBase = '', formType = '', repeatDows = new Set();
 const RC_KEY = uk('gv_rctext');
@@ -612,7 +612,7 @@ const SUB = {};
     if (/^\d{4}-\d{2}$/.test(n.rcYm)) rcYm = n.rcYm;
     if (n.flt && typeof n.flt === 'object') {
       ['q', 'type', 'st', 'bu'].forEach(k => { if (typeof n.flt[k] === 'string') flt[k] = n.flt[k]; });
-      ['nolink', 'diff', 'noatt', 'all'].forEach(k => { flt[k] = n.flt[k] === true; });
+      ['nolink', 'diff', 'all'].forEach(k => { flt[k] = n.flt[k] === true; });
       if (!['', 'da', 'chua'].includes(flt.st)) flt.st = '';
     }
   } catch {}
@@ -670,7 +670,6 @@ function basicOk(r, skipSt) {
   if (!skipSt && flt.st && stKey(r) !== flt.st) return false;
   if (flt.bu && r.bu !== flt.bu) return false;
   if (flt.nolink && (r.link || r.cancel)) return false;
-  if (flt.noatt && !missAtt(r)) return false;
   if (flt.diff) { const e = calcSalary(r); if (!(e && e !== r.salary)) return false; }
   const words = qWords();
   if (words.length) {
@@ -694,11 +693,8 @@ function markOpened(id) {
   document.querySelectorAll('#view .it.opened, #view .rw.opened').forEach(x => x.classList.remove('opened'));
   if (id) document.querySelectorAll('#view [data-id="' + CSS.escape(id) + '"]').forEach(x => x.classList.add('opened'));
 }
-function missAtt(r) { return !r.cancel && isMk(r.type) && Array.from({ length: Number(r.students) || 0 }, (_, i) => (r.checkouts || [])[i]).some(x => !(x && x.att)); }
-function noAtt(r) { return (r.checkouts || []).map(x => x && { ...x, att: false }); }
 const coStat = r => {
   const n = Number(r.students) || 0, co = n ? (r.checkouts || []).slice(0, n) : [];
-  if (isMk(r.type)) return co.some(x => x && (x.candidate || x.att)) ? 'Điểm danh ' + co.filter(x => x && x.att).length + '/' + n : '';
   const l = co.filter(x => x && (x.link || x.tps)).length, p = co.filter(x => x && x.status === 'PASSED').length;
   return String(r.type).toUpperCase() === 'FIXED' && n && (l || p) ? [l ? 'Checkout ' + l + '/' + n : '', p ? 'Passed ' + p + '/' + n : ''].filter(Boolean).join(' · ') : '';
 };
@@ -769,7 +765,7 @@ async function copyPrevMonth() {
   if (!plan.length) return;
   if (!(await showConfirm('Sao chép ' + plan.length + ' ca từ ' + monthLabel(stepMonth(month, -1)).toLowerCase() + ' sang ' + monthLabel(month).toLowerCase() + '?', 'Sao chép tháng trước'))) return;
   const out = plan.map(({ r, date }) => {
-    const n = { ...r, id: newId(), date, cancel: false, check: false, checkouts: noAtt(r) };
+    const n = { ...r, id: newId(), date, cancel: false, check: false };
     n.pct = pctOf(n);
     n.salary = calcSalary(n);
     return n;
@@ -841,15 +837,15 @@ function qvHtml(r) {
   const list = mk || String(r.type).toUpperCase() === 'FIXED' ? Array.from({ length: n }, (_, i) => (r.checkouts || [])[i] || {}) : [];
   const people = list.map((x, i) => {
     const sub = mk ? [x.stuClass && 'Lớp ' + x.stuClass, x.lesson && 'Bù ' + x.lesson] : [x.course, x.consultant && 'TV ' + x.consultant];
-    const pill = mk ? (x.att ? 'Có mặt' : 'Chưa điểm danh') : x.status || 'WAITING';
-    return `<li><div><b>${esc(x.candidate || 'HV ' + (i + 1))}</b><span>${esc(sub.filter(Boolean).join(' · '))}</span></div><em class="${x.att || x.status === 'PASSED' ? 'ok' : ''}">${esc(pill)}</em></li>`;
+    const pill = mk ? '' : `<em class="${x.status === 'PASSED' ? 'ok' : ''}">${esc(x.status || 'WAITING')}</em>`;
+    return `<li><div><b>${esc(x.candidate || 'HV ' + (i + 1))}</b><span>${esc(sub.filter(Boolean).join(' · '))}</span></div>${pill}</li>`;
   }).join('');
-  return `<div class="qv"><div class="qv-top"><span class="tag" style="--th:${hue(r.type)}">${esc(r.type)}</span><span>${esc(kindVi(r))}</span><span class="qv-st${r.check ? ' ok' : ''}">${r.cancel ? 'Cancel' : r.check ? 'Đã check' : 'Chưa check'}</span></div>
+  return `<div class="qv"><div class="qv-top"><span class="tag" style="--th:${hue(r.type)}">${esc(r.type)}</span><span>${esc(kindVi(r))}</span><span class="qv-st${r.cancel ? ' off' : r.check ? ' ok' : ''}">${r.cancel ? 'Cancel' : r.check ? 'Đã check' : 'Chưa check'}</span></div>
     <h3>${esc(fmtFull(r.date))}</h3>
     <div class="qv-facts">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
-    ${list.length ? `<h4>${mk ? 'Học viên học bù' : 'Checkout'} <small>${esc(coStat(r))}</small></h4><ul class="qv-hv">${people}</ul>` : `<p class="qv-n">${n} học viên</p>`}
+    ${list.length ? `<h4>${mk ? 'Học viên học bù' : 'Checkout'} <small>${mk ? '' : esc(coStat(r))}</small></h4><ul class="qv-hv">${people}</ul>` : `<p class="qv-n">${n} học viên</p>`}
     ${r.note ? `<p class="qv-note">${esc(r.note)}</p>` : ''}
-    <div class="qv-act">${mk && n ? '<button type="button" class="btn" data-qv="copy">Chép điểm danh</button>' : ''}${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : ''}${r.classCode ? `<a class="btn" href="lop.html?code=${encodeURIComponent(r.classCode)}">Xem lớp</a>` : ''}<button type="button" class="btn" data-qv="chk">${r.check ? 'Bỏ check' : 'Check ca'}</button><button type="button" class="btn primary" data-qv="edit">Sửa ca</button></div></div>`;
+    <div class="qv-act">${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : ''}${r.classCode ? `<a class="btn" href="lop.html?code=${encodeURIComponent(r.classCode)}">Xem lớp</a>` : ''}<button type="button" class="btn" data-qv="chk">${r.check ? 'Bỏ check' : 'Check ca'}</button><button type="button" class="btn primary" data-qv="edit">Sửa ca</button></div></div>`;
 }
 
 function showRowInfo(id) {
@@ -869,7 +865,6 @@ function showRowInfo(id) {
   $('infoBody').onclick = e => {
     const b = e.target.closest('[data-qv]'), r = findRow(id);
     if (!b || !r) return;
-    if (b.dataset.qv === 'copy') return mkCopy(r);
     if (b.dataset.qv === 'chk') setChecked([r.id], !r.check);
     else { d.close(); return openForm(id); }
     paint();
@@ -982,8 +977,7 @@ function fltHtml() {
   const types = [...new Set(scope.map(r => r.type).concat(flt.type).filter(Boolean))].sort((a, b) => TYPES.indexOf(a) - TYPES.indexOf(b));
   const nNoLink = scope.filter(r => !r.link && !r.cancel).length;
   const nDiff = scope.filter(r => { const e = calcSalary(r); return e && e !== r.salary; }).length;
-  const nNoAtt = scope.filter(missAtt).length;
-  const flags = (nNoAtt || flt.noatt ? chip('fflag', 'noatt', 'Chưa điểm danh đủ · ' + nNoAtt, flt.noatt) : '') + (nNoLink || flt.nolink ? chip('fflag', 'nolink', 'Thiếu link LMS · ' + nNoLink, flt.nolink) : '') + (nDiff || flt.diff ? chip('fflag', 'diff', 'Lương lệch đơn giá · ' + nDiff, flt.diff) : '');
+  const flags = (nNoLink || flt.nolink ? chip('fflag', 'nolink', 'Thiếu link LMS · ' + nNoLink, flt.nolink) : '') + (nDiff || flt.diff ? chip('fflag', 'diff', 'Lương lệch đơn giá · ' + nDiff, flt.diff) : '');
   return `<div class="f"><span>Phạm vi</span><div class="chips">${chip('fscope', 'm', 'Tháng đang xem', !flt.all)}${chip('fscope', 'a', 'Tất cả các tháng', flt.all)}</div></div>`
     + (types.length ? `<div class="f"><span>Loại trực</span><div class="chips">${chip('fftype', '', 'Tất cả', !flt.type)}${types.map(t => chip('fftype', t, t, flt.type === t)).join('')}</div></div>` : '')
     + `<div class="f"><span>Trạng thái</span><div class="chips">${chip('ffst', '', 'Tất cả', !flt.st)}${chip('ffst', 'da', 'Đã check', flt.st === 'da')}${chip('ffst', 'chua', 'Chưa check', flt.st === 'chua')}</div></div>`
@@ -1917,7 +1911,7 @@ const coId = v => {
   return (m ? m[1] : t).replace(/[^\w-]/g, '');
 };
 const coUrl = id => (!id ? '' : /^https?:\/\//i.test(id) ? id : CO_BASE + id);
-const coBlank = () => ({ candidate: '', course: '', status: 'WAITING', link: '', note: '', consultant: '', lms: false, done: false, stuClass: '', lesson: '', att: false });
+const coBlank = () => ({ candidate: '', course: '', status: 'WAITING', link: '', note: '', consultant: '', lms: false, done: false, stuClass: '', lesson: '' });
 // Học bù: form ca (Tổng quan) và thẻ Lớp dùng chung các ô này
 function isMk(t) { return String(t || '').trim().toUpperCase() === 'MAKEUP'; }
 // Gợi ý họ tên, mã lớp từ học viên đã nhập ở các ca Makeup
@@ -1937,19 +1931,9 @@ document.addEventListener('change', e => {
   const hit = mkPast().find(x => x.stuClass && x.candidate === e.target.value.trim());
   if (cls && !cls.value && hit) { cls.value = hit.stuClass; cls.dispatchEvent(new Event('input', { bubbles: true })); }
 });
-function mkCopy(r) {
-  const n = Number(r.students) || 0;
-  const lines = Array.from({ length: n }, (_, i) => {
-    const x = (r.checkouts || [])[i] || {};
-    return [(i + 1) + '. ' + (x.candidate || 'HV ' + (i + 1)), x.stuClass && 'Lớp ' + x.stuClass, x.lesson && 'Bù ' + x.lesson, x.att ? 'Có mặt' : 'Vắng'].filter(Boolean).join(' - ');
-  });
-  const head = ['Điểm danh học bù', fmtFull(r.date), [r.start, r.end].filter(Boolean).join('–'), r.classCode].filter(Boolean).join(' · ');
-  navigator.clipboard.writeText([head, ...lines].join('\n')).then(() => toast('Đã chép danh sách'), () => toast('Không chép được'));
-}
 function mkFields(v) {
   const txt = (k, lb, max, ph, list = '') => `<label class="co-fl"><span>${lb}</span><input type="text" data-co="${k}" list="${list}" maxlength="${max}" autocomplete="off" placeholder="${ph}" value="${esc(v[k] || '')}" /></label>`;
-  return txt('candidate', 'Họ tên học viên', 100, '', 'mkNames') + `<div class="row2">${txt('stuClass', 'Lớp (mã lớp học viên)', 40, '', 'mkClasses')}${txt('lesson', 'Buổi bù', 60, 'Ví dụ: Buổi 5')}</div>`
-    + `<label class="mk-att"><input type="checkbox" data-co="att"${v.att ? ' checked' : ''} /><span>Điểm danh: có mặt</span></label>`;
+  return txt('candidate', 'Họ tên học viên', 100, '', 'mkNames') + `<div class="row2">${txt('stuClass', 'Lớp (mã lớp học viên)', 40, '', 'mkClasses')}${txt('lesson', 'Buổi bù', 60, 'Ví dụ: Buổi 5')}</div>`;
 }
 let coVals = [];
 const coShown = () => isMk(formType) || (formType === 'FIXED' && !$('fCancelled').checked);
@@ -1957,7 +1941,7 @@ const coCount = () => (coShown() ? Math.min(MAX_STUDENTS, Math.max(0, Number($('
 function coRead() {
   document.querySelectorAll('#coList .co-row').forEach((row, i) => {
     const k = n => row.querySelector('[data-co="' + n + '"]');
-    if (k('att')) { coVals[i] = { ...coVals[i], candidate: k('candidate').value.trim(), stuClass: k('stuClass').value.trim(), lesson: k('lesson').value.trim(), att: k('att').checked }; return; }
+    if (k('stuClass')) { coVals[i] = { ...coVals[i], candidate: k('candidate').value.trim(), stuClass: k('stuClass').value.trim(), lesson: k('lesson').value.trim() }; return; }
     const g = c => row.querySelector('.' + c).value.trim();
     coVals[i] = { ...coVals[i], candidate: g('co-cand'), course: g('co-course'), status: g('co-st') || 'WAITING', link: coUrl(coId(g('co-id'))), note: g('co-note'), consultant: g('co-tv'), lms: row.querySelector('.co-lms').checked, done: row.querySelector('.co-done').checked };
   });
@@ -1977,7 +1961,7 @@ function renderCo() {
   }
   const txt = (cls, lb, val, ph = '') => `<label class="co-fl"><span>${lb}</span><input type="text" class="${cls}" autocomplete="off" placeholder="${ph}" value="${esc(val || '')}" /></label>`;
   if (mk) mkSuggest();
-  let h = mk ? '<button type="button" class="btn sm co-all">Có mặt tất cả</button>' : '';
+  let h = '';
   for (let i = 0; i < n; i++) {
     const v = { ...coBlank(), ...(coVals[i] || {}) };
     if (mk) {
@@ -1999,7 +1983,7 @@ function renderCo() {
   if (lost) h += `<p class="co-warn">${lost} HV đã nhập thông tin sẽ bị bỏ khi lưu. Tăng lại số HV, rồi dùng ✕ để xoá đúng người.</p>`;
   $('coList').innerHTML = h;
 }
-const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done', 'stuClass', 'lesson', 'att'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
+const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
 function coDel(i) {
   coRead();
   if (coFilled(coVals[i]) && !confirm('Xoá thông tin HV ' + (i + 1) + (coVals[i].candidate ? ' (' + coVals[i].candidate + ')' : '') + '?')) return;
@@ -2018,9 +2002,9 @@ function coOut() {
   const out = [];
   for (let i = 0; i < n; i++) {
     const v = { ...coBlank(), ...(coVals[i] || {}) };
-    out.push({ title: v.title || '', createdAt: v.createdAt || '', candidate: v.candidate, course: v.course, status: CO_ST.includes(v.status) ? v.status : 'WAITING', link: v.link, note: v.note, crm: v.crm || '', tps: v.tpsOwn || v.link, consultant: v.consultant || '', lms: !v.done && !!v.lms, done: !!(v.done && v.link), stuClass: v.stuClass || '', lesson: v.lesson || '', att: !!v.att });
+    out.push({ title: v.title || '', createdAt: v.createdAt || '', candidate: v.candidate, course: v.course, status: CO_ST.includes(v.status) ? v.status : 'WAITING', link: v.link, note: v.note, crm: v.crm || '', tps: v.tpsOwn || v.link, consultant: v.consultant || '', lms: !v.done && !!v.lms, done: !!(v.done && v.link), stuClass: v.stuClass || '', lesson: v.lesson || '' });
   }
-  while (out.length && !['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps', 'consultant', 'lms', 'done', 'stuClass', 'lesson', 'att'].some(k => out[out.length - 1][k]) && out[out.length - 1].status === 'WAITING') out.pop();
+  while (out.length && !['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => out[out.length - 1][k]) && out[out.length - 1].status === 'WAITING') out.pop();
   return out;
 }
 function syncOpen() {
@@ -2259,7 +2243,7 @@ function openForm(id = null, preset = null, isDup = false) {
   $('fNote').value = r.note || '';
   $('fCheck').checked = !!(id && r.check);
   $('chkWrap').hidden = !id;
-  coVals = (r.checkouts || []).map((x, i) => ({ ...coBlank(), title: x.title || '', createdAt: x.createdAt || '', crm: x.crm || '', tpsOwn: x.tps && x.link && x.tps !== x.link ? x.tps : '', candidate: x.candidate || '', course: x.course || '', status: CO_ST.includes(x.status) ? x.status : 'WAITING', link: coUrl(coId(x.link || (i === 0 ? x.tps : '') || '')), note: x.note || '', consultant: x.consultant || '', lms: !!x.lms, done: !!x.done, stuClass: x.stuClass || '', lesson: x.lesson || '', att: !!x.att }));
+  coVals = (r.checkouts || []).map((x, i) => ({ ...coBlank(), title: x.title || '', createdAt: x.createdAt || '', crm: x.crm || '', tpsOwn: x.tps && x.link && x.tps !== x.link ? x.tps : '', candidate: x.candidate || '', course: x.course || '', status: CO_ST.includes(x.status) ? x.status : 'WAITING', link: coUrl(coId(x.link || (i === 0 ? x.tps : '') || '')), note: x.note || '', consultant: x.consultant || '', lms: !!x.lms, done: !!x.done, stuClass: x.stuClass || '', lesson: x.lesson || '' }));
   $('fEvent').value = isEvent(r) && r.salary > 0 ? r.salary : '';
   $('coList').innerHTML = '';
   $('fDel').hidden = !id;
@@ -2405,7 +2389,7 @@ const coText = r => {
   const a = (r.checkouts || []).map(x => x || {});
   const empty = x => (x.status || 'WAITING') === 'WAITING' && !keys.some(k => x[k]);
   while (a.length && empty(a[a.length - 1])) a.pop();
-  return a.map((x, i) => 'HV ' + (i + 1) + ': ' + [x.status || 'WAITING', ...keys.map(k => x[k]), x.lms && 'LMS', x.done && 'Done', x.att && 'Có mặt'].filter(Boolean).join(' · ')).join(' | ') || '—';
+  return a.map((x, i) => 'HV ' + (i + 1) + ': ' + [x.status || 'WAITING', ...keys.map(k => x[k]), x.lms && 'LMS', x.done && 'Done'].filter(Boolean).join(' · ')).join(' | ') || '—';
 };
 const CF = [
   ['Giờ', r => [r.start, r.end].filter(Boolean).join(' – ') || '—', 1],
@@ -2835,10 +2819,6 @@ function coTick(e) {
   } else if (t === lms && lms.checked) done.checked = false;
   else if (t.classList.contains('co-id') && !hasId) done.checked = false;
 }
-$('coList').addEventListener('click', e => {
-  if (!e.target.closest('.co-all')) return;
-  $('coList').querySelectorAll('[data-co="att"]').forEach(x => { x.checked = true; x.dispatchEvent(new Event('input', { bubbles: true })); });
-});
 $('coList').addEventListener('input', coTick);
 $('coList').addEventListener('change', coTick);
 $('coList').addEventListener('click', e => { const b = e.target.closest('.co-del'); if (b) coDel(Number(b.dataset.i)); });
@@ -2901,7 +2881,7 @@ $('dupForm').addEventListener('submit', e => {
   if (!list.length || !from) return toast('Chọn ngày bắt đầu');
   const delta = daysBetween(list[0].date, from);
   const out = list.map(r => {
-    const n = { ...r, id: newId(), date: addDays(r.date, delta), checkouts: noAtt(r), cancel: false, check: false };
+    const n = { ...r, id: newId(), date: addDays(r.date, delta), cancel: false, check: false };
     n.pct = pctOf(n);
     n.salary = calcSalary(n);
     return n;
@@ -3184,7 +3164,6 @@ document.addEventListener('click', e => {
     if (!b) return;
     const a = b.dataset.pn || b.dataset.qv;
     if (a === 'close') close();
-    else if (r && a === 'copy') mkCopy(r);
     else if (r && a === 'chk') setChecked([r.id], !r.check);
     else if (r) openForm(r.id);
   });

@@ -36,9 +36,9 @@ const params = new URLSearchParams(location.search);
 // Lớp và thẻ đang mở nằm trên URL nên F5 không mất
 let want = norm(params.get('code')), wantId = params.get('id') || '', kind = '';
 if (params.get('tab') === 'buoi') tab = 'buoi';
-const lf = { month: '', bu: '', att: false };
-const filtering = () => !!(lf.month || lf.bu || lf.att);
-const passes = r => (!lf.month || r.date.startsWith(lf.month)) && (!lf.bu || r.bu === lf.bu) && (!lf.att || missAtt(r));
+const lf = { month: '', bu: '' };
+const filtering = () => !!(lf.month || lf.bu);
+const passes = r => (!lf.month || r.date.startsWith(lf.month)) && (!lf.bu || r.bu === lf.bu);
 let chosen = false; // false: chưa tự chọn lớp nào, app chọn theo ca gần nhất
 // Khoảng cách từ bây giờ tới ca, ca đang diễn ra tính là 0
 const gap = r => {
@@ -179,11 +179,7 @@ function onCo(e) {
   const el = e.target, row = el.closest('.co-row'), r = row && (waiting.get(row.dataset.row) || findRow(row.dataset.row)), k = el.dataset.co;
   if (!r || !k) return;
   const i = Number(row.dataset.i), all = coList(r), v = all[i];
-  if (k === 'att') {
-    v.att = el.checked;
-    all[i] = v;
-    el.closest('section').querySelector('.mk-n').textContent = mkCount({ ...r, checkouts: all });
-  } else if (el.type === 'checkbox') {
+  if (el.type === 'checkbox') {
     if (k === 'done' && el.checked && !coId(v.link)) { el.checked = false; toast('Nhập ID checkout trước khi tick Done'); return; }
     v[k] = el.checked;
     if (el.checked) { const other = k === 'done' ? 'lms' : 'done'; v[other] = false; row.querySelector('[data-co="' + other + '"]').checked = false; }
@@ -269,7 +265,6 @@ const lmsHtml = r => {
 };
 
 const noHit = '<section>Không có buổi khớp bộ lọc.</section>';
-const mkCount = r => coList(r).slice(0, countOf(r)).filter(v => v.att).length + '/' + countOf(r) + ' có mặt';
 function mkHtml() {
   const rs = mkShifts(cur), shown = rs.filter(passes);
   if (rs.length && !shown.length) return noHit;
@@ -277,8 +272,8 @@ function mkHtml() {
   return shown.map(r => {
     const cards = coList(r).slice(0, countOf(r)).map((v, i) => `<div class="co-row" data-row="${h(r.id)}" data-i="${i}"><b class="co-n">HV ${i + 1}</b><div class="co-f">${mkFields(v)}${btn('delCo', '✕ Xoá HV này', `data-row="${h(r.id)}" data-i="${i}" style="justify-self:end"`)}</div></div>`).join('');
     const when = THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/');
-    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu, 'Makeup'].filter(Boolean).join(' · '))}</b><span class="mk-n">${mkCount(r)}</span></div>
-      ${lmsHtml(r)}<div class="bar">${btn('mkAll', 'Có mặt tất cả', `data-row="${h(r.id)}"`)}${btn('mkCopy', 'Chép điểm danh', `data-row="${h(r.id)}"`)}</div>
+    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu, 'Makeup'].filter(Boolean).join(' · '))}</b><span>${countOf(r)} HV</span></div>
+      ${lmsHtml(r)}
       <div class="co-list">${cards}</div><div class="bar">${btn('addCo', '+ Thêm học viên', `data-row="${h(r.id)}"`)}</div></section>`;
   }).join('');
 }
@@ -421,7 +416,7 @@ function draw() {
     ${picker(shown)}${btn('new', '+ Thêm lớp')}</div><div class="bar">
     ${sel('month', 'Mọi tháng', [...new Set(all.map(r => r.date.slice(0, 7)))].sort().reverse(), v => 'Tháng ' + v.slice(5) + '/' + v.slice(0, 4))}
     ${sel('bu', 'Mọi cơ sở', [...new Set(all.map(r => r.bu).filter(Boolean))].sort())}
-    ${btn('att', 'Chưa điểm danh', `aria-pressed="${lf.att}"`, lf.att)}${filtering() || kind ? btn('noflt', 'Xoá lọc') : ''}</div>`;
+    ${filtering() || kind ? btn('noflt', 'Xoá lọc') : ''}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
@@ -478,9 +473,8 @@ function onClick(e) {
   if (!b) return;
   const a = b.dataset.lp, id = b.dataset.id;
   chosen = true;
-  if (a === 'att') { lf.att = !lf.att; return refilter(); }
-  if (a === 'noflt') { Object.assign(lf, { month: '', bu: '', att: false }); kind = ''; return refilter(); }
-  if (a === 'new') { want = wantId = kind = ''; Object.assign(lf, { month: '', bu: '', att: false }); }
+  if (a === 'noflt') { Object.assign(lf, { month: '', bu: '' }); kind = ''; return refilter(); }
+  if (a === 'new') { want = wantId = kind = ''; Object.assign(lf, { month: '', bu: '' }); }
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
   else if (a === 'tab') tab = id;
@@ -491,13 +485,6 @@ function onClick(e) {
   else if (a === 'addCo' || a === 'delCo') {
     const r = waiting.get(b.dataset.row) || findRow(b.dataset.row);
     if (r) a === 'addCo' ? addCo(r) : delCo(r, Number(b.dataset.i));
-  }
-  else if (a === 'mkAll' || a === 'mkCopy') {
-    const r = waiting.get(b.dataset.row) || findRow(b.dataset.row);
-    if (!r) return;
-    if (a === 'mkCopy') return mkCopy(r);
-    r.checkouts = coList(r).map((v, i) => (i < countOf(r) ? { ...v, att: true } : v));
-    touchShift(r);
   }
   else if (a === 'copyId') {
     const v = b.parentElement.querySelector('input').value.trim();
