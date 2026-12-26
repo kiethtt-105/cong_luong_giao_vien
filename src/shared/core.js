@@ -886,6 +886,17 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
   }).observe(t, { attributes: true, attributeFilter: ['class'] });
 })();
 
+// Mục "Lớp" trên thanh menu, chèn một chỗ cho mọi trang
+(() => {
+  const set = document.querySelector('#tabbar [data-tab="set"]');
+  if (!set) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.innerHTML = ico('list') + '<span>Lớp</span>';
+  b.onclick = e => { e.stopPropagation(); location.href = 'lop.html'; };
+  set.before(b);
+})();
+
 const PAGE = { home: 'index.html', cal: 'cal.html', profile: 'profile.html', recon: 'recon.html', set: 'settings.html' };
 const navTo = url => { try { sessionStorage.setItem('gv_nav', '1'); } catch {} location.href = url; };
 const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };

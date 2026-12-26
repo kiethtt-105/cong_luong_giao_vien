@@ -1896,8 +1896,12 @@ function renderCo() {
   coRead();
   const box = $('coBox');
   const n = coCount();
-  box.hidden = n === 0;
-  if (box.hidden) { $('coList').innerHTML = ''; return; }
+  const fixed = formType === 'FIXED';
+  box.hidden = !fixed;
+  if (!n) {
+    $('coList').innerHTML = fixed ? `<p class="co-warn">${$('fCancelled').checked ? 'Ca đang bật Cancel. Tắt Cancel để nhập học viên.' : 'Tăng “Số học viên” để nhập Tư vấn, LMS, Done cho từng bạn.'}</p>` : '';
+    return;
+  }
   const txt = (cls, lb, val, ph = '') => `<label class="co-fl"><span>${lb}</span><input type="text" class="${cls}" autocomplete="off" placeholder="${ph}" value="${esc(val || '')}" /></label>`;
   let h = '';
   for (let i = 0; i < n; i++) {
