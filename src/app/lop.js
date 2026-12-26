@@ -11,7 +11,14 @@ const codeOf = r => String(r.classCode || '').trim() || (String(r.type).trim().t
   ? ['FIXED', (String(r.bu || '').normalize('NFC').match(/\p{L}+/gu) || []).pop(), r.date.split('-').reverse().join('-').replace(/-20(\d\d)$/, '-$1')].filter(Boolean).join('-') : '');
 // Nhãn loại ca của một lớp (TA, LEC, Judge, FIXED…), có date thì chỉ tính buổi đó
 const typesOf = (code, date) => [...new Set(rows.filter(r => isClass(r) && norm(code) && norm(codeOf(r)) === norm(code) && (!date || r.date === date)).map(r => String(r.type).trim()))].sort().join(', ');
-const tag = t => (t ? `<small class="tg">${h(t)}</small>` : '');
+// Màu thẻ: lấy từ Admin (catalog_types.color), chưa đặt thì dùng màu mặc định
+const DEF_COLOR = { TA: '#2563eb', LEC: '#7c3aed', SUPPLY: '#ea580c', MAKEUP: '#0d9488', JUDGE: '#db2777', FIXED: '#16a34a' };
+const colorOf = t => {
+  const c = String(ruleOf(t).color || '');
+  return /^#[0-9a-f]{6}$/i.test(c) ? c : DEF_COLOR[String(t).trim().toUpperCase()] || '#64748b';
+};
+const list_ = s => s.split(', ').filter(Boolean);
+const tags = code => list_(typesOf(code)).map(t => `<span class="tg" style="background:${colorOf(t)}">${h(t)}</span>`).join('');
 const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
 
 let box = null, list = null, cur = null, tab = 'hv', date = '', timer = 0, chain = Promise.resolve(), pending = 0, loading = false, error = '', state = '', board = null;
@@ -43,7 +50,8 @@ style.textContent = `
 .lp select[data-pick]{flex:1 1 220px}
 .lp .on{background:var(--pri);color:var(--on-pri)}
 .lp h1{min-width:0;overflow-wrap:anywhere}
-.lp .tg{font-size:11px;font-weight:600;opacity:.75;border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.lp .tg{font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.lp .code{font-size:18px;font-weight:700;user-select:all;overflow-wrap:anywhere;min-width:0}
 .lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
 .lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .lp-board .st-card{text-align:center}
@@ -139,12 +147,13 @@ function draw() {
   const kinds = [...new Set(list.flatMap(c => typesOf(c.code).split(', ')).filter(Boolean))].sort();
   if (!kinds.includes(kind)) kind = '';
   const shown = sorted.filter(c => c === cur || !kind || typesOf(c.code).split(', ').includes(kind));
-  const opt = (v, label, on) => `<option value="${h(v)}"${on ? ' selected' : ''}>${h(label)}</option>`;
+  const opt = (v, label, on, type) => `<option value="${h(v)}"${on ? ' selected' : ''}${type ? ` data-color="${colorOf(type)}"` : ''}>${h(label)}</option>`;
   let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">
-    <select class="kind" data-kind aria-label="Lọc theo loại ca">${opt('', 'Tất cả loại', !kind)}${kinds.map(k => opt(k, k, k === kind)).join('')}</select>
-    <select data-pick aria-label="Chọn lớp">${shown.map(c => opt(c.id, [c.code || 'Lớp mới', typesOf(c.code)].filter(Boolean).join(' · '), c === cur)).join('')}</select>${btn('new', '+ Thêm lớp')}</div>`;
+    <select class="kind" data-kind aria-label="Lọc theo loại ca">${opt('', 'Tất cả loại', !kind)}${kinds.map(k => opt(k, k, k === kind, k)).join('')}</select>
+    <select data-pick aria-label="Chọn lớp">${shown.map(c => opt(c.id, c.code || 'Lớp mới', c === cur, list_(typesOf(c.code))[0])).join('')}</select>${btn('new', '+ Thêm lớp')}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
+    if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
       <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
     if (tab === 'hv') {
@@ -153,7 +162,7 @@ function draw() {
       const days = daysOf(cur);
       if (!days.includes(date)) date = [...days].sort((a, b) => Math.abs(new Date(a) - new Date(today())) - Math.abs(new Date(b) - new Date(today())))[0];
       const s = session(date) || { stars: {} };
-      x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/') + tag(typesOf(cur.code, d)), `data-id="${d}"`, d === date)).join('')}</div></section>`;
+      x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}" title="${h(typesOf(cur.code, d))}" style="border-bottom:4px solid ${list_(typesOf(cur.code, d))[0] ? colorOf(list_(typesOf(cur.code, d))[0]) : 'transparent'}"`, d === date)).join('')}</div></section>`;
       x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
@@ -190,6 +199,10 @@ function onClick(e) {
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
   else if (a === 'tab') tab = id;
+  else if (a === 'copy') {
+    navigator.clipboard.writeText(cur.code).then(() => setState('Đã chép mã'), () => setState('Không chép được, hãy bôi đen mã'));
+    return;
+  }
   else if (a === 'day') date = id;
   else if (a === 'board') return showBoard();
   else if (a === 'addSt') { cur.students.push({ id: uid(), name: '' }); save(cur); }

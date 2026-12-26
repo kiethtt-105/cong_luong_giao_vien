@@ -224,11 +224,11 @@ const Fido = (() => {
   }
   const msg = e => {
     const n = e && e.name;
-    if (n === 'NotAllowedError') return 'Passkey bị đóng hoặc hết thời gian, hãy thử lại';
-    if (n === 'AbortError') return 'Đã hủy passkey, hãy thử lại';
+    if (n === 'NotAllowedError') return 'Hộp thoại passkey bị đóng, hết thời gian chờ hoặc máy chưa cài đặt khóa. Thử lại và chọn Windows Hello / khóa USB / quét mã QR bằng điện thoại. Nếu dùng Windows Hello, hãy chắc chắn đã bật PIN hoặc vân tay trong Cài đặt Windows (NotAllowedError)';
+    if (n === 'AbortError') return 'Yêu cầu passkey bị hủy, hãy thử lại (AbortError)';
     if (n === 'InvalidStateError') return 'Khóa này đã được đăng ký cho tài khoản';
-    if (n === 'SecurityError') return 'Sai tên miền, hãy mở đúng địa chỉ của trang';
-    if (n === 'NotSupportedError') return 'Thiết bị không hỗ trợ loại khóa này';
+    if (n === 'SecurityError') return 'Tên miền không khớp với cấu hình passkey của máy chủ (RP ID). Hãy mở đúng địa chỉ chính thức của trang, không dùng IP hoặc tên miền phụ khác (SecurityError)';
+    if (n === 'NotSupportedError') return 'Thiết bị hoặc trình duyệt không hỗ trợ loại khóa mà máy chủ yêu cầu (NotSupportedError)';
     if (n === 'TypeError') return 'Tùy chọn passkey từ máy chủ không hợp lệ: ' + ((e && e.message) || '') + ' (TypeError)';
     return (e && e.message) || 'Có lỗi xảy ra';
   };
@@ -626,6 +626,7 @@ const Dd = (() => {
       b.disabled = o.disabled;
       b.setAttribute('role', 'option');
       b.textContent = o.textContent;
+      if (o.dataset.color) b.style.borderLeft = '6px solid ' + o.dataset.color;
       menu.appendChild(b);
     });
     (sel.closest('dialog[open]') || document.body).appendChild(menu);
@@ -900,9 +901,6 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
   q.dataset.tab = 'quick';
   q.innerHTML = ico('star') + '<span>Nhanh</span>';
   set.after(q);
-  // Đưa Hồ sơ sang trái nút Thêm ca để hai bên cân nhau (3 - thêm - 3)
-  const add = document.getElementById('tabAdd'), pf = document.querySelector('#tabbar [data-tab="profile"]');
-  if (add && pf) add.before(pf);
 })();
 
 const PAGE = { home: 'index.html', cal: 'cal.html', profile: 'profile.html', recon: 'recon.html', lop: 'lop.html', set: 'settings.html', quick: 'quick.html' };

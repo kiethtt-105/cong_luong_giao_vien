@@ -42,7 +42,7 @@
     .intro h2{font-size:calc(22px*var(--fs,1));font-weight:800;letter-spacing:-.01em}
     .intro p{margin-top:2px;max-width:70ch;font-size:calc(14px*var(--fs,1));color:var(--mut);line-height:1.5}
 
-    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
     .kpi{display:flex;gap:12px;align-items:center;padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-shadow:var(--sh);text-align:left}
     .kpi .ki{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:var(--tint);color:var(--pri)}
     .kpi .ki .ic{width:22px;height:22px}
@@ -169,7 +169,6 @@
     #rowBody .f small{font-weight:500;color:var(--mut)}
     textarea.mono{height:auto;padding:10px 12px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}
     #rowBody textarea.bad{border-color:var(--bad)}
-    .hv[hidden]{display:none}
     .hv{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
     .hv .chip{flex:none}
     .rg{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:14px}
@@ -197,7 +196,6 @@
     </header>
 
     <main class="view" id="main" tabindex="-1">
-      <div class="hv" id="subnav" role="tablist" hidden></div>
       <div id="pane"></div>
     </main>
     <p class="by pg-by">BCC · Design by <b>Huỳnh Trần Tuấn Kiệt</b><br />© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.</p>
@@ -205,11 +203,11 @@
     <nav class="tabbar" id="tabbar" aria-label="Các mục quản trị">
       <button type="button" data-t="home"><i data-ic="home"></i><span>Tổng quan</span><em id="homeN" hidden></em></button>
       <button type="button" data-t="users"><i data-ic="me"></i><span>Người dùng</span></button>
-      <button type="button" data-t="fb"><i data-ic="star"></i><span>Góp ý</span><em id="fbBadge" hidden></em></button>
-      <button type="button" class="tab-add" id="goApp" aria-label="Về ứng dụng"><i data-ic="back"></i></button>
-      <button type="button" data-t="report"><i data-ic="recon"></i><span>Báo cáo</span></button>
       <button type="button" data-t="log"><i data-ic="list"></i><span>Nhật ký</span></button>
-      <button type="button" data-t="system"><i data-ic="set"></i><span>Hệ thống</span></button>
+      <button type="button" class="tab-add" id="goApp" aria-label="Về ứng dụng"><i data-ic="back"></i></button>
+      <button type="button" data-t="db"><i data-ic="db"></i><span>Dữ liệu</span></button>
+      <button type="button" data-t="catalog"><i data-ic="cal"></i><span>Danh mục</span></button>
+      <button type="button" data-t="settings"><i data-ic="set"></i><span>Cài đặt</span></button>
     </nav>
   </div>
 
@@ -261,35 +259,30 @@
     const dd = Math.floor(hr / 24); return dd < 60 ? dd + ' ngày trước' : Math.floor(dd / 30) + ' tháng trước';
   };
   const idle = u => { const t = new Date(u.seen || u.created || 0).getTime(); return !!t && Date.now() - t > 30 * 864e5; };
-  // Nút dưới → các trang con; tên trang con hiện ở thanh phía trên nội dung
-  const NAV = { home: ['home'], users: ['users'], fb: ['fb'], report: ['report', 'trend'], log: ['log', 'anom'], system: ['settings', 'catalog', 'db', 'health', 'backup'] };
-  const TITLE = { home: 'Tổng quan', users: 'Người dùng', fb: 'Góp ý', report: 'Báo cáo', log: 'Nhật ký', system: 'Hệ thống' };
-  const SUB = { report: 'Tổng hợp', trend: 'Theo thời gian', log: 'Nhật ký', anom: 'Bất thường', settings: 'Cài đặt', catalog: 'Danh mục', db: 'Dữ liệu', health: 'Sức khỏe', backup: 'Sao lưu' };
-  const INS = ['fb', 'report', 'trend', 'anom', 'health', 'backup'];
-  const groupOf = t => Object.keys(NAV).find(g => NAV[g].includes(t));
-  const last = {};
+  const TABS = [
+    ['home', 'Tổng quan', 'home'], ['users', 'Người dùng', 'me'], ['log', 'Nhật ký', 'list'],
+    ['db', 'Cơ sở dữ liệu', 'key'], ['catalog', 'Danh mục', 'cal'], ['settings', 'Cài đặt', 'set']
+  ];
   let tab = 'home', data = null, filter = '', ufilter = '', usort = 'id', openUid = '', shifts = [], cat = null;
   let sessUid = '', sess = [], findOn = false, fres = null, fq = { uid: '', q: '', from: '', to: '', type: '', status: 'active', page: 0 }, editCtx = null, goOpt = null;
 
   function sync(s, txt) { $('sync').dataset.s = s; $('syncTxt').textContent = txt; }
 
+  const TITLE = Object.fromEntries(TABS.map(([k, l]) => [k, l]));
   let tabBadge = 0;
   function drawTabs(extra) {
     if (extra !== undefined) tabBadge = extra;
     extra = tabBadge;
     document.querySelectorAll('#tabbar [data-t]').forEach(b => {
-      const on = b.dataset.t === groupOf(tab);
+      const on = b.dataset.t === tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    const g = groupOf(tab), subs = NAV[g];
-    $('abTitle').textContent = TITLE[g] || 'Quản trị';
-    $('subnav').hidden = subs.length < 2;
-    $('subnav').innerHTML = subs.length < 2 ? '' : subs.map(k => '<button type="button" class="chip' + (k === tab ? ' on' : '') + '" data-page="' + k + '">' + SUB[k] + '</button>').join('');
+    $('abTitle').textContent = TITLE[tab] || 'Quản trị';
     $('homeN').hidden = !extra;
     $('homeN').textContent = extra || '';
   }
-  const intro = (t, d, right) => (right ? '<div class="intro">' + right + '</div>' : '');
+  const intro = (t, d, right) => '<div class="intro"><div><h2>' + esc(t) + '</h2></div>' + (right || '') + '</div>';
 
   function ask(o) {
     return new Promise(resolve => {
@@ -403,16 +396,18 @@
 
   function problems() {
     const u = data.users.filter(x => !x.deleted), list = [];
+    if (data.delOk === false) list.push(['wn', 'alert', 'Chưa có cột accounts.deleted_at nên chưa dùng được thùng rác tài khoản. Chạy file migrate_deleted_at.sql rồi tải lại.', '']);
     const dl = data.users.length - u.length;
-    if (dl) list.push(['wn', 'trash', dl + ' tài khoản đang trong thùng rác, sẽ tự xóa vĩnh viễn sau ' + data.effective.ACCOUNT_TRASH_DAYS + ' ngày.', 'users']);
+    if (dl) list.push(['wn', 'trash', dl + ' tài khoản đang trong thùng rác, sẽ tự xóa vĩnh viễn sau ' + data.effective.ACCOUNT_TRASH_DAYS + ' ngày. Vào Người dùng, lọc "Đã xóa" để khôi phục.', 'users']);
+    if (data.seenOk === false) list.push(['wn', 'alert', 'Chưa có cột accounts.last_seen_at nên chưa hiện được "Hoạt động cuối". Chạy file migrate_last_seen.sql trên Supabase rồi tải lại.', '']);
     const adm2 = u.filter(x => x.role === 'admin' && x.status === 'ACTIVE' && !x.totp && !x.passkeys);
-    if (adm2.length) list.push(['bad', 'alert', adm2.length + ' tài khoản admin chưa bật xác thực 2 lớp: ' + adm2.map(x => x.id).slice(0, 4).join(', ') + '.', 'users']);
+    if (adm2.length) list.push(['bad', 'alert', adm2.length + ' tài khoản admin chưa bật xác thực 2 lớp: ' + adm2.map(x => x.id).slice(0, 4).join(', ') + '. Nên bật vì admin có quyền xóa mọi dữ liệu.', 'users']);
     const fl = u.filter(x => x.fails);
     if (fl.length) list.push(['wn', 'alert', fl.length + ' tài khoản có lần nhập sai mật khẩu gần đây: ' + fl.map(x => x.id + ' (' + x.fails + ')').slice(0, 4).join(', ') + '.', 'users']);
     const lk = u.filter(x => x.status !== 'ACTIVE');
     if (lk.length) list.push(['wn', 'lock', lk.length + ' tài khoản đang bị khóa.', 'users']);
     const tr = u.reduce((s, x) => s + (x.trash || 0), 0);
-    if (tr) list.push(['wn', 'trash', tr + ' ca đang trong thùng rác.', 'users']);
+    if (tr) list.push(['wn', 'trash', tr + ' ca đang trong thùng rác. Vào mục Người dùng, bấm "Dọn thùng rác" để xóa vĩnh viễn ca cũ.', 'users']);
     if (!list.length) list.push(['ok', 'check', 'Không có vấn đề nào cần xử lý.', '']);
     return list;
   }
@@ -511,12 +506,12 @@
     const kpi = (cls, ic, n, l, go, at) => '<' + (go ? 'button type="button" data-go="' + go + '"' + (at || '') : 'div') + ' class="kpi ' + cls + '"><span class="ki">' + ico(ic) + '</span><div><b>' + n + '</b><span>' + l + '</span></div></' + (go ? 'button' : 'div') + '>';
     const pr = problems(), bad = pr.filter(p => p[0] !== 'ok').length;
     drawTabs(bad);
-    pane.innerHTML = intro('Tổng quan', 'Tình hình hệ thống trong một màn hình. Số liệu lấy trực tiếp từ cơ sở dữ liệu mỗi lần mở trang.')
+    pane.innerHTML = Ins.chips() + intro('Tổng quan', 'Tình hình hệ thống trong một màn hình. Số liệu lấy trực tiếp từ cơ sở dữ liệu mỗi lần mở trang.')
       + '<div class="kpis">' + kpi('', 'me', u.length, 'Tài khoản', 'users', ' data-uf=""') + kpi('ok', 'check', act, 'Đang hoạt động', 'users', ' data-uf=""')
       + (data.seenOk === false ? '' : kpi('info', 'me', u.filter(x => x.seen && Date.now() - new Date(x.seen) < 7 * 864e5).length, 'Dùng app 7 ngày qua', 'users', ' data-uf="recent"'))
-      + kpi('info', 'lock', with2 + '/' + u.length, 'Đã bật 2 lớp', 'users', ' data-uf="no2fa"') + kpi('', 'cal', tot.s, 'Ca trực', 'users', ' data-find="active"')
+      + kpi('info', 'lock', with2 + '/' + u.length, 'Đã bật 2 lớp (bấm xem người chưa bật)', 'users', ' data-uf="no2fa"') + kpi('', 'cal', tot.s, 'Ca trực', 'users', ' data-find="active"')
       + kpi('wn', 'trash', tot.t, 'Ca trong thùng rác', 'users', ' data-find="trash"') + '</div>'
-      + '<section class="card" id="payCard"><div class="head"><h3>Lương tháng này</h3><button type="button" class="btn sm" data-go="report">Xem báo cáo đầy đủ</button></div><div id="payBox" class="hint">Đang tải…</div></section>'
+      + '<section class="card" id="payCard"><div class="head"><h3>Lương tháng này</h3><button type="button" class="btn sm" data-hv="report">Xem báo cáo đầy đủ</button></div><div id="payBox" class="hint">Đang tải…</div></section>'
       + '<div class="adm-grid"><section class="card"><div class="head"><h3>Cần chú ý</h3></div><div class="al-list">'
       + pr.map(p => '<div class="al-it ' + p[0] + '">' + ico(p[1]) + '<span>' + esc(p[2]) + '</span>' + (p[3] ? '<button type="button" class="btn sm" data-go="' + p[3] + '">Xem</button>' : '') + '</div>').join('') + '</div></section>'
       + '<section class="card"><div class="head"><h3>Thao tác gần đây</h3><button type="button" class="btn sm" data-go="log">Mở nhật ký</button></div><div id="feedA" class="hint">Đang tải…</div></section>'
@@ -528,7 +523,7 @@
       $(id).innerHTML = r.rows.length ? '<div class="feed">' + r.rows.map(x => '<div class="feed-it"><time>' + esc(rowTime(r.m, x)) + '</time><span>' + esc(rowText(r.m, x)) + '</span></div>').join('') + '</div>'
         : '<p class="hint">' + (r.err ? 'Không đọc được bảng: ' + esc(r.err) : empty) + '</p>';
     };
-    fill('feedA', 'admin_log', 'Chưa có dòng nào.');
+    fill('feedA', 'admin_log', 'Chưa có dòng nào. Mỗi thao tác của admin đáng lẽ phải được ghi vào đây, xem mục Nhật ký để biết cách kiểm tra.');
     (async () => {
       try {
         const t = new Date(Date.now() + 7 * 36e5), ym = t.toISOString().slice(0, 7), today = t.toISOString().slice(0, 10);
@@ -551,7 +546,7 @@
             : '<p class="hint">Tháng này chưa có ca nào.</p>');
       } catch (e) { if ($('payBox')) { $('payBox').className = 'hint'; $('payBox').textContent = 'Không tải được số liệu lương: ' + e.message; } }
     })();
-    fill('feedV', 'visit_log', 'Chưa có dòng nào.');
+    fill('feedV', 'visit_log', 'Chưa có dòng nào. Mỗi lượt đăng nhập đáng lẽ phải được ghi vào đây, xem mục Nhật ký để biết cách kiểm tra.');
   }
 
   function deletedRow(u) {
@@ -1002,7 +997,7 @@
     const SECS = [
       ['acc', 'Tài khoản', card('Đăng ký tài khoản', sw('REGISTER_ENABLED', 'Cho phép người lạ tự đăng ký', 'Nên tắt khi mọi giáo viên đã có tài khoản.'))
         + card('Đăng nhập và bảo mật', grid(['SESSION_DAYS', 'LOGIN_MAX_FAILS', 'LOGIN_WINDOW_MIN']))],
-      ['mail', 'Email', card('Loại email được gửi', mev.map(e => '<div class="mfa-st"><div><b>' + esc(e.label) + '</b></div><label class="switch"><input type="checkbox" data-mo="' + esc(e.id) + '"' + (mailOff.includes(e.id) ? '' : ' checked') + ' aria-label="' + esc(e.label) + '" /><i></i></label></div>').join('')
+      ['mail', 'Email', card('Loại email được gửi', mev.map(e => '<div class="mfa-st"><div><b>' + esc(e.label) + '</b><span>' + esc(e.when) + '</span></div><label class="switch"><input type="checkbox" data-mo="' + esc(e.id) + '"' + (mailOff.includes(e.id) ? '' : ' checked') + ' aria-label="' + esc(e.label) + '" /><i></i></label></div>').join('')
           + sw('MAIL_USER_OPTOUT', 'Cho phép giáo viên tự tắt email tùy chọn', 'Khi tắt mục này, lựa chọn riêng của từng người không còn được áp dụng.'))
         + card('Gửi thử', '<div class="rg"><label class="f"><span>Gửi tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label><button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>')],
       ['data', 'Lưu trữ', card('Thời gian giữ dữ liệu', grid(['TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS']))
@@ -1056,23 +1051,25 @@
     ranks: 'Đơn giá theo từng bậc và loại trực. "Tính theo %" = nhân thêm tỷ lệ phần trăm; "Lương cố định" = tính theo ca thay vì theo giờ.',
     bus: 'Các cơ sở hiển thị trong form thêm ca. Mã cơ sở là giá trị lưu vào ca.',
     shifts: 'Các ca và khung giờ để chọn nhanh. Khung giờ phải có dạng 08:30-10:30.',
-    types: 'Tick vào loại thông tin nào bắt buộc phải nhập khi tạo ca thuộc loại trực đó.'
+    types: 'Tick vào loại thông tin nào bắt buộc phải nhập khi tạo ca thuộc loại trực đó. Màu thẻ dùng ở trang Lớp.'
   };
   const COLS = {
     ranks: [['rank', 'Bậc', 'text'], ['type', 'Loại trực', 'text'], ['rate', 'Mức lương', 'number'], ['usePct', 'Tính theo %', 'check'], ['flat', 'Lương cố định', 'check']],
     bus: [['bu', 'Mã cơ sở', 'text'], ['name', 'Tên', 'text'], ['lane', 'Khu vực', 'text']],
     shifts: [['shift', 'Ca', 'text'], ['time', 'Khung giờ', 'text'], ['hours', 'Số giờ', 'number']],
-    types: [['type', 'Loại trực', 'text'], ['needLink', 'Bắt buộc link LMS', 'check'], ['needStudents', 'Bắt buộc số học viên', 'check'], ['needClass', 'Bắt buộc mã lớp', 'check']]
+    types: [['type', 'Loại trực', 'text'], ['needLink', 'Bắt buộc link LMS', 'check'], ['needStudents', 'Bắt buộc số học viên', 'check'], ['needClass', 'Bắt buộc mã lớp', 'check'], ['color', 'Màu thẻ', 'color']]
   };
   const KEY = { ranks: r => (r.rank + '|' + r.type).toLowerCase(), bus: r => String(r.bu).toLowerCase(), shifts: r => String(r.shift).toLowerCase(), types: r => String(r.type).toLowerCase() };
   const REQ = { ranks: ['rank', 'type'], bus: ['bu'], shifts: ['shift'], types: ['type'] };
   const TIME_RE = /^\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}$/;
-  function cellHtml(c, v) {
+  const DEF_COLOR = { TA: '#2563eb', LEC: '#7c3aed', SUPPLY: '#ea580c', MAKEUP: '#0d9488', JUDGE: '#db2777', FIXED: '#16a34a' };
+  function cellHtml(c, v, r) {
     const lb = ' aria-label="' + esc(c[1]) + '"';
     if (c[2] === 'check') return '<td class="c"><input type="checkbox" data-c="' + c[0] + '"' + lb + (v === true ? ' checked' : '') + ' /></td>';
+    if (c[2] === 'color') return '<td><input type="color" style="width:64px;padding:4px" data-c="' + c[0] + '"' + lb + ' value="' + esc(v || DEF_COLOR[String(r.type || '').trim().toUpperCase()] || '#64748b') + '" /></td>';
     return '<td><input type="' + (c[2] === 'number' ? 'number" step="any" min="0' : 'text') + '" data-c="' + c[0] + '"' + lb + ' value="' + esc(v == null ? '' : v) + '" /></td>';
   }
-  const rowHtml = (t, r) => '<tr>' + COLS[t].map(c => cellHtml(c, r[c[0]])).join('') + '<td><button type="button" class="btn sm danger" data-del>Xóa</button></td></tr>';
+  const rowHtml = (t, r) => '<tr>' + COLS[t].map(c => cellHtml(c, r[c[0]], r)).join('') + '<td><button type="button" class="btn sm danger" data-del>Xóa</button></td></tr>';
   const norm = v => String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase();
   function dupNote(t) {
     const find = f => { const seen = new Set(), out = new Set(); cat[t].forEach(r => { const k = f(r); if (!k) return; if (seen.has(k)) out.add(k); seen.add(k); }); return [...out]; };
@@ -1133,7 +1130,7 @@
           const i = tr.querySelector('[data-c="' + c[0] + '"]'); ins[c[0]] = i;
           o[c[0]] = c[2] === 'check' ? i.checked : c[2] === 'number' ? (i.value.trim() === '' ? '' : Number(i.value)) : i.value.trim();
         });
-        if (!COLS[t].some(c => c[2] !== 'check' && o[c[0]] !== '')) return;
+        if (!COLS[t].some(c => c[2] !== 'check' && c[2] !== 'color' && o[c[0]] !== '')) return;
         REQ[t].forEach(k => { if (o[k] === '') flag(ins[k], 'Thiếu "' + lb(k) + '"'); });
         COLS[t].forEach(c => { if (c[2] === 'number' && o[c[0]] !== '' && !(o[c[0]] >= 0)) flag(ins[c[0]], '"' + lb(c[0]) + '" phải là số không âm'); });
         if (t === 'shifts' && o.time && !TIME_RE.test(o.time)) flag(ins.time, 'Khung giờ phải dạng 08:30-10:30');
@@ -1352,7 +1349,6 @@
     const sv = tab === 'settings' && pane.querySelector('.set-save');
     if (sv && !sv.hidden && !await ask({ title: 'Thay đổi chưa lưu', msg: 'Cài đặt đang sửa chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;
     tab = t;
-    last[groupOf(t)] = t;
     T = null;
     drawTabs();
     if (!soft) {
@@ -1360,8 +1356,7 @@
       window.scrollTo({ top: 0 });
     }
     await run(async () => {
-      if (t === 'home') { await loadUsers(); await drawHome(); }
-      else if (INS.includes(t)) await Ins.draw(t);
+      if (t === 'home') { if (Ins.view() === 'now') { await loadUsers(); await drawHome(); } else await Ins.draw(); }
       else if (t === 'users') {
         const o = goOpt; goOpt = null;
         if (o && o.uf !== undefined) ufilter = o.uf;
@@ -1376,15 +1371,10 @@
     });
   }
   const Ins = AdminInsights({ pane, api, run, ask, intro, short, tab: () => tab, show, getCat: () => cat });
-  const openGroup = g => {
-    if (g === groupOf(tab) && tab === 'catalog' && pane.querySelector('[data-ct]')) return;
-    show(last[g] || NAV[g][0]);
-  };
-  $('tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (b) openGroup(b.dataset.t); };
-  $('subnav').onclick = e => { const b = e.target.closest('[data-page]'); if (b && b.dataset.page !== tab) show(b.dataset.page); };
+  $('tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (b && !(b.dataset.t === 'catalog' && tab === 'catalog' && pane.querySelector('[data-ct]'))) show(b.dataset.t); };
   $('goApp').onclick = () => { location.href = '/index.html'; };
 
-  const ADM_KEYS = { '1': 'home', '2': 'users', '3': 'fb', '4': 'report', '5': 'log', '6': 'system' };
+  const ADM_KEYS = { '1': 'home', '2': 'users', '3': 'log', '4': 'db', '5': 'catalog', '6': 'settings' };
   document.querySelectorAll('#tabbar [data-t]').forEach(b => {
     const k = Object.keys(ADM_KEYS).find(x => ADM_KEYS[x] === b.dataset.t);
     if (k) b.title = (b.textContent.trim() || b.dataset.t) + ' (' + k + ')';
@@ -1402,7 +1392,7 @@
     if (document.querySelector('dialog[open]')) return;
     const k = normKey(e);
     if (!k) return;
-    if (ADM_KEYS[k]) { e.preventDefault(); openGroup(ADM_KEYS[k]); }
+    if (ADM_KEYS[k]) { e.preventDefault(); show(ADM_KEYS[k]); }
     else if (k === 'R') { e.preventDefault(); memo.clear(); show(tab); }
     else if (k === 'A') { e.preventDefault(); location.href = '/index.html'; }
     else if (k === 'F') { const q = $('q') || $('dbQ') || $('lgWho'); if (q) { e.preventDefault(); q.focus(); q.select(); } }

@@ -27,7 +27,7 @@ const idsOf = v => {
 const CAT = {
   ranks: { t: 'catalog_ranks', k: 'rank', key: r => r.rank + '|' + r.type, f: r => ({ rank: s(r.rank, 40), type: s(r.type, 40), rate: Math.max(0, n(r.rate)), use_pct: r.usePct === true, flat: r.flat === true }), ok: r => r.rank && r.type },
   bus: { t: 'catalog_bus', k: 'bu', key: r => r.bu, f: (r, i) => ({ bu: s(r.bu, 40), name: s(r.name, 100), lane: s(r.lane, 40), sort: i }), ok: r => r.bu },
-  types: { t: 'catalog_types', k: 'type', key: r => r.type, f: (r, i) => ({ type: s(r.type, 40), need_link: r.needLink === true, need_students: r.needStudents === true, need_class: r.needClass === true, sort: i }), ok: r => r.type },
+  types: { t: 'catalog_types', k: 'type', key: r => r.type, f: (r, i) => ({ type: s(r.type, 40), need_link: r.needLink === true, need_students: r.needStudents === true, need_class: r.needClass === true, color: /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '', sort: i }), ok: r => r.type },
   shifts: { t: 'catalog_shifts', k: 'shift', key: r => r.shift, f: (r, i) => ({ shift: s(r.shift, 60), time: s(r.time, 40), hours: r.hours === '' || r.hours == null ? null : Math.max(0, n(r.hours)), sort: i }), ok: r => r.shift }
 };
 
@@ -79,7 +79,7 @@ const DB = {
   shifts: TB('Ca trực', ['id'], 'id:t user_id:t date:a type:t bu:t shift:t start_time:t end_time:t salary:n link:t pct:n note:t class_code:t students:n checkouts:j cancel:b checked:b created_at:d updated_at:d deleted_at:e', { sort: 'date', dir: 'desc' }),
   catalog_ranks: TB('Danh mục · Bậc lương', ['rank', 'type'], 'rank:t type:t rate:n use_pct:b flat:b'),
   catalog_bus: TB('Danh mục · Cơ sở', ['bu'], 'bu:t name:t lane:t sort:n'),
-  catalog_types: TB('Danh mục · Quy tắc loại trực', ['type'], 'type:t need_link:b need_students:b need_class:b sort:n'),
+  catalog_types: TB('Danh mục · Quy tắc loại trực', ['type'], 'type:t need_link:b need_students:b need_class:b color:t sort:n'),
   catalog_shifts: TB('Danh mục · Ca', ['shift'], 'shift:t time:t hours:n sort:n'),
   quick_links: TB('Thẻ chức năng nhanh', ['id'], 'id:d label:t url:t icon:t sort:n active:b', { sort: 'sort' }),
   app_settings: TB('Cài đặt hệ thống', ['key'], 'key:t value:t updated_at:d'),
