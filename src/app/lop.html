@@ -17,7 +17,10 @@
 .lp input,.lp select,.lp textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1}
 .lp textarea{width:100%;box-sizing:border-box}
 .lp input[data-f]{flex:1 1 140px}
-.lp .hv{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);margin-top:8px}
+.lp .hv{padding-top:10px;border-top:1px solid var(--line);margin-top:10px}
+.lp dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:8px 0;font-size:14px}
+.lp dt{color:var(--mut)}
+.lp dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .lp .on{background:var(--pri);color:var(--on-pri)}
 #board{position:fixed;inset:0;z-index:99;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
 #board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
@@ -96,10 +99,17 @@ const dmy = d => d.split('-').reverse().join('/');
 function trialHtml() {
   const rs = shifts.filter(r => !r.cancel && String(r.type).toUpperCase() === 'FIXED' && (Number(r.students) > 0 || (r.checkouts || []).length))
     .sort((a, b) => b.date.localeCompare(a.date) || String(b.start).localeCompare(String(a.start)));
+  const isUrl = v => /^https?:\/\//i.test(v || '');
+  const link = (url, label) => isUrl(url) ? `<a class="btn sm" href="${h(url)}" target="_blank" rel="noopener">${label} ↗</a>` : '';
+  const info = items => `<dl>${items.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${h(v)}</dd>`).join('')}</dl>`;
   return rs.map(r => {
-    const hv = (r.checkouts || []).filter(v => v.candidate || v.course || v.link || v.note);
+    const hv = (r.checkouts || []).filter(v => v && (v.candidate || v.course || v.link || v.note || v.consultant || v.title || v.crm));
     const missing = Math.max(0, (Number(r.students) || 0) - hv.length);
-    return `<section><b>${h([dmy(r.date), [r.start, r.end].filter(Boolean).join('–'), r.bu].filter(Boolean).join(' · '))}</b>${hv.map(v => `<div class="hv"><span><b>${h(v.candidate || 'Chưa nhập tên')}</b> ${h([v.course, v.status, v.consultant && 'TV: ' + v.consultant].filter(Boolean).join(' · '))}${v.note ? '<br>' + h(v.note) : ''}</span>${/^https?:\/\//i.test(v.link || '') ? `<a class="btn sm" href="${h(v.link)}" target="_blank" rel="noopener">Checkout ↗</a>` : ''}</div>`).join('')}${missing ? `<div class="hv">${missing} học viên chưa nhập thông tin trong ca này</div>` : ''}</section>`;
+    return `<section><b>${h([dmy(r.date), [r.start, r.end].filter(Boolean).join('–'), r.bu].filter(Boolean).join(' · '))}</b>
+      ${info([['Ca', r.shift], ['Số học viên', String(Number(r.students) || 0)], ['Trạng thái ca', r.check ? 'Đã check' : 'Chưa check'], ['Ghi chú ca', r.note]])}${link(r.link, 'Mở LMS')}
+      ${hv.map((v, i) => `<div class="hv"><b>${i + 1}. ${h(v.candidate || 'Chưa nhập tên')}</b>
+        ${info([['Khoá', v.course], ['Kết quả', v.status], ['Tư vấn (sale)', v.consultant], ['Tiêu đề', v.title], ['Ngày tạo', v.createdAt], ['CRM', isUrl(v.crm) ? '' : v.crm], ['LMS', v.lms || v.done ? 'Đã làm' : 'Chưa'], ['Done', v.done ? 'Rồi' : 'Chưa'], ['Ghi chú', v.note]])}
+        <div class="bar">${link(v.link, 'Checkout')}${link(v.crm, 'CRM')}${v.tps !== v.link ? link(v.tps, 'TPS') : ''}</div></div>`).join('')}${missing ? `<div class="hv">${missing} học viên chưa nhập thông tin trong ca này</div>` : ''}</section>`;
   }).join('') || '<section>Chưa có ca Fixed nào có học viên.</section>';
 }
 function title() {
@@ -124,8 +134,7 @@ function render() {
     x += `<section><div class="bar"><input type="date" id="date" value="${date}"></div>
       <div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}"`, d === date)).join('')}</div>
       <textarea data-note="" rows="3" placeholder="Ghi chú chung của buổi">${h(s.note)}</textarea></section>`;
-    x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${v.id}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${v.id}"`)}</div>
-      <textarea data-note="${v.id}" rows="2" placeholder="Ghi chú riêng">${h(s.notes[v.id])}</textarea></section>`).join('') || '<section>Thêm học viên ở tab “Học viên” trước.</section>';
+    x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${v.id}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${v.id}"`)}</div></section>`).join('') || '<section>Thêm học viên ở tab “Học viên” trước.</section>';
   }
   el('out').innerHTML = x;
 }
