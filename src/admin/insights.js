@@ -1,8 +1,8 @@
 function AdminInsights(A) {
   const { pane, api, run, ask, intro, short } = A;
-  const VIEWS = [['now', 'Hiện trạng'], ['fb', 'Góp ý'], ['trend', 'Theo thời gian'], ['report', 'Báo cáo'], ['anom', 'Bất thường'], ['health', 'Sức khỏe'], ['backup', 'Sao lưu']];
   let fbNew = 0;
-  let view = 'now', seq = 0;
+  const badge = n => { fbNew = n || 0; const e = $('fbBadge'); e.hidden = !fbNew; e.textContent = fbNew > 99 ? '99+' : fbNew; };
+  let view = '', seq = 0;
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   const back = n => addDays(today(), -n);
   const P = {
@@ -14,13 +14,12 @@ function AdminInsights(A) {
   let fbData = null;
   let rep = null, repTab = 'byUser', anom = null, file = null, plan = null;
   const nf = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-  const chips = () => '<div class="hv" role="tablist">' + VIEWS.map(([k, l]) => '<button type="button" class="chip' + (view === k ? ' on' : '') + '" data-hv="' + k + '">' + l + (k === 'fb' && fbNew ? ' <em class="tag wn">' + (fbNew > 99 ? '99+' : fbNew) + '</em>' : '') + '</button>').join('') + '</div>';
   const splitPage = r => {
     const m = /^\[Màn hình: ([^\]\n]{1,120})\]\n?/.exec(r.content || '');
     return m ? { page: r.page || m[1], text: r.content.slice(m[0].length) } : { page: r.page || '', text: r.content || '' };
   };
-  const alive = (n, v) => n === seq && A.tab() === 'home' && view === v;
-  const shell = (title, desc, body, right) => { pane.innerHTML = chips() + intro(title, desc, right) + body; };
+  const alive = (n, v) => n === seq && A.tab() === v && view === v;
+  const shell = (title, desc, body, right) => { pane.innerHTML = intro(title, desc, right) + body; };
   const wait = '<p class="hint adm-load">Đang tải…</p>';
   const kpi = (ic, n, l, cls) => '<div class="kpi ' + (cls || '') + '"><span class="ki">' + ico(ic) + '</span><div><b>' + n + '</b><span>' + l + '</span></div></div>';
 
@@ -175,11 +174,11 @@ function AdminInsights(A) {
     if (!fbData) fbPaint();
     const r = await api('feedbackList', FQ);
     if (!alive(n, 'fb')) return;
-    fbData = r; fbNew = r.counts.new || 0; fbPaint();
+    fbData = r; badge(r.counts.new); fbPaint();
   }
   const fid = b => Number(b.closest('[data-fid]').dataset.fid);
-  const fbReload = async () => { fbData = await api('feedbackList', FQ); fbNew = fbData.counts.new || 0; fbPaint(); };
-  api('feedbackList', { status: 'new', kind: '', stars: '', q: '', page: 0 }).then(r => { fbNew = (r && r.counts && r.counts.new) || 0; const h = pane.querySelector('[data-hv="fb"]'); if (h && fbNew && !h.querySelector('em')) h.insertAdjacentHTML('beforeend', ' <em class="tag wn">' + (fbNew > 99 ? '99+' : fbNew) + '</em>'); }).catch(() => {});
+  const fbReload = async () => { fbData = await api('feedbackList', FQ); badge(fbData.counts.new); fbPaint(); };
+  api('feedbackList', { status: 'new', kind: '', stars: '', q: '', page: 0 }).then(r => badge(r && r.counts && r.counts.new)).catch(() => {});
 
   const pwIn = (id, label, ac) => '<label class="f"><span>' + label + '</span><input type="password" id="' + id + '" autocomplete="' + ac + '" /></label>';
   function vBackup() {
@@ -270,9 +269,9 @@ function AdminInsights(A) {
   }
 
   const DRAW = { trend: vTrend, report: vReport, anom: vAnom, health: vHealth, backup: vBackup, fb: vFb };
-  async function draw() {
+  async function draw(v) {
+    view = v;
     const n = ++seq;
-    if (view === 'now') return A.show('home');
     await DRAW[view](n);
   }
 
@@ -330,8 +329,6 @@ function AdminInsights(A) {
 
   pane.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'fbQ' && !e.isComposing) { e.preventDefault(); run(ACT.fbGo); } });
   pane.addEventListener('click', e => {
-    const h = e.target.closest('[data-hv]');
-    if (h) { view = h.dataset.hv; return A.show('home', true); }
     const b = e.target.closest('[data-iv]');
     if (!b || b.disabled) return;
     const fn = ACT[b.dataset.iv];
@@ -341,5 +338,5 @@ function AdminInsights(A) {
     run(async () => { try { await fn(b); } finally { if (slow) b.disabled = false; } });
   });
 
-  return { chips, draw, versions, view: () => view };
+  return { draw, versions };
 }

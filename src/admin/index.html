@@ -42,7 +42,7 @@
     .intro h2{font-size:calc(22px*var(--fs,1));font-weight:800;letter-spacing:-.01em}
     .intro p{margin-top:2px;max-width:70ch;font-size:calc(14px*var(--fs,1));color:var(--mut);line-height:1.5}
 
-    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
     .kpi{display:flex;gap:12px;align-items:center;padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-shadow:var(--sh);text-align:left}
     .kpi .ki{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:var(--tint);color:var(--pri)}
     .kpi .ki .ic{width:22px;height:22px}
@@ -169,6 +169,7 @@
     #rowBody .f small{font-weight:500;color:var(--mut)}
     textarea.mono{height:auto;padding:10px 12px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}
     #rowBody textarea.bad{border-color:var(--bad)}
+    .hv[hidden]{display:none}
     .hv{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
     .hv .chip{flex:none}
     .rg{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:14px}
@@ -196,6 +197,7 @@
     </header>
 
     <main class="view" id="main" tabindex="-1">
+      <div class="hv" id="subnav" role="tablist" hidden></div>
       <div id="pane"></div>
     </main>
     <p class="by pg-by">BCC · Design by <b>Huỳnh Trần Tuấn Kiệt</b><br />© 2026 Huỳnh Trần Tuấn Kiệt. Bảo lưu mọi quyền.</p>
@@ -203,11 +205,11 @@
     <nav class="tabbar" id="tabbar" aria-label="Các mục quản trị">
       <button type="button" data-t="home"><i data-ic="home"></i><span>Tổng quan</span><em id="homeN" hidden></em></button>
       <button type="button" data-t="users"><i data-ic="me"></i><span>Người dùng</span></button>
-      <button type="button" data-t="log"><i data-ic="list"></i><span>Nhật ký</span></button>
+      <button type="button" data-t="fb"><i data-ic="star"></i><span>Góp ý</span><em id="fbBadge" hidden></em></button>
       <button type="button" class="tab-add" id="goApp" aria-label="Về ứng dụng"><i data-ic="back"></i></button>
-      <button type="button" data-t="db"><i data-ic="db"></i><span>Dữ liệu</span></button>
-      <button type="button" data-t="catalog"><i data-ic="cal"></i><span>Danh mục</span></button>
-      <button type="button" data-t="settings"><i data-ic="set"></i><span>Cài đặt</span></button>
+      <button type="button" data-t="report"><i data-ic="recon"></i><span>Báo cáo</span></button>
+      <button type="button" data-t="log"><i data-ic="list"></i><span>Nhật ký</span></button>
+      <button type="button" data-t="system"><i data-ic="set"></i><span>Hệ thống</span></button>
     </nav>
   </div>
 
@@ -259,30 +261,35 @@
     const dd = Math.floor(hr / 24); return dd < 60 ? dd + ' ngày trước' : Math.floor(dd / 30) + ' tháng trước';
   };
   const idle = u => { const t = new Date(u.seen || u.created || 0).getTime(); return !!t && Date.now() - t > 30 * 864e5; };
-  const TABS = [
-    ['home', 'Tổng quan', 'home'], ['users', 'Người dùng', 'me'], ['log', 'Nhật ký', 'list'],
-    ['db', 'Cơ sở dữ liệu', 'key'], ['catalog', 'Danh mục', 'cal'], ['settings', 'Cài đặt', 'set']
-  ];
+  // Nút dưới → các trang con; tên trang con hiện ở thanh phía trên nội dung
+  const NAV = { home: ['home'], users: ['users'], fb: ['fb'], report: ['report', 'trend'], log: ['log', 'anom'], system: ['settings', 'catalog', 'db', 'health', 'backup'] };
+  const TITLE = { home: 'Tổng quan', users: 'Người dùng', fb: 'Góp ý', report: 'Báo cáo', log: 'Nhật ký', system: 'Hệ thống' };
+  const SUB = { report: 'Tổng hợp', trend: 'Theo thời gian', log: 'Nhật ký', anom: 'Bất thường', settings: 'Cài đặt', catalog: 'Danh mục', db: 'Dữ liệu', health: 'Sức khỏe', backup: 'Sao lưu' };
+  const INS = ['fb', 'report', 'trend', 'anom', 'health', 'backup'];
+  const groupOf = t => Object.keys(NAV).find(g => NAV[g].includes(t));
+  const last = {};
   let tab = 'home', data = null, filter = '', ufilter = '', usort = 'id', openUid = '', shifts = [], cat = null;
   let sessUid = '', sess = [], findOn = false, fres = null, fq = { uid: '', q: '', from: '', to: '', type: '', status: 'active', page: 0 }, editCtx = null, goOpt = null;
 
   function sync(s, txt) { $('sync').dataset.s = s; $('syncTxt').textContent = txt; }
 
-  const TITLE = Object.fromEntries(TABS.map(([k, l]) => [k, l]));
   let tabBadge = 0;
   function drawTabs(extra) {
     if (extra !== undefined) tabBadge = extra;
     extra = tabBadge;
     document.querySelectorAll('#tabbar [data-t]').forEach(b => {
-      const on = b.dataset.t === tab;
+      const on = b.dataset.t === groupOf(tab);
       b.classList.toggle('on', on);
       b.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    $('abTitle').textContent = TITLE[tab] || 'Quản trị';
+    const g = groupOf(tab), subs = NAV[g];
+    $('abTitle').textContent = TITLE[g] || 'Quản trị';
+    $('subnav').hidden = subs.length < 2;
+    $('subnav').innerHTML = subs.length < 2 ? '' : subs.map(k => '<button type="button" class="chip' + (k === tab ? ' on' : '') + '" data-page="' + k + '">' + SUB[k] + '</button>').join('');
     $('homeN').hidden = !extra;
     $('homeN').textContent = extra || '';
   }
-  const intro = (t, d, right) => '<div class="intro"><div><h2>' + esc(t) + '</h2></div>' + (right || '') + '</div>';
+  const intro = (t, d, right) => (right ? '<div class="intro">' + right + '</div>' : '');
 
   function ask(o) {
     return new Promise(resolve => {
@@ -504,12 +511,12 @@
     const kpi = (cls, ic, n, l, go, at) => '<' + (go ? 'button type="button" data-go="' + go + '"' + (at || '') : 'div') + ' class="kpi ' + cls + '"><span class="ki">' + ico(ic) + '</span><div><b>' + n + '</b><span>' + l + '</span></div></' + (go ? 'button' : 'div') + '>';
     const pr = problems(), bad = pr.filter(p => p[0] !== 'ok').length;
     drawTabs(bad);
-    pane.innerHTML = Ins.chips() + intro('Tổng quan', 'Tình hình hệ thống trong một màn hình. Số liệu lấy trực tiếp từ cơ sở dữ liệu mỗi lần mở trang.')
+    pane.innerHTML = intro('Tổng quan', 'Tình hình hệ thống trong một màn hình. Số liệu lấy trực tiếp từ cơ sở dữ liệu mỗi lần mở trang.')
       + '<div class="kpis">' + kpi('', 'me', u.length, 'Tài khoản', 'users', ' data-uf=""') + kpi('ok', 'check', act, 'Đang hoạt động', 'users', ' data-uf=""')
       + (data.seenOk === false ? '' : kpi('info', 'me', u.filter(x => x.seen && Date.now() - new Date(x.seen) < 7 * 864e5).length, 'Dùng app 7 ngày qua', 'users', ' data-uf="recent"'))
       + kpi('info', 'lock', with2 + '/' + u.length, 'Đã bật 2 lớp', 'users', ' data-uf="no2fa"') + kpi('', 'cal', tot.s, 'Ca trực', 'users', ' data-find="active"')
       + kpi('wn', 'trash', tot.t, 'Ca trong thùng rác', 'users', ' data-find="trash"') + '</div>'
-      + '<section class="card" id="payCard"><div class="head"><h3>Lương tháng này</h3><button type="button" class="btn sm" data-hv="report">Xem báo cáo đầy đủ</button></div><div id="payBox" class="hint">Đang tải…</div></section>'
+      + '<section class="card" id="payCard"><div class="head"><h3>Lương tháng này</h3><button type="button" class="btn sm" data-go="report">Xem báo cáo đầy đủ</button></div><div id="payBox" class="hint">Đang tải…</div></section>'
       + '<div class="adm-grid"><section class="card"><div class="head"><h3>Cần chú ý</h3></div><div class="al-list">'
       + pr.map(p => '<div class="al-it ' + p[0] + '">' + ico(p[1]) + '<span>' + esc(p[2]) + '</span>' + (p[3] ? '<button type="button" class="btn sm" data-go="' + p[3] + '">Xem</button>' : '') + '</div>').join('') + '</div></section>'
       + '<section class="card"><div class="head"><h3>Thao tác gần đây</h3><button type="button" class="btn sm" data-go="log">Mở nhật ký</button></div><div id="feedA" class="hint">Đang tải…</div></section>'
@@ -1345,6 +1352,7 @@
     const sv = tab === 'settings' && pane.querySelector('.set-save');
     if (sv && !sv.hidden && !await ask({ title: 'Thay đổi chưa lưu', msg: 'Cài đặt đang sửa chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;
     tab = t;
+    last[groupOf(t)] = t;
     T = null;
     drawTabs();
     if (!soft) {
@@ -1352,7 +1360,8 @@
       window.scrollTo({ top: 0 });
     }
     await run(async () => {
-      if (t === 'home') { if (Ins.view() === 'now') { await loadUsers(); await drawHome(); } else await Ins.draw(); }
+      if (t === 'home') { await loadUsers(); await drawHome(); }
+      else if (INS.includes(t)) await Ins.draw(t);
       else if (t === 'users') {
         const o = goOpt; goOpt = null;
         if (o && o.uf !== undefined) ufilter = o.uf;
@@ -1367,10 +1376,15 @@
     });
   }
   const Ins = AdminInsights({ pane, api, run, ask, intro, short, tab: () => tab, show, getCat: () => cat });
-  $('tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (b && !(b.dataset.t === 'catalog' && tab === 'catalog' && pane.querySelector('[data-ct]'))) show(b.dataset.t); };
+  const openGroup = g => {
+    if (g === groupOf(tab) && tab === 'catalog' && pane.querySelector('[data-ct]')) return;
+    show(last[g] || NAV[g][0]);
+  };
+  $('tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (b) openGroup(b.dataset.t); };
+  $('subnav').onclick = e => { const b = e.target.closest('[data-page]'); if (b && b.dataset.page !== tab) show(b.dataset.page); };
   $('goApp').onclick = () => { location.href = '/index.html'; };
 
-  const ADM_KEYS = { '1': 'home', '2': 'users', '3': 'log', '4': 'db', '5': 'catalog', '6': 'settings' };
+  const ADM_KEYS = { '1': 'home', '2': 'users', '3': 'fb', '4': 'report', '5': 'log', '6': 'system' };
   document.querySelectorAll('#tabbar [data-t]').forEach(b => {
     const k = Object.keys(ADM_KEYS).find(x => ADM_KEYS[x] === b.dataset.t);
     if (k) b.title = (b.textContent.trim() || b.dataset.t) + ' (' + k + ')';
@@ -1388,7 +1402,7 @@
     if (document.querySelector('dialog[open]')) return;
     const k = normKey(e);
     if (!k) return;
-    if (ADM_KEYS[k]) { e.preventDefault(); show(ADM_KEYS[k]); }
+    if (ADM_KEYS[k]) { e.preventDefault(); openGroup(ADM_KEYS[k]); }
     else if (k === 'R') { e.preventDefault(); memo.clear(); show(tab); }
     else if (k === 'A') { e.preventDefault(); location.href = '/index.html'; }
     else if (k === 'F') { const q = $('q') || $('dbQ') || $('lgWho'); if (q) { e.preventDefault(); q.focus(); q.select(); } }

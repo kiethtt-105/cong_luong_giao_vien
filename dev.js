@@ -2,6 +2,8 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const util = require('util');
+const { AsyncLocalStorage } = require('async_hooks');
 
 const ROOT = __dirname;
 const SRC = path.join(ROOT, 'src');
@@ -45,6 +47,48 @@ const REWRITES = {
 for (const n of ['index', 'cal', 'up', 'profile', 'recon', 'login', 'settings', 'stats', 'lop', 'quick', 'countdown']) REWRITES['/' + n + '.html'] = '/app/' + n + '.html';
 
 const notFound = res => { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end('Not found'); };
+
+// ===== Log kiểu Vercel: mỗi request một dòng, log của request đó thụt vào ngay bên dưới =====
+// Muốn xem cả file tĩnh (css, js, ảnh, font): đặt LOG_ALL=1
+const store = new AsyncLocalStorage();
+const paint = (c, t) => (process.stdout.isTTY ? '\x1b[' + c + 'm' + t + '\x1b[0m' : t);
+const clock = () => new Date().toTimeString().slice(0, 8) + '.' + String(Date.now() % 1000).padStart(3, '0');
+const raw = { log: console.log.bind(console), info: console.info.bind(console), warn: console.warn.bind(console), error: console.error.bind(console) };
+
+// Lỗi: chỉ in mã, thông báo và các dòng code của dự án (bỏ phần nội bộ của Node)
+function brief(a) {
+  if (!(a instanceof Error)) return typeof a === 'string' ? a : util.inspect(a, { breakLength: 120, depth: 3 });
+  const at = String(a.stack || '').split('\n').filter(l => l.includes(ROOT) && !l.includes('node_modules')).slice(0, 3)
+    .map(l => '  ' + l.trim().split(ROOT + path.sep).join(''));
+  return [(a.status ? a.status + ' ' : '') + (a.code ? a.code + ': ' : a.name + ': ') + a.message, ...at].join('\n');
+}
+for (const level of Object.keys(raw)) {
+  console[level] = (...args) => {
+    const ctx = store.getStore();
+    const text = args.map(brief).join(' ');
+    if (ctx && !ctx.done) ctx.lines.push([level, text]);
+    else raw[level](text);
+  };
+}
+function logRequest(req, res, u, handle) {
+  const ctx = { lines: [], done: false }, start = process.hrtime.bigint();
+  let printed = false;
+  const print = () => {
+    if (printed) return;
+    printed = true;
+    ctx.done = true;
+    const code = res.writableFinished ? res.statusCode : 499; // 499: trình duyệt ngắt trước khi trả xong
+    const isApi = u.pathname.startsWith('/api/'), isPage = /(\/|\.html)$/.test(u.pathname);
+    if (!isApi && !isPage && code < 400 && !process.env.LOG_ALL) return;
+    const ms = Math.round(Number(process.hrtime.bigint() - start) / 1e6);
+    const action = (req.body && req.body.action) || u.searchParams.get('action');
+    raw.log([paint(90, clock()), req.method.padEnd(6), paint(code >= 500 ? 31 : code >= 400 ? 33 : 32, code), u.pathname + (action ? paint(36, ' [' + action + ']') : ''), paint(90, ms + 'ms')].join('  '));
+    for (const [level, text] of ctx.lines) raw.log(paint(level === 'error' ? 31 : level === 'warn' ? 33 : 90, text.replace(/^/gm, '              ')));
+  };
+  res.on('finish', print);
+  res.on('close', print);
+  return store.run(ctx, handle);
+}
 
 async function runApi(req, res, u) {
   const name = u.pathname.slice(5).replace(/\/+$/, '');
@@ -90,13 +134,17 @@ function serveStatic(res, u) {
   });
 }
 
-http.createServer((req, res) => {
-  const u = new URL(req.url, 'http://localhost');
+function route(req, res, u) {
   if (u.pathname.startsWith('/api/')) return runApi(req, res, u);
   if (u.pathname === '/sw.js') { res.setHeader('Content-Type', MIME['.js']); res.setHeader('Cache-Control', 'no-store'); return res.end(DEV_SW); }
   if (u.pathname.startsWith('/mail/')) { res.statusCode = 302; res.setHeader('Location', '/'); return res.end(); }
   if (u.pathname === '/admin' || u.pathname === '/admin.html') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
   serveStatic(res, u);
+}
+
+http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://localhost');
+  logRequest(req, res, u, () => route(req, res, u));
 })
   .on('error', e => {
     console.error(e.code === 'EADDRINUSE' ? 'Cổng ' + PORT + ' đang bận. Tắt server cũ hoặc đặt PORT khác.' : e);
