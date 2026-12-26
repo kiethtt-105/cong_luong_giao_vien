@@ -933,7 +933,7 @@ function fillList() {
 function vQuick() {
   const tile = (icon, label, url, ext) => `<a class="ql-tile" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="ql-ic" aria-hidden="true">${esc(icon || label.trim().charAt(0).toUpperCase())}</span><b>${esc(label)}</b></a>`;
   const items = LINKS.map(x => ({ ...x, url: safeUrl(x.url) })).filter(x => x.url && x.label);
-  return `<div class="ql-tiles">${tile('📚', 'Lớp của tôi', 'lop.html')}${tile('⏳', 'Đếm ngược', 'countdown.html')}${items.map(x => tile(x.icon, x.label, x.url, true)).join('')}</div>`;
+  return `<div class="ql-tiles">${tile('📚', 'Lớp của tôi', 'lop.html')}${tile('⏳', 'Hẹn giờ', 'countdown.html')}${items.map(x => tile(x.icon, x.label, x.url, true)).join('')}</div>`;
 }
 
 function typeCard(list) {

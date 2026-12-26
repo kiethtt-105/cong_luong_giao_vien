@@ -3,109 +3,148 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Đếm ngược · BCC</title>
-<meta name="theme-color" content="#0b2b33">
+<title>Hẹn giờ · BCC</title>
+<meta name="theme-color" content="#07110b">
 <link rel="icon" href="/favicon.ico">
 <style>
 @font-face{font-family:Lexend;src:url(/fonts/lexend-latin-wght-normal.woff2) format('woff2');font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:Lexend;src:url(/fonts/lexend-vietnamese-wght-normal.woff2) format('woff2');font-weight:100 900;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01B0,U+0300-0309,U+0323,U+1EA0-1EF9,U+20AB}
 *{box-sizing:border-box;margin:0}
-body{min-height:100dvh;display:flex;flex-direction:column;background:#0b2b33;color:#f2fbfd;font-family:Lexend,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
-nav,.pick{display:flex;flex-wrap:wrap;gap:8px}
-nav{justify-content:space-between}
-button,a,input{font:inherit;font-size:15px;color:inherit;background:none;border:1px solid #ffffff33;border-radius:99px;padding:9px 16px;text-decoration:none;cursor:pointer}
-button.on{background:#a6e9f5;border-color:#a6e9f5;color:#0b2b33;font-weight:600}
-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;text-align:center;padding:24px 0}
-h1{font-size:clamp(22px,4vw,48px);font-weight:600;overflow-wrap:anywhere}
-.clock{display:grid;grid-template-columns:repeat(4,1fr);gap:2vw;width:min(1200px,100%)}
-.clock b{display:block;font-size:clamp(40px,13vw,170px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-.clock span{display:block;margin-top:8px;color:#a6e9f5;font-size:clamp(13px,2vw,22px)}
-.clock div:last-child b{color:#ff8a8a}
-.bar{width:min(1200px,100%);height:6px;background:#ffffff1f;border-radius:9px;overflow:hidden}
-.bar i{display:block;height:100%;background:#ff8a8a}
-.pick{justify-content:center}
-#custom input{color-scheme:dark}
-[hidden]{display:none!important}
-.full nav,.full .pick,.full #custom{visibility:hidden}
+:root{--c:#39ff6a;--bg:radial-gradient(circle at 50% 35%,#123a1f,#07110b 70%)}
+[data-th=cyber]{--c:#5ce8ff;--bg:linear-gradient(160deg,#1b0b3a,#07182e 55%,#3a0b35)}
+[data-th=sunset]{--c:#ffd166;--bg:linear-gradient(180deg,#2b1055,#9d2f5f 60%,#e8703a)}
+[data-th=board]{--c:#f6f3e7;--bg:radial-gradient(circle at 40% 30%,#2f5d4a,#173328 75%)}
+[data-th=red]{--c:#ff6b6b;--bg:radial-gradient(circle at 50% 40%,#3d0d12,#0d0405 70%)}
+body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--c);font-family:Lexend,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+button,a,input{font:inherit;font-size:16px;color:var(--c);background:#0006;border:1px solid transparent;border-radius:14px;padding:11px 18px;text-decoration:none;cursor:pointer}
+button:hover,a:hover,button:focus-visible{border-color:var(--c)}
+button.on{background:var(--c);color:#06120a;font-weight:600}
+nav{display:flex;justify-content:space-between;width:100%}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;width:min(1200px,100%);padding:20px 0}
+#time{font-size:clamp(56px,17vw,230px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 28px color-mix(in srgb,var(--c) 45%,transparent)}
+.bar{width:100%;height:18px;border:2px solid var(--c);border-radius:99px;padding:2px}
+.bar i{display:block;height:100%;width:0;background:var(--c);border-radius:99px}
+#mins{width:130px;text-align:center}
+body.done #time{animation:blink .8s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+@media(prefers-reduced-motion:reduce){body.done #time{animation:none}}
+.full nav,.full .row{display:none}
 </style>
 </head>
 <body>
 <nav><a href="/quick.html">Quay lại (Esc)</a><button type="button" id="fs">Toàn màn hình (F)</button></nav>
 <main>
-  <h1 id="title"></h1>
-  <div class="clock" id="clock">
-    <div><b id="d">0</b><span>ngày</span></div><div><b id="h">00</b><span>giờ</span></div>
-    <div><b id="m">00</b><span>phút</span></div><div><b id="s">00</b><span>giây</span></div>
-  </div>
+  <div class="row" id="add"></div>
+  <div id="time" role="timer">00:00:00</div>
   <div class="bar" aria-hidden="true"><i id="bar"></i></div>
-  <div class="pick" id="pick">
-    <button type="button" data-k="next">Ca kế tiếp</button>
-    <button type="button" data-k="ny">Năm mới 2027</button>
-    <button type="button" data-k="tet">Tết Đinh Mùi</button>
-    <button type="button" data-k="me">Tự đặt</button>
+  <div class="row">
+    <button type="button" id="go">Bắt đầu (Space)</button>
+    <button type="button" id="reset">Xóa (R)</button>
+    <input type="number" id="mins" min="1" max="600" inputmode="numeric" placeholder="Số phút" aria-label="Đặt số phút rồi nhấn Enter">
   </div>
-  <div class="pick" id="custom" hidden>
-    <input type="text" id="cName" maxlength="60" placeholder="Tên sự kiện" aria-label="Tên sự kiện">
-    <input type="datetime-local" id="cAt" aria-label="Thời điểm">
-  </div>
+  <div class="row" id="themes" aria-label="Giao diện"></div>
+  <div class="row" id="sounds" aria-label="Tiếng chuông"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-const uid = get('gv_uid');
-if (!uid) location.replace('/login.html');
+if (!get('gv_uid')) location.replace('/login.html');
 
-// Ca sắp tới gần nhất, lấy từ dữ liệu app đã lưu trên máy
-function nextShift() {
-  let rows = [];
-  try { rows = JSON.parse(get('gv_cache_v4:' + uid)).rows || []; } catch {}
-  return rows.filter(r => !r.cancel && r.date && r.start)
-    .map(r => ({ at: new Date(r.date + 'T' + r.start.slice(0, 5)).getTime(), name: ['Ca kế tiếp', r.type, r.bu].filter(Boolean).join(' · ') }))
-    .filter(x => x.at > Date.now()).sort((a, b) => a.at - b.at)[0];
-}
-const TARGETS = {
-  next: () => nextShift() || { name: 'Chưa có ca nào sắp tới' },
-  ny: () => ({ name: 'Chào năm mới 2027', at: new Date('2027-01-01T00:00').getTime(), done: 'Chúc mừng năm mới!' }),
-  tet: () => ({ name: 'Tết Đinh Mùi 2027', at: new Date('2027-02-06T00:00').getTime(), done: 'Chúc mừng năm mới!' }),
-  me: () => ({ name: $('cName').value.trim() || 'Sự kiện của tôi', at: new Date($('cAt').value).getTime() })
+const ADD = [[30, '+30s'], [60, '+1m'], [300, '+5m'], [600, '+10m'], [900, '+15m'], [1800, '+30m'], [3600, '+1h']];
+const THEMES = [['matrix', 'Matrix'], ['cyber', 'Cyber'], ['sunset', 'Hoàng hôn'], ['board', 'Bảng phấn'], ['red', 'Báo động']];
+// Mỗi tiếng chuông: danh sách [tần số, lúc bắt đầu, độ dài]
+const SOUNDS = {
+  'Chuông': [[880, 0, .5], [660, .4, .8]],
+  'Bíp bíp': [[1200, 0, .12], [1200, .2, .12], [1200, .4, .12]],
+  'Chiến thắng': [[523, 0, .15], [659, .15, .15], [784, .3, .15], [1047, .45, .6]],
+  'Tắt tiếng': []
 };
-let key = TARGETS[get('gv_cd')] ? get('gv_cd') : 'tet';
-let t, from;
-function pick(k) {
-  key = k; set('gv_cd', k);
-  t = TARGETS[k](); from = Date.now();
-  document.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === k));
-  $('custom').hidden = k !== 'me';
-  tick();
-}
-function tick() {
-  if (key === 'next' && t.at <= Date.now()) t = TARGETS.next();
-  const left = Math.max(0, Math.ceil((t.at - Date.now()) / 1000) || 0), p = n => String(n).padStart(2, '0');
-  $('title').textContent = t.at && !left ? (t.done || 'Đến giờ rồi!') : t.name;
-  $('d').textContent = Math.floor(left / 86400);
-  $('h').textContent = p(Math.floor(left / 3600) % 24);
-  $('m').textContent = p(Math.floor(left / 60) % 60);
-  $('s').textContent = p(left % 60);
-  // Thanh đỏ: phần thời gian còn lại tính từ lúc mở màn hình
-  $('bar').style.width = (left ? Math.min(100, (t.at - Date.now()) / (t.at - from) * 100) : 0) + '%';
-}
-$('cName').value = get('gv_cd_name') || '';
-$('cAt').value = get('gv_cd_at') || '';
-$('custom').oninput = () => { set('gv_cd_name', $('cName').value); set('gv_cd_at', $('cAt').value); pick('me'); };
-$('pick').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pick(b.dataset.k); };
 
-// Toàn màn hình: ẩn hết nút, chỉ còn đồng hồ
+// end > 0: đang chạy; end = 0: đang dừng, còn left mili giây
+let st = { end: 0, left: 0, total: 0, rang: false };
+try { st = Object.assign(st, JSON.parse(get('gv_timer'))); } catch {}
+let sound = SOUNDS[get('gv_timer_snd')] ? get('gv_timer_snd') : 'Chuông';
+let ac = null;
+const audio = () => { try { ac = ac || new AudioContext(); ac.resume(); } catch {} return ac; };
+function ring() {
+  const c = audio(); if (!c) return;
+  for (let r = 0; r < 3; r++) SOUNDS[sound].forEach(([f, at, len]) => {
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + r * 1.4 + at;
+    o.frequency.value = f; g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + len);
+  });
+}
+const left = () => (st.end ? Math.max(0, st.end - Date.now()) : st.left);
+const save = () => set('gv_timer', JSON.stringify(st));
+function draw() {
+  const ms = left(), s = Math.ceil(ms / 1000), p = n => String(n).padStart(2, '0');
+  if (st.end && !ms) {
+    st.end = 0; st.left = 0;
+    if (!st.rang) { st.rang = true; ring(); }
+    save();
+  }
+  const text = p(Math.floor(s / 3600)) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
+  $('time').textContent = text;
+  $('bar').style.width = (st.total ? ms / st.total * 100 : 0) + '%';
+  $('go').textContent = (st.end ? 'Tạm dừng' : st.left && st.left < st.total ? 'Tiếp tục' : 'Bắt đầu') + ' (Space)';
+  document.body.classList.toggle('done', st.rang);
+  document.title = (s ? text : 'Hẹn giờ') + ' · BCC';
+}
+function reset() { st = { end: 0, left: 0, total: 0, rang: false }; save(); draw(); }
+function add(sec) {
+  audio();
+  const ms = left() + sec * 1000;
+  st.total = left() ? st.total + sec * 1000 : ms;
+  st.rang = false;
+  // Bấm cộng giờ khi đang trống thì chạy luôn
+  if (st.end || !left()) st.end = Date.now() + ms; else st.left = ms;
+  save(); draw();
+}
+function toggle() {
+  audio();
+  if (st.end) { st.left = left(); st.end = 0; }
+  else if (st.left) st.end = Date.now() + st.left;
+  st.rang = false; save(); draw();
+}
+
+function chips(box, list, current, pick) {
+  $(box).innerHTML = list.map(([k, l]) => '<button type="button" data-k="' + k + '"' + (k === current ? ' class="on"' : '') + '>' + l + '</button>').join('');
+  $(box).onclick = e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    [...$(box).children].forEach(x => x.classList.toggle('on', x === b));
+    pick(b.dataset.k);
+  };
+}
+const theme = k => { document.documentElement.dataset.th = k; set('gv_timer_th', k); };
+theme(THEMES.some(x => x[0] === get('gv_timer_th')) ? get('gv_timer_th') : 'matrix');
+chips('themes', THEMES, document.documentElement.dataset.th, theme);
+chips('sounds', Object.keys(SOUNDS).map(k => [k, k]), sound, k => { sound = k; set('gv_timer_snd', k); ring(); });
+$('add').innerHTML = ADD.map(([sec, l]) => '<button type="button" data-s="' + sec + '">' + l + '</button>').join('');
+$('add').onclick = e => { const b = e.target.closest('[data-s]'); if (b) add(Number(b.dataset.s)); };
+$('go').onclick = toggle;
+$('reset').onclick = reset;
+$('mins').onkeydown = e => {
+  const n = Math.min(600, Math.floor(Number($('mins').value)));
+  if (e.key !== 'Enter' || !(n > 0)) return;
+  reset(); add(n * 60); $('mins').value = ''; $('mins').blur();
+};
+
 const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 $('fs').onclick = full;
 document.addEventListener('fullscreenchange', () => document.body.classList.toggle('full', !!document.fullscreenElement));
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
-  if (e.key.toLowerCase() === 'f') full();
-  else if (e.key === 'Escape' && !document.fullscreenElement) location.href = '/quick.html';
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); toggle(); }
+  else if (k === 'r') reset();
+  else if (k === 'f') full();
+  else if (ADD[k - 1]) add(ADD[k - 1][0]);
+  else if (k === 'escape' && !document.fullscreenElement) location.href = '/quick.html';
 });
-pick(key);
-setInterval(tick, 250);
+draw();
+setInterval(draw, 200);
 </script>
 </body>
 </html>
