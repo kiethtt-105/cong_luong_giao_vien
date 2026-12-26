@@ -6,9 +6,19 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const norm = s => String(s || '').trim().toLowerCase();
 const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
-// Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt FIXED-{cơ sở}-{dd-mm-yy}, ví dụ FIXED-TK-12-12-26
-const codeOf = r => String(r.classCode || '').trim() || (String(r.type).trim().toUpperCase() === 'FIXED'
-  ? ['FIXED', (String(r.bu || '').normalize('NFC').match(/\p{L}+/gu) || []).pop(), r.date.split('-').reverse().join('-').replace(/-20(\d\d)$/, '-$1')].filter(Boolean).join('-') : '');
+// Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt {cơ sở}-FIXED-{ddmmyy}, ví dụ TK-FIXED-121226
+const fixedCode = (cs, dd, mm, yy) => [cs, 'FIXED', dd + mm + yy].filter(Boolean).join('-');
+const codeOf = r => {
+  const typed = String(r.classCode || '').trim();
+  if (typed || String(r.type).trim().toUpperCase() !== 'FIXED') return typed;
+  const [y, m, d] = r.date.split('-');
+  return fixedCode((String(r.bu || '').normalize('NFC').match(/\p{L}+/gu) || []).pop(), d, m, y.slice(2));
+};
+// Mã tự đặt kiểu cũ FIXED-{cơ sở}-{dd-mm-yy} → kiểu mới. Không phải kiểu cũ thì trả về rỗng
+const fromOld = code => {
+  const m = String(code || '').trim().match(/^FIXED-(?:(.+)-)?(\d\d)-(\d\d)-(\d\d)$/i);
+  return m ? fixedCode(m[1] && m[1].toUpperCase(), m[2], m[3], m[4]) : '';
+};
 // Nhãn loại ca của một lớp (TA, LEC, Judge, FIXED…), có date thì chỉ tính buổi đó
 const typesOf = (code, date) => [...new Set(rows.filter(r => isClass(r) && norm(code) && norm(codeOf(r)) === norm(code) && (!date || r.date === date)).map(r => String(r.type).trim()))].sort().join(', ');
 // Màu thẻ: lấy từ Admin (catalog_types.color), chưa đặt thì dùng màu mặc định
@@ -84,6 +94,15 @@ addEventListener('beforeunload', e => { if (dirty.size || pending) { flush(); e.
 
 // Lớp lấy sẵn từ ca dạy có mã lớp; chỉ lưu vào database khi bạn sửa gì đó
 function fromShifts() {
+  // Lớp đã lưu theo mã cũ thì đổi sang mã mới, giữ nguyên sao và ghi chú. Mã bạn tự gõ trong ca thì để yên
+  list.forEach(c => {
+    const next = fromOld(c.code);
+    if (!next || rows.some(r => norm(r.classCode) === norm(c.code)) || !rows.some(r => isClass(r) && norm(codeOf(r)) === norm(next)) || list.some(o => o !== c && norm(o.code) === norm(next))) return;
+    if (want === norm(c.code)) want = norm(next);
+    c.code = next;
+    save(c);
+  });
+  if (want && !list.some(c => norm(c.code) === want) && fromOld(want)) want = norm(fromOld(want)); // link cũ
   const by = {};
   rows.filter(r => isClass(r) && codeOf(r)).sort((a, b) => b.date.localeCompare(a.date))
     .forEach(r => { (by[norm(codeOf(r))] = by[norm(codeOf(r))] || []).push(r); });
@@ -260,8 +279,8 @@ function draw() {
   }
   // Lớp FIXED xếp ngày mới lên đầu, lớp khác xếp theo mã
   const key = c => String(c.code || '');
-  const day = c => (key(c).match(/(\d\d)-(\d\d)-(\d\d)$/) || []).slice(1).reverse().join('');
-  const sorted = [...list].sort((a, b) => (key(a).startsWith('FIXED-') && key(b).startsWith('FIXED-') && day(b).localeCompare(day(a))) || key(a).localeCompare(key(b), 'vi', { numeric: true }));
+  const day = c => { const m = key(c).match(/(?:^|-)FIXED-(\d\d)(\d\d)(\d\d)$/i); return m ? m[3] + m[2] + m[1] : ''; };
+  const sorted = [...list].sort((a, b) => !!day(b) - !!day(a) || day(b).localeCompare(day(a)) || key(a).localeCompare(key(b), 'vi', { numeric: true }));
   const kinds = [...new Set(list.flatMap(c => typesOf(c.code).split(', ')).filter(Boolean))].sort();
   if (!kinds.includes(kind)) kind = '';
   const shown = sorted.filter(c => c === cur || !kind || typesOf(c.code).split(', ').includes(kind));
