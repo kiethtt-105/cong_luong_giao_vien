@@ -16,6 +16,7 @@
     { "source": "/settings.html", "destination": "/app/settings.html" },
     { "source": "/stats.html",    "destination": "/app/stats.html" },
     { "source": "/quick.html",    "destination": "/app/quick.html" },
+    { "source": "/countdown.html","destination": "/app/countdown.html" },
     { "source": "/lop.html",      "destination": "/app/lop.html" }
   ],
   "functions": {
