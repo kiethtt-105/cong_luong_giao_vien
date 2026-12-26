@@ -3176,6 +3176,7 @@ document.addEventListener('click', e => {
     pn.inert = false;
     pn.classList.add('on');
     document.body.classList.add('pn-on');
+    window.__gvGrow?.(pn);
   };
   pn.addEventListener('click', e => {
     const b = e.target.closest('[data-pn],[data-qv]'), r = id && findRow(id);

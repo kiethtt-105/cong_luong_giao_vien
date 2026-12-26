@@ -470,6 +470,7 @@ function showBoard() {
     <b>${total(s.id) && ['🥇 ', '🥈 ', '🥉 '][i] || ''}${h(s.name)}</b><strong>⭐ ${total(s.id)}</strong></div>`).join('')}</div>`;
   board.querySelector('button').onclick = hide;
   document.body.appendChild(board);
+  window.__gvGrow?.(board);
 }
 
 function onClick(e) {

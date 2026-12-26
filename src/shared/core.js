@@ -1510,3 +1510,53 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   addEventListener('resize', queue);
   queue();
 })();
+
+/* ===== Mọi cửa sổ bật lên phóng to từ chỗ vừa bấm, giống thẻ xem nhanh ===== */
+(() => {
+  if (window.__gvGrow) return;
+  let from = null, at = 0;
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const time = { duration: 340, easing: 'cubic-bezier(.4,.1,.4,1)' };
+  const mark = el => {
+    const t = el?.closest?.('button, a, [data-id], .card, .ql-tile') || el;
+    const r = t?.getBoundingClientRect?.();
+    if (r && r.width) { from = r; at = Date.now(); }
+  };
+  document.addEventListener('pointerdown', e => mark(e.target), true);
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') mark(document.activeElement === document.body ? null : document.activeElement); }, true);
+  const frames = (a, b) => [{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`, opacity: .4 }, { transformOrigin: '0 0', transform: 'none', opacity: 1 }];
+  window.__gvGrow = el => {
+    el._gvFrom = null;
+    if (calm() || !el.animate) return;
+    el.getAnimations().forEach(a => a.cancel()); // bỏ hiệu ứng mở cũ để không chồng nhau
+    const to = el.getBoundingClientRect();
+    if (!to.width || !to.height) return;
+    // Mở bằng phím tắt hoặc tự bật: phóng nhẹ từ giữa
+    const src = from && Date.now() - at < 1500 ? from : { left: to.left + to.width * .05, top: to.top + to.height * .05, width: to.width * .9, height: to.height * .9 };
+    el._gvFrom = src;
+    el.animate(frames(src, to), time);
+  };
+  const p = window.HTMLDialogElement?.prototype;
+  if (!p) return;
+  const show = p.showModal, close = p.close;
+  p.showModal = function () {
+    const was = this.open;
+    show.call(this);
+    if (!was && !this.classList.contains('fx-look')) window.__gvGrow(this);
+  };
+  // Đóng: thu một bản sao về chỗ cũ, hộp thật đóng ngay nên không ảnh hưởng thao tác tiếp theo
+  p.close = function (v) {
+    if (this.open && this._gvFrom && !calm()) {
+      const to = this.getBoundingClientRect(), ghost = this.cloneNode(true);
+      ghost.removeAttribute('id');
+      ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+      ghost.inert = true;
+      Object.assign(ghost.style, { position: 'fixed', left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', maxWidth: 'none', maxHeight: 'none', margin: '0', zIndex: '100000', overflow: 'hidden', animation: 'none', transition: 'none' });
+      document.body.appendChild(ghost);
+      const [a, b] = frames(this._gvFrom, to);
+      ghost.animate([b, { ...a, opacity: 0 }], { ...time, fill: 'forwards' });
+      setTimeout(() => ghost.remove(), time.duration);
+    }
+    v === undefined ? close.call(this) : close.call(this, v);
+  };
+})();
