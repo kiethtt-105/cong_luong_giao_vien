@@ -109,6 +109,8 @@ async function unlockProfile() {
   renderAll();
 }
 const needClass = t => !!ruleOf(t).needClass;
+// Ca FIXED được nhập mã lớp nhưng không bắt buộc
+const hasClass = t => needClass(t) || String(t || '').trim().toUpperCase() === 'FIXED';
 
 let rows = [], ranks = [], BUS = [], shifts = [], TYPES = [];
 let rankVers = [];
@@ -1521,7 +1523,7 @@ function rcPatch(x, cols) {
   const h = x.h, r = { ...m };
   if (cols.includes('role')) {
     const t = rcTypeOf(h.role);
-    if (t === 'FIXED' || allRanks().some(z => z.type === t)) { r.type = t; if (t !== 'FIXED') r.cancel = false; else if (!needClass(t)) r.classCode = ''; }
+    if (t === 'FIXED' || allRanks().some(z => z.type === t)) { r.type = t; if (t !== 'FIXED') r.cancel = false; }
   }
   if (cols.includes('bu') && h.bu) r.bu = rcBuOf(h.bu);
   if (cols.includes('lop') && r.type !== 'FIXED' && h.lop) r.classCode = h.lop;
@@ -1883,7 +1885,7 @@ function setType(t) {
   toggleTypeFields();
 }
 function toggleTypeFields() {
-  $('classWrap').hidden = !needClass(formType);
+  $('classWrap').hidden = !hasClass(formType);
   $('cancelWrap').style.display = formType === 'FIXED' ? 'inline-flex' : 'none';
   if (formType !== 'FIXED') $('fCancelled').checked = false;
   syncStepper();
@@ -1999,7 +2001,7 @@ function readForm() {
     end: $('fEnd').value,
     cancel,
     students: cancel ? 0 : Number($('fStudents').value) || 0,
-    classCode: needClass(type) ? $('fClass').value.trim() : '',
+    classCode: hasClass(type) ? $('fClass').value.trim() : '',
     link: $('fLink').value.trim(),
     note: $('fNote').value.trim(),
     checkouts: coOut(),
