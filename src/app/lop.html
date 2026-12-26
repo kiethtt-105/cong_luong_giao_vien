@@ -66,9 +66,23 @@ const total = id => cur.sessions.reduce((n, s) => n + (s.stars[id] || 0), 0);
 const btn = (act, label, extra = '', on = false) => `<button type="button" class="btn sm${on ? ' on' : ''}" data-a="${act}" ${extra}>${label}</button>`;
 const field = (k, ph) => `<input data-f="${k}" placeholder="${ph}" value="${h(cur[k])}">`;
 
+// Lớp lấy sẵn từ ca dạy (TA, LEC, SUPPLY, JUDGE có mã lớp); chỉ lưu vào database khi bạn sửa gì đó
+const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+const norm = s => String(s || '').trim().toLowerCase();
+const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
+function fromShifts() {
+  const by = {};
+  shifts.filter(r => !r.cancel && norm(r.classCode) && ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase()))
+    .sort((a, b) => b.date.localeCompare(a.date)).forEach(r => { (by[norm(r.classCode)] = by[norm(r.classCode)] || []).push(r); });
+  Object.entries(by).forEach(([key, rs]) => {
+    if (list.some(c => norm(c.code) === key)) return;
+    const last = rs[0];
+    list.push({ id: idOf(key), code: String(last.classCode).trim(), course: '', bu: last.bu || '', schedule: THU[new Date(last.date + 'T00:00').getDay()] + ' ' + [last.start, last.end].filter(Boolean).join('–'), students: [], sessions: [] });
+  });
+}
 function render() {
   let x = `<div class="bar">${list.map(c => btn('pick', h(c.code || 'Lớp mới'), `data-id="${h(c.id)}"`, c === cur)).join('')}${btn('new', '+ Thêm lớp')}</div>`;
-  if (!cur) { el('out').innerHTML = x + '<section>Chưa có lớp nào. Bấm “+ Thêm lớp” để bắt đầu.</section>'; return; }
+  if (!cur) { el('out').innerHTML = x + '<section>Chưa có ca dạy nào có mã lớp. Bấm “+ Thêm lớp” nếu muốn tự tạo.</section>'; return; }
   x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
     <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao (chiếu cho lớp)')}${btn('delClass', 'Xoá lớp')}</div></section>`;
   if (tab === 'hv') {
@@ -141,10 +155,13 @@ Api.onExpired(() => location.replace('login.html'));
 (async () => {
   try {
     list = await Api.classList();
-    cur = list[0] || null;
+    const year = new Date().getFullYear();
+    const data = await Promise.all([year, year - 1].map(y => Api.bootstrap(y).catch(() => null)));
+    shifts = data.flatMap(d => (d && d.rows) || []);
+    fromShifts();
+    const want = norm(new URLSearchParams(location.search).get('code'));
+    cur = list.find(c => want && norm(c.code) === want) || list[0] || null;
     render();
-    const d = await Api.bootstrap(new Date().getFullYear()).catch(() => null);
-    shifts = (d && d.rows) || [];
   } catch (e) { el('out').textContent = 'Không tải được: ' + e.message + ' (đã chạy lop.sql chưa?)'; }
 })();
 })();

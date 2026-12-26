@@ -858,7 +858,7 @@ function showRowInfo(id) {
   $('infoBody').innerHTML = '<dl class="info-dl">' + rowsInfo.map(([k, v]) => v === '\u0000sal'
       ? `<div><dt>${esc(k)}</dt><dd class="info-sal"><span id="infoSalTx"></span><button type="button" class="info-eye" id="infoSalBtn"></button></dd></div>`
       : `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')
-    + (url ? `<div><dt>Link LMS</dt><dd><a href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a></dd></div>` : '') + '</dl>'
+    + (url ? `<div><dt>Link LMS</dt><dd><a href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a></dd></div>` : '') + (r.classCode ? `<div><dt>Lớp</dt><dd><a href="lop.html?code=${encodeURIComponent(r.classCode)}">Xem lớp →</a></dd></div>` : '') + '</dl>'
     + (co.length ? '<div class="info-co"><b>Checkout</b>' + co.map((x, i) => `<div>HV ${i + 1}: ${esc([x.candidate, x.course, x.status].filter(Boolean).join(' · ') || '—')}${safeUrl(x.link) ? ` · <a href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener">Link</a>` : ''}</div>`).join('') + '</div>' : '');
   let salOn = showSal;
   const paintSal = () => {
@@ -3064,7 +3064,7 @@ document.addEventListener('click', e => {
     const next = `<header><span class="tag" style="--th:${hue(r.type)}">${esc(r.type)}</span><button type="button" class="icon-btn" data-pn="close" aria-label="Đóng">${ico('close')}</button></header>
       <h2>${esc(fmtDate(r.date))}</h2><strong class="pn-sal">${mny(r.salary)}</strong>
       <dl>${items.map((x, i) => `<div style="--i:${i}"><dt>${x[0]}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl>
-      <footer>${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}<button type="button" class="btn" data-pn="chk">${r.check ? 'Bỏ check' : 'Check ca'}</button><button type="button" class="btn primary" data-pn="edit">Sửa ca</button></footer>`;
+      <footer>${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}${r.classCode ? `<a class="btn" style="text-decoration:none" href="lop.html?code=${encodeURIComponent(r.classCode)}">Xem lớp</a>` : ''}<button type="button" class="btn" data-pn="chk">${r.check ? 'Bỏ check' : 'Check ca'}</button><button type="button" class="btn primary" data-pn="edit">Sửa ca</button></footer>`;
     if (next !== html) {
       pn.innerHTML = html = next;
       pn.classList.remove('swap');
