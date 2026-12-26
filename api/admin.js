@@ -192,11 +192,10 @@ const ACTIONS = {
     const ev = s(b.event, 40);
     if (!Object.hasOwn(Mail.EVENTS, ev)) throw bad('Loại email không hợp lệ');
     const sample = { force: true, code: '123456', minutes: 15, method: 'Ứng dụng xác thực (TOTP)', oldCode: 'ma.cu', newEmail: 'email.moi@example.com', device: 'Chrome trên Windows (mẫu)', place: 'Hồ Chí Minh, VN (mẫu)' };
-    const ok = await Mail.notify(null, me, ev, sample);
-    if (ok === null) throw bad('Tài khoản của bạn chưa có email đã xác thực (hoặc máy chủ chưa cấu hình SMTP)');
-    if (ok === false) throw bad('Không gửi được email thử, xem nhật ký máy chủ');
+    const r = await Mail.test(me, ev, sample);
+    if (r.error) throw bad(r.error);
     await audit('mailTest', ev, {});
-    return true;
+    return r;
   },
 
   // ---- Góp ý và đánh giá từ người dùng ----

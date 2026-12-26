@@ -919,7 +919,7 @@
       ['sys', 'Hệ thống', card('Giới hạn kỹ thuật', grid(['MAX_BATCH']))]
     ];
     pane.innerHTML = intro('Cài đặt hệ thống', 'Áp dụng cho toàn bộ người dùng, có hiệu lực sau tối đa khoảng 30 giây.')
-      + '<nav class="set-nav" aria-label="Nhóm cài đặt">' + SECS.map(x => '<button type="button" class="btn sm" data-sec="' + x[0] + '">' + x[1] + '</button>').join('') + '</nav>'
+      + '<div class="set-nav" aria-label="Nhóm cài đặt">' + SECS.map(x => '<button type="button" class="btn sm" data-sec="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>'
       + SECS.map(x => '<section class="set-sec" id="set-' + x[0] + '"><h3>' + x[1] + '</h3><div>' + x[2] + '</div></section>').join('')
       + '<div class="set-save" hidden><span id="setCount" role="status"></span><button type="button" class="btn" id="setUndo">Bỏ thay đổi</button><button type="button" class="btn primary" id="setSave">Lưu cài đặt</button></div>';
     pane.querySelectorAll('[data-sec]').forEach(x => { x.onclick = () => $('set-' + x.dataset.sec).scrollIntoView({ behavior: 'smooth' }); });
@@ -936,7 +936,7 @@
       const r = await api('sweepNow');
       toast('Đã dọn ' + r.shifts + ' ca, ' + r.accounts + ' tài khoản, ' + r.logs + ' dòng nhật ký');
     });
-    $('mailTestGo').onclick = () => run(async () => { await api('mailTest', { event: $('mailTestSel').value }); toast('Đã gửi email thử, kiểm tra hộp thư của bạn'); });
+    $('mailTestGo').onclick = () => run(async () => { const r = await api('mailTest', { event: $('mailTestSel').value }); toast('Đã gửi thử tới ' + r.to + ', xem cả mục Spam'); });
     $('setSave').onclick = () => run(async () => {
       const values = { MAIL_OFF: [...pane.querySelectorAll('[data-mo]')].filter(i => !i.checked).map(i => i.dataset.mo).join(',') };
       pane.querySelectorAll('[data-b]').forEach(i => { values[i.dataset.b] = i.checked ? 'TRUE' : 'FALSE'; });

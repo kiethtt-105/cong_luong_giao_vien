@@ -176,6 +176,19 @@ async function notify(req, uid, event, vars = {}) {
   }
 }
 
+// Gửi thử cho chính admin: báo rõ lý do nếu không gửi được, trả về địa chỉ đã nhận.
+async function test(uid, event, vars) {
+  const r = await accRow(uid);
+  if (!r || !r.email) return { error: 'Tài khoản ' + uid + ' chưa có email' };
+  if (!r.email_verified_at) return { error: 'Email ' + r.email + ' chưa được xác thực' };
+  if (!configured()) return { error: 'Máy chủ chưa có SMTP_USER / SMTP_PASS (chạy local: thêm vào .env.local rồi khởi động lại)' };
+  try {
+    const p = await profileOf(uid), m = render(event, { name: p.name, username: uid, maLms: p.maLms, chiNhanh: p.chiNhanh, ...ctxOf(null), ...vars });
+    await smtp().sendMail({ from: process.env.MAIL_FROM || 'BCC <' + process.env.SMTP_USER + '>', to: r.email, subject: m.subject, html: m.html, text: m.text });
+    return { to: r.email };
+  } catch (e) { console.error('[mail test]', e.message); return { error: 'Lỗi SMTP: ' + e.message }; }
+}
+
 // Mail chào mừng: đúng một lần cho mỗi tài khoản, khi ĐÃ xác thực email VÀ đã có họ tên trong hồ sơ.
 // Gọi được ở nhiều chỗ (sau xác thực email, sau khi lưu hồ sơ): thứ tự nào đến trước thì điều kiện sau mới đủ, và cột welcome_sent_at
 // được "giành" bằng một lệnh UPDATE có điều kiện nên hai yêu cầu chạy song song cũng không gửi đôi.
@@ -203,4 +216,4 @@ async function welcomeOnce(req, uid) {
 const newCode = () => String(crypto.randomInt(0, 1e6)).padStart(6, '0');
 const hashCode = (uid, email, code) => crypto.createHmac('sha256', getEnv().SESSION_SECRET).update([uid, String(email).toLowerCase(), code].join('|')).digest('hex');
 
-module.exports = { notify, send, render, newCode, hashCode, nameOf, profileOf, welcomeOnce, accRow, allowed, EVENTS, META, CATALOG, OPTIONAL };
+module.exports = { test, notify, send, render, newCode, hashCode, nameOf, profileOf, welcomeOnce, accRow, allowed, EVENTS, META, CATALOG, OPTIONAL };
