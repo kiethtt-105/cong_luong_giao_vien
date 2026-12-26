@@ -57,7 +57,10 @@ style.textContent = `
 .lp input,.lp select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1}
 .lp input[data-f]{flex:1 1 140px}
 .lp select.kind{flex:0 0 160px}
-.lp select[data-pick]{flex:1 1 220px}
+.lp .cb{position:relative;display:flex;flex:1 1 220px;min-width:0}
+.lp .cb .dd{position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:320px;z-index:20}
+.lp .cb .dd[hidden],.lp .cb .dd-o[hidden]{display:none}
+.lp .cb-none{padding:10px 12px;color:var(--mut);font-size:14px}
 .lp .co-row input,.lp .co-row select,.lp .co-row textarea{width:100%}
 .lp .co-row textarea{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .lp .co-list{margin-bottom:10px}
@@ -285,6 +288,52 @@ const total = id => cur.sessions.reduce((n, s) => n + (s.stars[id] || 0), 0);
 const btn = (act, label, extra = '', on = false) => `<button type="button" class="btn sm${on ? ' on' : ''}" data-lp="${act}" ${extra}>${label}</button>`;
 const field = (k, ph) => `<input data-f="${k}" placeholder="${ph}" value="${h(cur[k])}">`;
 
+// Ô chọn lớp: gõ thẳng vào ô để lọc danh sách bên dưới
+const fold = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9 ]/g, '');
+const nameOf = c => c ? c.code || 'Lớp mới' : '';
+const picker = shown => `<div class="cb"><input type="text" data-find role="combobox" aria-expanded="false" aria-label="Chọn lớp" placeholder="Gõ mã lớp để tìm…" autocomplete="off" spellcheck="false" value="${h(nameOf(cur))}">
+  <div class="dd" role="listbox" hidden>${shown.map(c => {
+    const t = list_(typesOf(c.code))[0];
+    return `<button type="button" role="option" class="dd-o${c === cur ? ' on' : ''}" data-lp="choose" data-id="${h(c.id)}"${t ? ` style="border-left:6px solid ${colorOf(t)}"` : ''}>${h(nameOf(c))}</button>`;
+  }).join('')}<p class="cb-none" hidden>Không tìm thấy</p></div></div>`;
+const options = cb => [...cb.querySelectorAll('.dd-o:not([hidden])')];
+function filter(cb, query) {
+  const words = fold(query).split(' ').filter(Boolean);
+  cb.querySelectorAll('.dd-o').forEach(b => { const t = fold(b.textContent); b.hidden = !words.every(w => t.includes(w)); });
+  cb.querySelector('.cb-none').hidden = !!options(cb).length;
+}
+function openList(cb, open) {
+  cb.querySelector('.dd').hidden = !open;
+  cb.querySelector('input').setAttribute('aria-expanded', String(open));
+}
+function onFocus(e) {
+  if (!('find' in e.target.dataset)) return;
+  const cb = e.target.closest('.cb');
+  filter(cb, '');
+  openList(cb, true);
+  e.target.select(); // gõ là thay luôn mã đang chọn
+  cb.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+}
+function onBlur(e) {
+  const cb = e.target.closest('.cb');
+  if (!cb || cb.contains(e.relatedTarget)) return;
+  openList(cb, false);
+  cb.querySelector('input').value = nameOf(cur); // chưa chọn gì thì trả lại mã cũ
+}
+function onKey(e) {
+  const cb = e.target.closest('.cb');
+  if (!cb || e.isComposing) return;
+  const input = cb.querySelector('input'), all = options(cb), i = all.indexOf(e.target);
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); input.value = nameOf(cur); openList(cb, false); input.blur(); }
+  else if (e.key === 'Enter' && e.target === input) { e.preventDefault(); if (all[0]) all[0].click(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    openList(cb, true);
+    const next = e.key === 'ArrowDown' ? all[i + 1] : all[i - 1];
+    if (next) next.focus(); else if (e.key === 'ArrowUp' && i === 0) input.focus();
+  }
+}
+
 function title() {
   const t = cur ? cur.code || 'Lớp mới' : 'Lớp';
   document.getElementById('abTitle').textContent = t;
@@ -328,7 +377,7 @@ function draw() {
   const opt = (v, label, on, type) => `<option value="${h(v)}"${on ? ' selected' : ''}${type ? ` data-color="${colorOf(type)}"` : ''}>${h(label)}</option>`;
   let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">
     <select class="kind" data-kind aria-label="Lọc theo loại ca">${opt('', 'Tất cả loại', !kind)}${kinds.map(k => opt(k, k, k === kind, k)).join('')}</select>
-    <select data-pick data-search="Gõ mã lớp để tìm…" aria-label="Chọn lớp">${shown.map(c => opt(c.id, c.code || 'Lớp mới', c === cur, list_(typesOf(c.code))[0])).join('')}</select>${btn('new', '+ Thêm lớp')}</div>`;
+    ${picker(shown)}${btn('new', '+ Thêm lớp')}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
@@ -347,7 +396,14 @@ function draw() {
       x += studentsOf(cur).map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
+  const at = document.activeElement, typing = at && box.contains(at) && 'find' in at.dataset ? at.value : null;
   box.innerHTML = `<div class="lp">${x}</div>`;
+  if (typing !== null) {
+    const input = box.querySelector('[data-find]');
+    input.focus();
+    input.value = typing;
+    filter(input.closest('.cb'), typing);
+  }
   title();
   syncUrl();
 }
@@ -394,6 +450,7 @@ function onClick(e) {
     navigator.clipboard.writeText(v).then(() => toast('Đã chép ID'), () => toast('Không chép được, hãy bôi đen ID'));
     return;
   }
+  else if (a === 'choose') { cur = list.find(c => c.id === id) || cur; date = want = wantId = ''; document.activeElement?.blur(); }
   else if (a === 'day') date = id;
   else if (a === 'board') return showBoard();
   else if (a === 'addSt') { cur.students.push({ id: uid(), name: '' }); save(cur); }
@@ -419,10 +476,10 @@ function onClick(e) {
 }
 function onInput(e) {
   const d = e.target.dataset;
+  if ('find' in d) { const cb = e.target.closest('.cb'); openList(cb, true); filter(cb, e.target.value); return; }
   chosen = true;
   if (d.co) return onCo(e);
   if (d.lk) return onLms(e);
-  if ('pick' in d) { cur = list.find(c => c.id === e.target.value) || cur; date = want = wantId = ''; draw(); return; }
   if ('kind' in d) {
     kind = e.target.value; date = want = wantId = '';
     const has = c => typesOf(c.code).split(', ').includes(kind);
@@ -446,6 +503,11 @@ return {
       v.dataset.lpBound = '1';
       v.addEventListener('click', e => { if (e.target.closest('.lp')) onClick(e); });
       v.addEventListener('input', e => { if (e.target.closest('.lp')) onInput(e); });
+      v.addEventListener('focusin', e => { if (e.target.closest('.lp')) onFocus(e); });
+      v.addEventListener('focusout', e => { if (e.target.closest('.lp')) onBlur(e); });
+      v.addEventListener('keydown', e => { if (e.target.closest('.lp')) onKey(e); });
+      // Bấm vào danh sách không làm ô nhập mất con trỏ
+      v.addEventListener('mousedown', e => { if (e.target.closest('.lp .cb .dd')) e.preventDefault(); });
     }
     draw();
     if (!list && !loading && !error) load();

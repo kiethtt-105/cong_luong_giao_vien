@@ -636,40 +636,10 @@ const Dd = (() => {
       if (o.dataset.color) b.style.borderLeft = '6px solid ' + o.dataset.color;
       menu.appendChild(b);
     });
-    // <select data-search>: thêm ô gõ để lọc danh sách
-    let find = null;
-    if (sel.hasAttribute('data-search')) {
-      find = document.createElement('input');
-      find.type = 'text';
-      find.className = 'dd-q';
-      find.placeholder = sel.dataset.search || 'Gõ để tìm…';
-      find.setAttribute('aria-label', find.placeholder);
-      find.autocomplete = 'off';
-      find.spellcheck = false;
-      const none = document.createElement('p');
-      none.className = 'dd-none';
-      none.textContent = 'Không tìm thấy';
-      none.hidden = true;
-      const fold = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9 ]/g, '');
-      find.addEventListener('input', e => {
-        e.stopPropagation();
-        const words = fold(find.value).split(' ').filter(Boolean);
-        let n = 0;
-        menu.querySelectorAll('.dd-o').forEach(b => {
-          const text = fold(b.textContent);
-          b.hidden = !words.every(w => text.includes(w));
-          if (!b.hidden) n++;
-        });
-        none.hidden = !!n;
-      });
-      menu.prepend(find);
-      menu.appendChild(none);
-    }
     (sel.closest('dialog[open]') || document.body).appendChild(menu);
     place();
-    const on = menu.querySelector('.dd-o.on') || menu.querySelector('.dd-o');
+    const on = menu.querySelector('.on') || menu.firstChild;
     if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest' }); }
-    if (find && fine()) find.focus({ preventScroll: true }); // cảm ứng thì chạm vào ô mới bật bàn phím
   }
   function pick(i) {
     const sel = cur;
@@ -693,8 +663,7 @@ const Dd = (() => {
   }, true);
   document.addEventListener('keydown', e => {
     if (menu) {
-      const opts = [...menu.querySelectorAll('.dd-o:not(:disabled):not([hidden])')], i = opts.indexOf(document.activeElement);
-      if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('dd-q')) { e.preventDefault(); if (opts[0]) pick(Number(opts[0].dataset.i)); return; }
+      const opts = [...menu.querySelectorAll('.dd-o:not(:disabled)')], i = opts.indexOf(document.activeElement);
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const s = cur; close(); if (s) s.focus(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); (opts[i + 1] || opts[0]).focus(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); (opts[i - 1] || opts[opts.length - 1]).focus(); }
@@ -708,8 +677,7 @@ const Dd = (() => {
     const b = e.target.closest && e.target.closest('.dd-o');
     if (b && menu) pick(Number(b.dataset.i));
   });
-  // Bàn phím điện thoại bật lên cũng tính là resize: đang gõ tìm thì chỉ đặt lại vị trí
-  window.addEventListener('resize', () => { if (menu && document.activeElement?.classList.contains('dd-q')) place(); else close(); });
+  window.addEventListener('resize', close);
   window.addEventListener('scroll', e => { if (menu && !(e.target.closest && e.target.closest('.dd'))) close(); }, true);
   return { close };
 })();
