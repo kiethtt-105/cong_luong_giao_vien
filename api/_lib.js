@@ -530,7 +530,7 @@ const fromDb = r => ({
 });
 
 const CO_STATUS = ['WAITING', 'PASSED', 'FAIL', 'CANCELED'];
-const CO_KEYS = ['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps'];
+const CO_KEYS = ['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps', 'consultant', 'lms', 'done'];
 const coClean = v => {
   const t = (x, n) => String(x == null ? '' : x).trim().slice(0, n);
   const a = (Array.isArray(v) ? v : []).slice(0, 50).map(x => {
@@ -539,7 +539,8 @@ const coClean = v => {
     return {
       title: t(x.title, 200), createdAt: t(x.createdAt, 32), candidate: t(x.candidate, 100), course: t(x.course, 60),
       status: CO_STATUS.includes(st) ? st : 'WAITING',
-      link: t(x.link, 500), note: t(x.note, 1000), crm: t(x.crm, 500), tps: t(x.tps, 500)
+      link: t(x.link, 500), note: t(x.note, 1000), crm: t(x.crm, 500), tps: t(x.tps, 500),
+      consultant: t(x.consultant, 100), done: x.done === true && !!t(x.link, 500), lms: x.lms === true && !(x.done === true && !!t(x.link, 500))
     };
   });
   while (a.length && !CO_KEYS.some(k => a[a.length - 1][k]) && a[a.length - 1].status === 'WAITING') a.pop();
