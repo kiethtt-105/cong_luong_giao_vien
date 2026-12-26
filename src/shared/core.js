@@ -900,6 +900,9 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
   q.dataset.tab = 'quick';
   q.innerHTML = ico('star') + '<span>Nhanh</span>';
   set.after(q);
+  // Đưa Hồ sơ sang trái nút Thêm ca để hai bên cân nhau (3 - thêm - 3)
+  const add = document.getElementById('tabAdd'), pf = document.querySelector('#tabbar [data-tab="profile"]');
+  if (add && pf) add.before(pf);
 })();
 
 const PAGE = { home: 'index.html', cal: 'cal.html', profile: 'profile.html', recon: 'recon.html', lop: 'lop.html', set: 'settings.html', quick: 'quick.html' };
