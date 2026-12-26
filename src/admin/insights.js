@@ -269,7 +269,7 @@ function AdminInsights(A) {
   }
 
   const DRAW = { trend: vTrend, report: vReport, anom: vAnom, health: vHealth, backup: vBackup, fb: vFb };
-  async function draw(v) {
+  async function draw(v = view) {
     view = v;
     const n = ++seq;
     await DRAW[view](n);
@@ -286,7 +286,7 @@ function AdminInsights(A) {
       Object.assign(P.trend, { from: back(d - 1), to: today(), by: d > 90 ? 'month' : d > 30 ? 'week' : 'day' });
       return draw();
     },
-    reload: draw,
+    reload: () => draw(),
     fbReload,
     fbGo: () => { FQ.q = $('fbQ').value.trim(); FQ.kind = $('fbKind').value; FQ.stars = $('fbStars').value; FQ.page = 0; return fbReload(); },
     fbStat: b => { FQ.status = b.dataset.k; FQ.page = 0; return fbReload(); },
