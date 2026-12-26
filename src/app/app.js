@@ -887,13 +887,13 @@ function listHtml(list) {
   const LIM = 300, by = {};
   list.slice(0, LIM).forEach(r => (by[r.date] = by[r.date] || []).push(r));
   return '<div class="up-days">' + Object.keys(by).map(d => upDayCard(d, by[d])).join('') + '</div>'
-    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca</p>` : '');
+    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca · thu hẹp bộ lọc để xem thêm.</p>` : '');
 }
 function tableHtml(list) {
   const LIM = 300;
   return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Học viên</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
     + list.slice(0, LIM).map(tRow).join('') + '</tbody></table>'
-    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất</p>` : '');
+    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
 }
 
 function upHtml(up) {
@@ -1097,6 +1097,62 @@ function tsOpen() {
   dl.showModal();
 }
 
+const closeKey = () => uk('gv_close');
+const closeMarks = () => { try { return JSON.parse(lsGet(closeKey()) || '{}') || {}; } catch { return {}; } };
+const closeSig = () => monthRows().map(r => [r.id, r.date, r.start, r.end, r.type, r.students, r.cancel ? 1 : 0, r.salary].join(':')).sort().join('|');
+function closeSteps() {
+  const t = today(), all = monthRows().slice().sort(byDateAsc), live = all.filter(r => !r.cancel), s = monthIssues();
+  return [
+    ['Check ca đã dạy', 'ca đã qua chưa check', live.filter(r => r.date < t && !r.check)],
+    ['Bổ sung link LMS', 'ca thiếu link', live.filter(r => !r.link)],
+    ['Lương khớp đơn giá', 'ca lương lệch', live.filter(r => { const e = calcSalary(r); return e && e !== r.salary; })],
+    ['Không trùng giờ', 'ca nằm trong ngày trùng giờ', live.filter(r => s.dup.includes(r.date))],
+    ['Dạy xong cả tháng', 'ca từ hôm nay chưa check', all.filter(r => r.date >= t && !r.check && !r.cancel)]
+  ];
+}
+function closePaint() {
+  const steps = closeSteps(), n = monthRows().length, rec = n > 0 && closeMarks()[month] === closeSig();
+  const left = steps.filter(x => x[2].length).length + (rec ? 0 : 1);
+  const row = (ok, title, sub, extra = '') => `<div class="cl-st${ok ? ' ok' : ''}"><i>${ico(ok ? 'check' : 'alert')}</i><div><b>${title}</b><span>${sub}</span>${extra}</div></div>`;
+  const item = r => `<button type="button" class="cl-it" data-cl="${esc(r.id)}"><b>${esc(fmtDate(r.date))}</b><span>${esc([r.start, r.type, r.classCode, r.bu].filter(Boolean).join(' · '))}</span>${ico('chev')}</button>`;
+  $('clTitle').textContent = 'Chốt công ' + monthLabel(month).toLowerCase();
+  $('clBody').innerHTML = !n ? '<p class="hint">Tháng này chưa có ca nào.</p>'
+    : `<p class="cl-sum${left ? '' : ' ok'}">${left ? 'Còn ' + left + ' bước cần xử lý' : 'Đã sẵn sàng chốt công'}</p>`
+      + steps.map(([title, what, list], i) => row(!list.length, title, list.length ? list.length + ' ' + what : 'Xong',
+        list.length ? `<details data-i="${i}"><summary>Xem ca</summary>${list.map(item).join('')}</details>` : '')).join('')
+      + row(rec, 'Đối soát với TPS', rec ? 'Bạn đã đánh dấu xong' : 'Dán bảng TPS ở trang Đối soát, xong thì đánh dấu',
+        `<div class="cl-act"><button type="button" class="btn sm" id="clGo">Mở Đối soát</button><label class="switch"><input type="checkbox" id="clRec"${rec ? ' checked' : ''} /><i></i><span>Đã đối soát</span></label></div>`);
+  $('clExport').disabled = !n;
+}
+function closeOpen() {
+  let dl = $('clDlg');
+  if (!dl) {
+    dl = document.createElement('dialog');
+    dl.id = 'clDlg';
+    dl.className = 'sheet';
+    dl.setAttribute('aria-labelledby', 'clTitle');
+    dl.innerHTML = '<div class="sh-head"><h2 id="clTitle"></h2></div><div class="sh-body" id="clBody"></div><div class="sh-foot end"><button type="button" class="btn" id="clNo">Đóng</button><button type="button" class="btn primary" id="clExport">Xuất bảng công</button></div>';
+    document.body.appendChild(dl);
+    dl.addEventListener('click', e => {
+      const it = e.target.closest('[data-cl]');
+      if (it) { dl.close(); openForm(it.dataset.cl); }
+      else if (e.target.closest('#clNo')) dl.close();
+      else if (e.target.closest('#clExport')) { dl.close(); tsOpen(); }
+      else if (e.target.closest('#clGo')) { dl.close(); goPage('recon'); }
+    });
+    dl.addEventListener('change', e => {
+      if (e.target.id !== 'clRec') return;
+      const m = closeMarks();
+      if (e.target.checked) m[month] = closeSig(); else delete m[month];
+      lsSet(closeKey(), JSON.stringify(m));
+      const open = [...dl.querySelectorAll('details[open]')].map(x => x.dataset.i);
+      closePaint();
+      open.forEach(i => { const d = dl.querySelector(`details[data-i="${i}"]`); if (d) d.open = true; });
+    });
+  }
+  closePaint();
+  dl.showModal();
+}
 
 function vHome() {
   const nm = cfg.hoTen || 'Giáo viên';
@@ -1106,7 +1162,7 @@ function vHome() {
   const tab = (act, v, ic, label, on) => `<button type="button" class="ptab${on ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ico(ic)}${label}</button>`;
   return '<div class="tps">'
     + `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(String(nm).trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.maLms || UID)}</span></div><button type="button" class="btn sm pf-up" data-act="rkReload">Cập nhật</button></div>`
-    + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}${tab('tsOpen', '', 'list', 'Xuất bảng công', false)}</div>`
+    + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}${tab('closeOpen', '', 'check', 'Chốt công', false)}${tab('tsOpen', '', 'list', 'Xuất bảng công', false)}</div>`
     + periodBar(monthLabel(month), { today: 'Tháng này' }).replace('class="period"', 'class="period pf-period"') + '</div></section>'
     + '<section class="next" id="nx" hidden></section>'
     + noRankHtml()
@@ -1145,7 +1201,7 @@ function calCell(iso, a, t, wk, wi, mx) {
   const evs = a.map(r => {
     const l2 = [r.classCode, r.students ? r.students + ' HV' : '', r.bu].filter(Boolean).join(' · ');
     const isLate = iso < t && !r.check && !r.cancel;
-    const mark = (r.check ? '<i class="cv-ck">✓</i>' : '') + (isLate ? '<i class="cv-lt">!</i>' : '') + (cf.has(r.id) ? '<i class="cv-cf">⚠</i>' : '');
+    const mark = (r.check ? '<i class="cv-ck" title="Đã check">✓</i>' : '') + (isLate ? '<i class="cv-lt" title="Đã qua, chưa check">!</i>' : '') + (cf.has(r.id) ? '<i class="cv-cf" title="Trùng giờ với ca khác">⚠</i>' : '');
     const cls = 'cv-ev' + (wk ? '' : ' cv-chip') + (r.cancel ? ' x' : '') + (r.check ? ' is-ck' : '') + (isLate ? ' is-late' : '') + (cf.has(r.id) ? ' is-cf' : '');
     const l1 = `<em class="l1"><b>${esc(r.start)}<s>${r.end ? '–' + esc(r.end) : ''}</s></b><u>${esc(r.type)}</u>${mark}</em>`;
     const l2h = wk ? `<em class="l2"><strong>${esc(r.type)}</strong>${l2 ? ' · ' + esc(l2) : ''}</em>` : (l2 ? `<em class="l2">${esc(l2)}</em>` : '');
@@ -1444,10 +1500,11 @@ function compareTps(list) {
     if (h.students !== stu) flag('students', vs('Số học viên', h.students, stu + (m.cancel ? ' (Cancel)' : '')), stu);
     if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', vs('Công', String(h.cong).replace('.', ','), String(c).replace('.', ',')), String(c).replace('.', ','));
     if (h.salary && h.salary !== m.salary) flag('salary', () => vs('Lương', mny(h.salary), mny(m.salary)), m.salary);
+    if (h.tps === 'unchecked') { bad.tps = 1; why.push(nm + ' đang Unchecked (HR chưa duyệt, sổ không cần sửa)'); }
     out.push({ s: why.length ? 'diff' : 'ok', h, m, bad, alt, why });
   });
   pool.filter(r => !used.has(r.id) && r.date <= today()).forEach(m => out.push({
-    s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào cùng ngày, cùng giờ bắt đầu'],
+    s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào cùng ngày, cùng giờ bắt đầu. Hỏi lại HR, hoặc sửa/xóa ca nếu nhập nhầm'],
     h: { date: m.date, start: m.start, end: m.end, kind: kindOf(m), role: roleOf(m), lop: m.classCode || String(m.note || '').trim().split(/\r?\n/)[0] || ohOf(m), bu: m.bu, students: m.cancel ? 0 : Number(m.students) || 0, cong: Math.round(stOf(m.start, m.end) * 10) / 10, tps: '', book: m.check ? 'checked' : 'unchecked', salary: m.salary, salTxt: '' }
   }));
   return out.sort((a, b) => b.h.date.localeCompare(a.h.date) || (b.h.start || '').localeCompare(a.h.start || ''));
@@ -1464,7 +1521,7 @@ function rcPatch(x, cols) {
   const h = x.h, r = { ...m };
   if (cols.includes('role')) {
     const t = rcTypeOf(h.role);
-    if (t === 'FIXED' || allRanks().some(z => z.type === t)) { r.type = t; if (t === 'FIXED') r.classCode = ''; else r.cancel = false; }
+    if (t === 'FIXED' || allRanks().some(z => z.type === t)) { r.type = t; if (t !== 'FIXED') r.cancel = false; else if (!needClass(t)) r.classCode = ''; }
   }
   if (cols.includes('bu') && h.bu) r.bu = rcBuOf(h.bu);
   if (cols.includes('lop') && r.type !== 'FIXED' && h.lop) r.classCode = h.lop;
@@ -1551,7 +1608,7 @@ function rcRowHtml(x) {
   };
   const pill = st => `<span class="st-pill ${st === 'checked' ? 'ok' : 'no'}">${st === 'checked' ? 'Đã check' : 'Chưa check'}</span>`;
   const st = h.tps || h.book;
-  const stCell = `<div class="rc-c"><span class="l">Trạng thái${h.tps ? '' : ' (sổ)'}</span><b>${st ? pill(st) : '—'}</b></div>`;
+  const stCell = `<div class="rc-c${b.tps ? ' x' : ''}"><span class="l">Trạng thái${h.tps ? '' : ' (sổ)'}</span><b>${st ? pill(st) : '—'}</b>${b.tps ? `<small>${rcNm()} chưa duyệt</small>` : ''}</div>`;
   const ops = [];
   if (cur) ops.push(`<button type="button" class="btn sm${cur.check ? '' : ' primary'}" data-act="rcChk" data-id="${esc(cur.id)}">${cur.check ? 'Bỏ check' : 'Check ca'}</button>`);
   if (x.m && fixKeys(x).length > 1) ops.push(`<button type="button" class="btn sm rc-fixrow" data-act="rcFixRow" data-id="${esc(x.m.id)}">Sửa ${fixKeys(x).length} cột</button>`);
@@ -1607,7 +1664,7 @@ function vRecon() {
     + `<section class="card">`
     + '<div class="head"><h3>Đối soát lương</h3></div>'
     + (folded ? '' : rcGuide())
-    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu" placeholder="Dán bảng TPS hoặc mail HR">${esc(hrText)}</textarea></label>`
+    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu" placeholder="Dán bảng TPS hoặc mail HR vào đây (Ctrl+V)">${esc(hrText)}</textarea></label>`
     + (folded ? `<div class="rc-fold"><span>Đã đọc <b>${rcTps.length}</b> dòng từ ${rcNm()}</span><button type="button" class="btn sm" data-act="rcEdit">Xem/sửa văn bản</button><button type="button" class="btn sm" data-act="rcClear">Dán lại</button></div>` : '')
     + `<div class="rc-actions"><button type="button" class="btn lg" data-act="rcPaste">Dán từ clipboard</button><button type="button" class="btn primary lg" data-act="rcRun">So sánh &amp; check</button>${rcOkIds().length ? `<button type="button" class="btn lg" data-act="rcCheck">Check ${rcOkIds().length} ca khớp</button>` : ''}</div></section>`
     + '</div><div id="rcOut"></div></div>';
@@ -1891,9 +1948,11 @@ function renderCo() {
       + `<label class="co-fl"><span>Tư vấn (sale)</span><input type="text" class="co-tv" autocomplete="off" value="${esc(v.consultant)}" /></label>`
       + `<label class="co-fl"><span>ID checkout</span><div class="lnk-row"><input type="text" class="co-id" inputmode="numeric" autocomplete="off" value="${esc(id)}" /><a class="btn sm co-open" target="_blank" rel="noopener"${id ? ` href="${esc(coUrl(id))}"` : ' hidden'}>Mở ↗</a></div></label>`
       + `<div style="display:flex;gap:20px;padding:4px 0"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="co-lms" style="width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)"${v.lms ? ' checked' : ''} />LMS</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="co-done" style="width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)"${v.done ? ' checked' : ''} />Done</label></div>`
-      + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2">${esc(v.note)}</textarea></label><button type="button" class="btn sm danger co-del" style="justify-self:end" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button>`
+      + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2" placeholder="Chỉ cho học viên này">${esc(v.note)}</textarea></label><button type="button" class="btn sm danger co-del" style="justify-self:end" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button>`
       + `</div></div>`;
   }
+  const lost = coVals.slice(n).filter(coFilled).length;
+  if (lost) h += `<p class="co-warn">${lost} HV đã nhập thông tin sẽ bị bỏ khi lưu. Tăng lại số HV, rồi dùng ✕ để xoá đúng người.</p>`;
   $('coList').innerHTML = h;
 }
 const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
@@ -2049,7 +2108,7 @@ function applyMail() {
   const need = missingOf(readForm()).map(x => x[0]);
   box.textContent = 'Đã điền: ' + got.join(' · ')
     + (miss.length ? ' · Không đọc được: ' + miss.join(', ') : '')
-    + (need.length ? ' · Còn thiếu: ' + need.join(', ') : '');
+    + (need.length ? ' · Còn thiếu: ' + need.join(', ') : ' · Sẵn sàng, bấm Lưu ca');
   if (miss.length || need.length) box.classList.add('bad');
 }
 function renderQuick() {
@@ -2067,7 +2126,7 @@ const effDows = () => { const s = new Set(repeatDows); const d = startDow(); if 
 function renderDows() {
   const lock = startDow();
   $('fDows').innerHTML = DOW_PILLS.map(([d, l]) => d === lock
-    ? `<button type="button" class="pill on locked" data-d="${d}" disabled>${l}</button>`
+    ? `<button type="button" class="pill on locked" data-d="${d}" disabled title="Thứ của ngày bắt đầu, luôn được lặp">${l}</button>`
     : `<button type="button" class="pill${repeatDows.has(d) ? ' on' : ''}" data-d="${d}">${l}</button>`).join('');
 }
 function repeatDates() {
@@ -2194,6 +2253,8 @@ async function saveForm(next = false) {
     r.id = r.id || newId();
     r.salary = salaryFor(r, old);
   });
+  const zero = list.filter(r => !r.salary).length;
+  if (zero && !(await showConfirm('Chưa có đơn giá cho ' + zero + ' ca. Vẫn lưu với lương 0 đ?', 'Lương = 0'))) return;
   try {
     localStorage.setItem(uk('gv_bu'), list[0].bu);
     if (list[0].type) localStorage.setItem(uk('gv_type'), list[0].type);
@@ -2315,7 +2376,7 @@ function askConflict(mine, srv, i, n) {
       return `<tr><td>${label}</td><td${diff ? ' class="diff"' : ''}>${esc(sh(a))}</td><td${diff ? ' class="diff"' : ''}>${esc(sh(b))}</td></tr>`;
     }).join('');
     $('cfTitle').textContent = 'Ca bị sửa ở nơi khác' + (n > 1 ? ` (${i}/${n})` : '');
-    $('cfBody').innerHTML = `<p class="hint">${esc(fmtFull(mine.date))} · ${esc(mine.type)}${mine.bu ? ' · ' + esc(mine.bu) : ''}</p>`
+    $('cfBody').innerHTML = `<p class="hint">${esc(fmtFull(mine.date))} · ${esc(mine.type)}${mine.bu ? ' · ' + esc(mine.bu) : ''}. ${srv ? 'Chọn bản muốn giữ, ô tô vàng là chỗ khác nhau.' : 'Ca này đã bị xóa ở nơi khác.'}</p>`
       + `<table class="cf-t"><thead><tr><th></th><th>Của tôi</th><th>${srv ? 'Bản mới' : 'Đã xóa'}</th></tr></thead><tbody>${body}</tbody></table>`;
     $('cfTheirs').textContent = srv ? 'Lấy bản mới' : 'Bỏ ca này';
     const done = v => { dlg.onclose = null; if (dlg.open) dlg.close(); resolve(v); };
@@ -2490,6 +2551,7 @@ const ACT = {
     openForm(null, p);
   },
   rcFix: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: [b.dataset.k] }]); },
+  closeOpen: () => closeOpen(),
   tsOpen: () => tsOpen(),
   rcFixRow: b => { const x = rcResult.find(z => z.m && z.m.id === b.dataset.id); if (x) rcApply([{ x, cols: fixKeys(x) }]); },
   rcFixAll: async () => {
