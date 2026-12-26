@@ -112,6 +112,7 @@ const needClass = t => !!ruleOf(t).needClass;
 
 let rows = [], ranks = [], BUS = [], shifts = [], TYPES = [];
 let rankVers = [];
+let LINKS = [];
 const ranksAt = date => { let r = ranks; for (const v of rankVers) { if (v.from <= date) r = v.ranks; else break; } return r; };
 const allRanks = () => ranks.concat(...rankVers.map(v => v.ranks));
 let queue = [], flushing = false, lastSig = '';
@@ -143,7 +144,7 @@ function saveCacheNow() {
   clearTimeout(cacheT);
   cacheT = 0;
   if (!lsGet('gv_uid')) return; // đã đăng xuất / wipe thì không ghi lại
-  const ok = writeCache({ uid: UID, rows, ranks, rankVers, cfg, BUS, shifts, ruleRows: RULE_ROWS, sig: lastSig, keys: KEYS, savedAt: Date.now() });
+  const ok = writeCache({ uid: UID, rows, ranks, rankVers, cfg, BUS, LINKS, shifts, ruleRows: RULE_ROWS, sig: lastSig, keys: KEYS, savedAt: Date.now() });
   if (!ok && !cacheWarn) { cacheWarn = true; toast('Bộ nhớ trình duyệt đầy hoặc bị chặn: dữ liệu offline có thể không được lưu', { kind: 'err', ms: 7000 }); }
   else if (ok) cacheWarn = false;
 }
@@ -161,6 +162,7 @@ function loadCache() {
     cfg = d.cfg || {};
     cfgReady = false;
     BUS = d.BUS || [];
+    LINKS = d.LINKS || [];
     shifts = withLocalShifts(d.shifts);
     setRules(d.ruleRows);
     KEYS = d.keys || {};
@@ -380,7 +382,7 @@ async function pull() {
       gotoLogin('expired');
       throw new Api.ApiError('Phiên thuộc tài khoản khác', 'SESSION_EXPIRED', 401);
     }
-    const sig = JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys, d.types, d.rankVersions]);
+    const sig = JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys, d.types, d.rankVersions, d.links]);
     lastPullAt = lastSyncAt = Date.now();
     lsSet(uk('gv_pulled'), String(lastPullAt));
     flushShifts();
@@ -397,6 +399,7 @@ async function pull() {
     cfg = d.cfg || {};
     cfgReady = true;
     BUS = d.bus || [];
+    LINKS = d.links || [];
     shifts = withLocalShifts(d.shifts);
     setRules(d.types);
     KEYS = d.keys || {};
@@ -924,6 +927,12 @@ function fillList() {
   el.innerHTML = list.length ? listHtml(list) : (up.length ? '<div class="empty"><b>Chưa có ca đã diễn ra</b></div>' : emptyHtml());
 }
 
+function linksCard() {
+  const items = LINKS.map(x => ({ ...x, url: safeUrl(x.url) })).filter(x => x.url && x.label);
+  if (!items.length) return '';
+  return `<section class="card"><div class="head"><h3>Chức năng nhanh</h3></div><div style="display:flex;flex-wrap:wrap;gap:8px">${items.map(x => `<a class="btn sm" style="text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.label)}</a>`).join('')}</div></section>`;
+}
+
 function typeCard(list) {
   const by = {};
   list.filter(r => !r.cancel).forEach(r => { (by[r.type] = by[r.type] || []).push(r); });
@@ -1124,6 +1133,7 @@ function vHome() {
     + '<section class="next" id="nx" hidden></section>'
     + noRankHtml()
     + alertsHtml()
+    + linksCard()
     + `<section class="tps-card"><div class="tps-head"><div><h2>Công đã check của bạn</h2><p>${flt.all ? 'Tất cả các tháng' : esc(monthLabel(month))}</p></div>`
     + `<div class="tps-ctl"><div class="seg">${seg}</div><select id="typeSel" aria-label="Loại dữ liệu">${typeOpts}</select></div></div>`
     + '<div id="hStats"></div>'
@@ -2451,6 +2461,7 @@ const ACT = {
       ranks = d.ranks || [];
       rankVers = d.rankVersions || [];
       BUS = d.bus || [];
+      LINKS = d.links || [];
       shifts = withLocalShifts(d.shifts);
       setRules(d.types);
       syncTypes();

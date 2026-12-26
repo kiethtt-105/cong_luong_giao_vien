@@ -81,6 +81,7 @@ const DB = {
   catalog_bus: TB('Danh mục · Cơ sở', ['bu'], 'bu:t name:t lane:t sort:n'),
   catalog_types: TB('Danh mục · Quy tắc loại trực', ['type'], 'type:t need_link:b need_students:b need_class:b sort:n'),
   catalog_shifts: TB('Danh mục · Ca', ['shift'], 'shift:t time:t hours:n sort:n'),
+  quick_links: TB('Thẻ chức năng nhanh', ['id'], 'id:d label:t url:t icon:t sort:n active:b', { sort: 'sort' }),
   app_settings: TB('Cài đặt hệ thống', ['key'], 'key:t value:t updated_at:d'),
   mfa_totp: TB('2 lớp · TOTP', ['user_id'], 'user_id:t enabled:b last_step:d created_at:d confirmed_at:d', { add: false, edit: false, del: false }),
   mfa_credentials: TB('2 lớp · Passkey', ['credential_id'], 'credential_id:t user_id:t name:t alg:d counter:d transports:d created_at:d last_used_at:d', { add: false, edit: false, del: false, sort: 'created_at', dir: 'desc' }),

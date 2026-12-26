@@ -788,18 +788,21 @@ let catBox = { at: 0, v: null };
 
 async function catalog(force) {
   if (!force && catBox.v && Date.now() - catBox.at < 60000) return catBox.v;
-  const [ranks, bus, shifts, types, vers] = await Promise.all([
+  const [ranks, bus, shifts, types, vers, links] = await Promise.all([
     getAll('catalog_ranks?select=rank,type,rate,use_pct,flat&order=rank,type'),
     getAll('catalog_bus?select=bu,name,lane&order=sort,bu'),
     getAll('catalog_shifts?select=shift,time,hours&order=sort,shift'),
     getAll('catalog_types?select=type,need_link,need_students,need_class&order=sort,type'),
-    getAll('catalog_rank_versions?select=effective_from,ranks,note,created_by,created_at&order=effective_from')
+    getAll('catalog_rank_versions?select=effective_from,ranks,note,created_by,created_at&order=effective_from'),
+    // Chưa chạy quick-links.sql thì thẻ liên kết để trống, app vẫn chạy
+    getAll('quick_links?select=label,url,icon&active=is.true&order=sort,id').catch(() => [])
   ]);
   const v = {
     ranks: ranks.map(rankOut),
     rankVersions: vers.map(v => ({ from: v.effective_from, note: v.note || '', by: v.created_by || '', createdAt: v.created_at || '', ranks: (Array.isArray(v.ranks) ? v.ranks : []).map(rankOut) })),
     bus: bus.map(x => ({ bu: x.bu, name: x.name || '', lane: x.lane || '' })),
     shifts: shifts.map(x => ({ shift: x.shift, time: x.time || '', hours: x.hours == null ? '' : Number(x.hours) })),
+    links: links.map(x => ({ label: x.label || '', url: x.url || '', icon: x.icon || '' })),
     types: types.map(x => ({ type: x.type, needLink: x.need_link === true, needStudents: x.need_students === true, needClass: x.need_class === true }))
   };
   catBox = { at: Date.now(), v };

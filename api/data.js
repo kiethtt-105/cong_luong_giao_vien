@@ -31,7 +31,7 @@ const ACTIONS = {
       db.catalog(true),
       db.profileGet(uid)
     ]);
-    return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, cfg: prof.config, rows, uid };
+    return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, links: cat.links, cfg: prof.config, rows, uid };
   },
   catalog: () => db.catalog(true),
   // Ca nhập tay (chưa có trong bảng shift): thêm vào catalog_shifts rồi trả lại danh sách shift mới
