@@ -396,10 +396,8 @@
 
   function problems() {
     const u = data.users.filter(x => !x.deleted), list = [];
-    if (data.delOk === false) list.push(['wn', 'alert', 'Chưa có cột accounts.deleted_at nên chưa dùng được thùng rác tài khoản. Chạy file migrate_deleted_at.sql rồi tải lại.', '']);
     const dl = data.users.length - u.length;
     if (dl) list.push(['wn', 'trash', dl + ' tài khoản đang trong thùng rác, sẽ tự xóa vĩnh viễn sau ' + data.effective.ACCOUNT_TRASH_DAYS + ' ngày.', 'users']);
-    if (data.seenOk === false) list.push(['wn', 'alert', 'Chưa có cột accounts.last_seen_at nên chưa hiện được "Hoạt động cuối". Chạy file migrate_last_seen.sql trên Supabase rồi tải lại.', '']);
     const adm2 = u.filter(x => x.role === 'admin' && x.status === 'ACTIVE' && !x.totp && !x.passkeys);
     if (adm2.length) list.push(['bad', 'alert', adm2.length + ' tài khoản admin chưa bật xác thực 2 lớp: ' + adm2.map(x => x.id).slice(0, 4).join(', ') + '.', 'users']);
     const fl = u.filter(x => x.fails);
