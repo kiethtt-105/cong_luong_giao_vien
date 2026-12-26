@@ -1,6 +1,6 @@
-const C = 'gv-shell-v127';
+const C = 'gv-shell-v128';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-const FILES = ['/', '/index.html', '/cal.html', '/up.html', '/profile.html', '/recon.html', '/login.html', '/settings.html', '/lop.html', '/admin/', '/shared/app.css', '/fonts/lexend-latin-wght-normal.woff2', '/fonts/lexend-vietnamese-wght-normal.woff2', '/shared/ui.js', '/shared/core.js', '/app/app.js', '/app/lop.js', '/app/login.js', '/app/settings.js', '/admin/insights.js', '/img/logo.svg', '/manifest.json', '/favicon.png', '/favicon.ico', '/img/icons/icon-192.png', '/img/icons/icon-512.png', '/img/icons/apple-touch-icon.png', '/img/icons/maskable-512.png'];
+const FILES = ['/', '/index.html', '/cal.html', '/up.html', '/profile.html', '/recon.html', '/login.html', '/settings.html', '/lop.html', '/admin/', '/shared/app.css', '/fonts/lexend-latin-wght-normal.woff2', '/fonts/lexend-vietnamese-wght-normal.woff2', '/shared/ui.js', '/shared/core.js', '/app/app.js', '/app/lop.js', '/app/login.js', '/app/settings.js', '/admin/insights.js', '/admin/admin.css', '/admin/quick.html', '/admin/emoji.js', '/admin/quick.js', '/img/logo.svg', '/manifest.json', '/favicon.png', '/favicon.ico', '/img/icons/icon-192.png', '/img/icons/icon-512.png', '/img/icons/apple-touch-icon.png', '/img/icons/maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {})))));
   self.skipWaiting();

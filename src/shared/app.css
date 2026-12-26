@@ -2326,3 +2326,8 @@ kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border:1px solid var(--
   body:has(#app .tps.gc){padding-bottom:0!important;min-height:0!important}
   .gc .tg-scroll{min-height:0}
 }
+
+/* Trang quản trị có 7 mục + nút về ứng dụng */
+body.adm .tabbar{grid-template-columns:repeat(3,minmax(0,1fr)) 54px repeat(4,minmax(0,1fr))!important}
+@media(max-width:1023px){.tabbar .q-more{display:none!important}}
+@media(max-width:600px){body.adm .tabbar button:not(.tab-add){font-size:9.5px!important;min-width:0;padding:0!important}body.adm .tabbar button:not(.tab-add)>span{display:block!important;max-width:100%;text-align:center;line-height:1.15;white-space:normal}}
