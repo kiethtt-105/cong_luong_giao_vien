@@ -6,9 +6,9 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const norm = s => String(s || '').trim().toLowerCase();
 const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
-// Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt FIX-{cơ sở}-{dd-mm-yy}, ví dụ FIX-TK-12-12-26
+// Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt FIXED-{cơ sở}-{dd-mm-yy}, ví dụ FIXED-TK-12-12-26
 const codeOf = r => String(r.classCode || '').trim() || (String(r.type).trim().toUpperCase() === 'FIXED'
-  ? ['FIX', String(r.bu || '').trim().replace(/^\d+/, ''), r.date.split('-').reverse().join('-').replace(/-20(\d\d)$/, '-$1')].filter(Boolean).join('-') : '');
+  ? ['FIXED', (String(r.bu || '').trim().match(/\p{L}+$/u) || [String(r.bu || '').trim()])[0], r.date.split('-').reverse().join('-').replace(/-20(\d\d)$/, '-$1')].filter(Boolean).join('-') : '');
 // Nhãn loại ca của một lớp (TA, LEC, Judge, FIXED…), có date thì chỉ tính buổi đó
 const typesOf = (code, date) => [...new Set(rows.filter(r => isClass(r) && norm(code) && norm(codeOf(r)) === norm(code) && (!date || r.date === date)).map(r => String(r.type).trim()))].sort().join(', ');
 const tag = t => (t ? `<small class="tg">${h(t)}</small>` : '');
@@ -17,7 +17,7 @@ const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + 
 let box = null, list = null, cur = null, tab = 'hv', date = '', timer = 0, chain = Promise.resolve(), pending = 0, loading = false, error = '', state = '', board = null;
 const params = new URLSearchParams(location.search);
 // Lớp và thẻ đang mở nằm trên URL nên F5 không mất
-let want = norm(params.get('code')), wantId = params.get('id') || '', find = '';
+let want = norm(params.get('code')), wantId = params.get('id') || '', kind = '';
 if (params.get('tab') === 'buoi') tab = 'buoi';
 const dirty = new Set(), gone = new Set();
 
@@ -32,13 +32,11 @@ style.textContent = `
 .lp section,.lp-board .st-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .lp input,.lp select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1}
 .lp input[data-f]{flex:1 1 140px}
+.lp select.kind{flex:0 0 160px}
+.lp select[data-pick]{flex:1 1 220px}
 .lp .on{background:var(--pri);color:var(--on-pri)}
 .lp h1{min-width:0;overflow-wrap:anywhere}
-.lp .chips{max-height:148px;overflow-y:auto;position:relative}
-.lp .chips .btn{max-width:100%;display:flex;align-items:center;gap:6px;white-space:nowrap}
-.lp .chips .btn span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .lp .tg{font-size:11px;font-weight:600;opacity:.75;border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap}
-.lp .chips .btn[hidden]{display:none}
 .lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
 .lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .lp-board .st-card{text-align:center}
@@ -121,9 +119,17 @@ function draw() {
     if (hit) { cur = hit; want = wantId = ''; }
   }
   if (!list.includes(cur)) cur = list[0] || null;
-  const top = box.querySelector('.chips')?.scrollTop || 0;
-  const sorted = [...list].sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi', { numeric: true }));
-  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">${list.length > 8 ? `<input type="search" data-find placeholder="Tìm trong ${list.length} lớp" value="${h(find)}">` : ''}${btn('new', '+ Thêm lớp')}</div><div class="bar chips">${sorted.map(c => btn('pick', `<span>${h(c.code || 'Lớp mới')}</span>${tag(typesOf(c.code))}`, `data-id="${h(c.id)}" title="${h(c.code)}"`, c === cur)).join('')}</div>`;
+  // Lớp FIXED xếp ngày mới lên đầu, lớp khác xếp theo mã
+  const key = c => String(c.code || '');
+  const day = c => (key(c).match(/(\d\d)-(\d\d)-(\d\d)$/) || []).slice(1).reverse().join('');
+  const sorted = [...list].sort((a, b) => (key(a).startsWith('FIXED-') && key(b).startsWith('FIXED-') && day(b).localeCompare(day(a))) || key(a).localeCompare(key(b), 'vi', { numeric: true }));
+  const kinds = [...new Set(list.flatMap(c => typesOf(c.code).split(', ')).filter(Boolean))].sort();
+  if (!kinds.includes(kind)) kind = '';
+  const shown = sorted.filter(c => c === cur || !kind || typesOf(c.code).split(', ').includes(kind));
+  const opt = (v, label, on) => `<option value="${h(v)}"${on ? ' selected' : ''}>${h(label)}</option>`;
+  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">
+    <select class="kind" data-kind aria-label="Lọc theo loại ca">${opt('', 'Tất cả loại', !kind)}${kinds.map(k => opt(k, k, k === kind)).join('')}</select>
+    <select data-pick aria-label="Chọn lớp">${shown.map(c => opt(c.id, [c.code || 'Lớp mới', typesOf(c.code)].filter(Boolean).join(' · '), c === cur)).join('')}</select>${btn('new', '+ Thêm lớp')}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
@@ -139,16 +145,8 @@ function draw() {
     }
   }
   box.innerHTML = `<div class="lp">${x}</div>`;
-  filter();
-  const chips = box.querySelector('.chips'), on = chips.querySelector('.on');
-  chips.scrollTop = top;
-  if (on && (on.offsetTop < chips.scrollTop || on.offsetTop + on.offsetHeight > chips.scrollTop + chips.clientHeight)) chips.scrollTop = on.offsetTop;
   title();
   syncUrl();
-}
-function filter() {
-  const q = list.length > 8 ? norm(find) : '';
-  box.querySelectorAll('.chips [data-lp]').forEach(b => { b.hidden = !!q && !norm(b.textContent).includes(q); });
 }
 function syncUrl() {
   if (!cur || want || wantId) return; // chưa tìm thấy lớp trên URL thì giữ nguyên, chờ dữ liệu về
@@ -174,10 +172,9 @@ function onClick(e) {
   const b = e.target.closest('[data-lp]');
   if (!b) return;
   const a = b.dataset.lp, id = b.dataset.id;
-  if (a === 'new' || a === 'pick') want = wantId = '';
+  if (a === 'new') { want = wantId = kind = ''; }
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
-  else if (a === 'pick') { cur = list.find(c => c.id === id); date = ''; }
   else if (a === 'tab') tab = id;
   else if (a === 'day') date = id;
   else if (a === 'board') return showBoard();
@@ -204,7 +201,13 @@ function onClick(e) {
 }
 function onInput(e) {
   const d = e.target.dataset;
-  if ('find' in d) { find = e.target.value; filter(); return; }
+  if ('pick' in d) { cur = list.find(c => c.id === e.target.value) || cur; date = want = wantId = ''; draw(); return; }
+  if ('kind' in d) {
+    kind = e.target.value; date = want = wantId = '';
+    const has = c => typesOf(c.code).split(', ').includes(kind);
+    if (kind && !(cur && has(cur))) cur = list.find(has) || cur;
+    draw(); return;
+  }
   if (!cur) return;
   if (d.f) cur[d.f] = e.target.value;
   else if (d.s) cur.students.find(v => v.id === d.s).name = e.target.value;
