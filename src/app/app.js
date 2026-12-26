@@ -947,7 +947,8 @@ async function openTimer() {
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('a.ql-tile[href="countdown.html"]');
-  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // Điện thoại không có cửa sổ nổi: mở thẳng cả trang hẹn giờ
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(pointer: coarse)').matches) return;
   e.preventDefault();
   openTimer();
 });

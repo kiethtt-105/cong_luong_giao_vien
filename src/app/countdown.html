@@ -38,6 +38,9 @@ body.done #time{color:#d92d3a;animation:blink .8s steps(2) infinite}
 @media(prefers-reduced-motion:reduce){body.done #time{animation:none}}
 [hidden]{display:none!important}
 .full nav,.full main>.row,.full footer{display:none}
+/* Điện thoại: bỏ nút cửa sổ, nút cộng giờ xếp 4 cột cho dễ bấm */
+@media(pointer:coarse){#pop,#pin{display:none}}
+@media(max-width:599px){body:not(.mini) #add{display:grid;grid-template-columns:repeat(4,1fr);width:100%}body:not(.mini) #add button{padding:13px 0}}
 /* Cửa sổ nổi */
 .mini{padding:8px;height:100dvh;min-height:0;overflow:hidden}
 .mini nav{display:none}
