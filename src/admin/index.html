@@ -892,6 +892,49 @@
   });
 
   let setSec = 'acc', catTab = 'ranks';
+  async function quickLinks() {
+    const box = $('qlBox'); if (!box) return;
+    const inp = (k, label, v, w) => '<label class="f" style="flex:' + w + '"><span>' + label + '</span><input data-q="' + k + '" value="' + esc(v) + '" /></label>';
+    const row = r => '<div class="rg ql-row" data-id="' + esc(r.id || '') + '">' + inp('icon', 'Emoji', r.icon || '', '0 1 80px') + inp('label', 'Tên nút', r.label || '', '1 1 160px') + inp('url', 'Đường dẫn', r.url || '', '3 1 240px') + inp('sort', 'Thứ tự', r.sort == null ? 0 : r.sort, '0 1 80px')
+      + '<label class="switch"><input type="checkbox" data-q="active"' + (r.active !== false ? ' checked' : '') + ' /><i></i><span>Hiện</span></label>'
+      + '<button type="button" class="btn sm primary" data-ql="save">' + (r.id ? 'Lưu' : 'Thêm') + '</button>'
+      + (r.id ? '<button type="button" class="btn sm danger" data-ql="del">Xóa</button>' : '') + '</div>';
+    try {
+      const d = await api('dbRows', { table: 'quick_links', size: 100, order: 'sort', dir: 'asc' });
+      box.innerHTML = d.rows.map(row).join('') + '<h4 class="db-grp">Thêm liên kết mới</h4>' + row({});
+    } catch (e) { box.innerHTML = '<p class="hint">Không tải được: ' + esc(e.message) + '</p>'; return; }
+    box.onclick = e => {
+      const b = e.target.closest('[data-ql]'); if (!b) return;
+      const el = b.closest('.ql-row'), id = el.dataset.id;
+      run(async () => {
+        if (b.dataset.ql === 'del') {
+          if (!await ask({ title: 'Xóa liên kết', msg: 'Xóa "' + el.querySelector('[data-q="label"]').value + '"?', ok: 'Xóa', danger: true })) return;
+          await api('dbDelete', { table: 'quick_links', keys: [{ id: Number(id) }] });
+          el.remove(); return toast('Đã xóa');
+        }
+        const v = {};
+        el.querySelectorAll('[data-q]').forEach(i => { v[i.dataset.q] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+        v.sort = v.sort || '0';
+        if (!v.label) return toast('Hãy nhập tên nút');
+        if (!/^https?:\/\//i.test(v.url)) return toast('Đường dẫn phải bắt đầu bằng http:// hoặc https://');
+        b.disabled = true;
+        try {
+          await api('dbSave', Object.assign({ table: 'quick_links', values: v }, id ? { key: { id: Number(id) } } : {}));
+          if (!id) { await quickLinks(); return toast('Đã thêm'); }
+          toast('Đã lưu');
+        } finally { b.disabled = false; }
+      });
+    };
+    box.onchange = e => {
+      const t = e.target, el = t.closest('.ql-row');
+      if (t.dataset.q !== 'active' || !el.dataset.id) return;
+      run(async () => {
+        try { await api('dbSave', { table: 'quick_links', key: { id: Number(el.dataset.id) }, values: { active: t.checked } }); }
+        catch (err) { t.checked = !t.checked; throw err; }
+        toast(t.checked ? 'Đã bật' : 'Đã tắt');
+      });
+    };
+  }
   function drawSettings() {
     if (tab !== 'settings' || !data) return;
     const D = {
@@ -919,6 +962,7 @@
         + card('Gửi thử', '<div class="rg"><label class="f"><span>Gửi tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label><button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>')],
       ['data', 'Lưu trữ', card('Thời gian giữ dữ liệu', grid(['TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS']))
         + card('Dọn dẹp', '<p class="hint">Máy chủ tự dọn dữ liệu quá hạn mỗi ngày (cần cấu hình cron). Dọn ngay sẽ xóa vĩnh viễn theo thời hạn đã lưu.</p><div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div>')],
+      ['quick', 'Chức năng nhanh', card('Liên kết hiện cho giáo viên', '<p class="hint">Công tắc có hiệu lực ngay. Sửa chữ hoặc đường dẫn thì bấm Lưu ở dòng đó. Trang giáo viên cập nhật sau khoảng 1 phút.</p><div id="qlBox"><p class="hint">Đang tải…</p></div>')],
       ['sys', 'Hệ thống', card('Giới hạn kỹ thuật', grid(['MAX_BATCH']))]
     ];
     pane.innerHTML = intro('Cài đặt hệ thống', 'Áp dụng cho toàn bộ người dùng, có hiệu lực sau tối đa khoảng 30 giây.')
@@ -932,6 +976,7 @@
     };
     pane.querySelectorAll('[data-sec]').forEach(x => { x.onclick = () => pick(x.dataset.sec); });
     pick(setSec);
+    quickLinks();
     const fields = [...pane.querySelectorAll('[data-k],[data-b],[data-mo]')];
     const count = () => {
       const n = fields.filter(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue).length;
