@@ -157,9 +157,11 @@ addEventListener('pagehide', commitShifts);
 addEventListener('beforeunload', commitShifts);
 
 const coList = r => Array.from({ length: Math.max(countOf(r), (r.checkouts || []).length) }, (_, i) => ({ ...coBlank(), ...((r.checkouts || [])[i] || {}) }));
-const lmsButton = c => {
-  const r = fixedShifts(c).filter(x => safeUrl(x.link)).sort((a, b) => gap(a) - gap(b))[0];
-  return r ? `<a class="btn sm" target="_blank" rel="noopener" href="${h(r.link)}">Mở LMS ↗</a>` : '';
+// Lớp thường: ô Link LMS + ID của buổi đang chọn (tab Buổi học) hoặc buổi gần bây giờ nhất (tab Học viên)
+const lmsSection = (c, day) => {
+  const all = fixedShifts(c).sort((a, b) => gap(a) - gap(b));
+  const list = day ? all.filter(r => r.date === day) : all.slice(0, 1);
+  return list.map(r => `<section><div class="bar"><b>${h([THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/'), [r.start, r.end].filter(Boolean).join('–'), r.type].filter(Boolean).join(' · '))}</b></div>${lmsHtml(r)}</section>`).join('');
 };
 function onCo(e) {
   const el = e.target, row = el.closest('.co-row'), r = row && (waiting.get(row.dataset.row) || findRow(row.dataset.row)), k = el.dataset.co;
@@ -219,7 +221,7 @@ function delCo(r, i) {
   setCount(r, all, n - 1);
 }
 
-// Link LMS và ID ca: ID nằm trong link nên sửa ô này thì ô kia đổi theo
+// Link LMS và ID: ID nằm trong link nên sửa ô này thì ô kia đổi theo
 function onLms(e) {
   const el = e.target, row = el.closest('[data-row]'), r = row && (waiting.get(row.dataset.row) || findRow(row.dataset.row));
   if (!r) return;
@@ -229,7 +231,7 @@ function onLms(e) {
   if (el === idBox) {
     const id = lmsId(raw);
     if (id) {
-      if (r.link && !lmsId(r.link) && !confirm('Thay link LMS đang có bằng link tạo từ ID ca này?')) return;
+      if (r.link && !lmsId(r.link) && !confirm('Thay link LMS đang có bằng link tạo từ ID này?')) return;
       next = lmsUrl(id);
     } else if (!raw && lmsId(r.link)) next = '';
     else return; // chưa gõ đủ ID
@@ -247,7 +249,7 @@ const lmsHtml = r => {
   const u = safeUrl(r.link);
   return `<div class="lms" data-row="${h(r.id)}">
     <label class="co-fl"><span>Link LMS</span><div class="lnk-row"><input type="url" data-lk="link" autocomplete="off" value="${h(r.link)}"><a class="btn sm lms-open" target="_blank" rel="noopener"${u ? ` href="${h(u)}"` : ' hidden'}>Mở LMS ↗</a></div></label>
-    <label class="co-fl"><span>ID ca</span><div class="lnk-row"><input type="text" data-lk="id" autocomplete="off" spellcheck="false" placeholder="Tự lấy từ link, hoặc nhập tay" value="${h(lmsId(u))}">${btn('copyId', 'Chép')}</div></label></div>`;
+    <label class="co-fl"><span>ID</span><div class="lnk-row"><input type="text" data-lk="id" autocomplete="off" spellcheck="false" placeholder="Tự lấy từ link, hoặc nhập tay" value="${h(lmsId(u))}">${btn('copyId', 'Chép')}</div></label></div>`;
 };
 
 function fixedHtml() {
@@ -329,9 +331,10 @@ function draw() {
     <select data-pick data-search="Gõ mã lớp để tìm…" aria-label="Chọn lớp">${shown.map(c => opt(c.id, c.code || 'Lớp mới', c === cur, list_(typesOf(c.code))[0])).join('')}</select>${btn('new', '+ Thêm lớp')}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
-    if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}${isFixed(cur) ? '' : lmsButton(cur)}</div>`;
+    if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
       <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
+    if (tab === 'hv' && !isFixed(cur)) x += lmsSection(cur);
     if (tab === 'hv' && isFixed(cur)) x += fixedHtml();
     else if (tab === 'hv') {
       x += `<section>${cur.students.map((s, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${h(s.id)}" placeholder="Tên học viên" value="${h(s.name)}"><span>⭐ ${total(s.id)}</span>${btn('delSt', '✕', `data-id="${h(s.id)}"`)}</div>`).join('')}${btn('addSt', '+ Thêm học viên')}</section>`;
@@ -340,6 +343,7 @@ function draw() {
       if (!days.includes(date)) date = [...days].sort((a, b) => Math.abs(new Date(a) - new Date(today())) - Math.abs(new Date(b) - new Date(today())))[0];
       const s = session(date) || { stars: {} };
       x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}" title="${h(typesOf(cur.code, d))}" style="border-bottom:4px solid ${list_(typesOf(cur.code, d))[0] ? colorOf(list_(typesOf(cur.code, d))[0]) : 'transparent'}"`, d === date)).join('')}</div></section>`;
+      x += lmsSection(cur, date);
       x += studentsOf(cur).map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
@@ -386,8 +390,8 @@ function onClick(e) {
   }
   else if (a === 'copyId') {
     const v = b.parentElement.querySelector('input').value.trim();
-    if (!v) return toast('Chưa có ID ca');
-    navigator.clipboard.writeText(v).then(() => toast('Đã chép ID ca'), () => toast('Không chép được, hãy bôi đen ID'));
+    if (!v) return toast('Chưa có ID');
+    navigator.clipboard.writeText(v).then(() => toast('Đã chép ID'), () => toast('Không chép được, hãy bôi đen ID'));
     return;
   }
   else if (a === 'day') date = id;

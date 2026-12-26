@@ -1987,13 +1987,13 @@ function syncOpen() {
   if (u) $('fOpen').href = u;
   if (document.activeElement !== $('fShiftId')) $('fShiftId').value = lmsId(u);
 }
-// Ô “ID ca” ngay dưới Link LMS. Tạo bằng JS để không phải sửa từng file .html
-$('fLink').closest('.f').insertAdjacentHTML('afterend', '<label class="f"><span>ID ca</span><input type="text" id="fShiftId" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Tự lấy từ link LMS, hoặc nhập tay" /></label>');
+// Ô “ID” ngay dưới Link LMS. Tạo bằng JS để không phải sửa từng file .html
+$('fLink').closest('.f').insertAdjacentHTML('afterend', '<label class="f"><span>ID</span><input type="text" id="fShiftId" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Tự lấy từ link LMS, hoặc nhập tay" /></label>');
 // Nhập tay ID (hoặc dán cả link) thì dựng lại link LMS; ID chính là phần nằm trong link nên không cần lưu riêng
 $('fShiftId').addEventListener('input', () => {
   const raw = $('fShiftId').value.trim(), id = lmsId(raw), link = $('fLink').value.trim();
   if (id) {
-    if (link && !lmsId(link) && !confirm('Thay link LMS đang có bằng link tạo từ ID ca này?')) return;
+    if (link && !lmsId(link) && !confirm('Thay link LMS đang có bằng link tạo từ ID này?')) return;
     $('fLink').value = lmsUrl(id);
   } else if (!raw && lmsId(link)) $('fLink').value = '';
   else return;
@@ -2003,7 +2003,7 @@ $('fShiftId').addEventListener('input', () => {
 });
 $('fShiftId').addEventListener('change', () => {
   const raw = $('fShiftId').value.trim();
-  if (raw && !lmsId(raw)) toast('ID ca gồm 24 ký tự 0-9, a-f', { kind: 'err' });
+  if (raw && !lmsId(raw)) toast('ID gồm 24 ký tự 0-9, a-f', { kind: 'err' });
   syncOpen();
 });
 function readForm() {
