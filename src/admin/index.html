@@ -895,6 +895,8 @@
   });
 
   let setSec = 'acc', catTab = 'ranks';
+  // Buộc trang giáo viên trên cùng trình duyệt tải lại ngay, không chờ hết 5 phút dùng bản lưu
+  const freshApp = () => { try { Object.keys(localStorage).filter(k => k.startsWith('gv_pulled:')).forEach(k => localStorage.removeItem(k)); } catch {} };
   async function quickLinks() {
     const box = $('qlBox'); if (!box) return;
     const inp = (k, label, v) => '<label class="f"><span>' + label + '</span><input data-q="' + k + '" value="' + esc(v) + '" /></label>';
@@ -913,7 +915,7 @@
         if (b.dataset.ql === 'del') {
           if (!await ask({ title: 'Xóa liên kết', msg: 'Xóa "' + el.querySelector('[data-q="label"]').value + '"?', ok: 'Xóa', danger: true })) return;
           await api('dbDelete', { table: 'quick_links', keys: [{ id: Number(id) }] });
-          el.remove(); return toast('Đã xóa');
+          el.remove(); freshApp(); return toast('Đã xóa');
         }
         const v = {};
         el.querySelectorAll('[data-q]').forEach(i => { v[i.dataset.q] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
@@ -923,6 +925,7 @@
         b.disabled = true;
         try {
           await api('dbSave', Object.assign({ table: 'quick_links', values: v }, id ? { key: { id: Number(id) } } : {}));
+          freshApp();
           if (!id) { await quickLinks(); return toast('Đã thêm'); }
           toast('Đã lưu');
         } finally { b.disabled = false; }
@@ -934,6 +937,7 @@
       run(async () => {
         try { await api('dbSave', { table: 'quick_links', key: { id: Number(el.dataset.id) }, values: { active: t.checked } }); }
         catch (err) { t.checked = !t.checked; throw err; }
+        freshApp();
         toast(t.checked ? 'Đã bật' : 'Đã tắt');
       });
     };
@@ -965,7 +969,7 @@
         + card('Gửi thử', '<div class="rg"><label class="f"><span>Gửi tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label><button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>')],
       ['data', 'Lưu trữ', card('Thời gian giữ dữ liệu', grid(['TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS']))
         + card('Dọn dẹp', '<p class="hint">Máy chủ tự dọn dữ liệu quá hạn mỗi ngày (cần cấu hình cron). Dọn ngay sẽ xóa vĩnh viễn theo thời hạn đã lưu.</p><div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div>')],
-      ['quick', 'Chức năng nhanh', card('Liên kết hiện cho giáo viên', '<p class="hint">Công tắc có hiệu lực ngay. Sửa chữ hoặc đường dẫn thì bấm Lưu ở dòng đó. Trang giáo viên cập nhật sau khoảng 1 phút.</p><div id="qlBox"><p class="hint">Đang tải…</p></div>')],
+      ['quick', 'Chức năng nhanh', card('Liên kết hiện cho giáo viên', '<p class="hint">Công tắc có hiệu lực ngay. Sửa chữ hoặc đường dẫn thì bấm Lưu ở dòng đó. Giáo viên thấy thay đổi khi mở lại trang, chậm nhất khoảng 5 phút.</p><div id="qlBox"><p class="hint">Đang tải…</p></div>')],
       ['sys', 'Hệ thống', card('Giới hạn kỹ thuật', grid(['MAX_BATCH']))]
     ];
     pane.innerHTML = intro('Cài đặt hệ thống', 'Áp dụng cho toàn bộ người dùng, có hiệu lực sau tối đa khoảng 30 giây.')
