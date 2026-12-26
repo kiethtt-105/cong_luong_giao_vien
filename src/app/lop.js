@@ -236,7 +236,7 @@ function showBoard() {
   board.requestFullscreen?.().catch(() => {});
 }
 
-function onClick(e) {
+async function onClick(e) {
   const star = e.target.closest('[data-star]');
   if (star) { chosen = true; addStar(star.dataset.id, Number(star.dataset.star)); draw(); return; }
   const b = e.target.closest('[data-lp]');
@@ -252,11 +252,12 @@ function onClick(e) {
   else if (a === 'addSt') { cur.students.push({ id: uid(), name: '' }); editing = true; save(cur); draw(); [...box.querySelectorAll('[data-s]')].pop()?.focus(); return; }
   else if (a === 'delSt') {
     const s = cur.students.find(v => v.id === id);
-    if (!confirm('Xoá học viên ' + (s.name || '') + '?')) return;
-    cur.students = cur.students.filter(v => v !== s); save(cur);
+    const c = cur;
+    if (!(await showConfirm('Xoá ' + (s.name || 'học viên này') + ' khỏi lớp ' + (c.code || '') + '?', 'Xoá học viên', 'Xoá'))) return;
+    c.students = c.students.filter(v => v !== s); save(c);
   } else if (a === 'delClass') {
-    if (!confirm('Xoá lớp ' + (cur.code || '') + ' cùng toàn bộ học viên và sao?')) return;
     const old = cur;
+    if (!(await showConfirm('Lớp ' + (old.code || 'mới') + ' cùng toàn bộ học viên và sao sẽ bị xoá.', 'Xoá lớp', 'Xoá lớp'))) return;
     dirty.delete(old);
     chain = chain.then(() => Api.classDelete(old.id))
       .then(() => { gone.add(norm(old.code)); list = list.filter(c => c !== old); cur = null; editing = false; draw(); })

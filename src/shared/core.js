@@ -473,12 +473,15 @@ window.addEventListener('pagehide', () => {
   if (t) t.classList.remove('on');
 });
 
-function showConfirm(msg, title = 'Xác nhận') {
+function showConfirm(msg, title = 'Xác nhận', okText = '') {
   return new Promise(resolve => {
     $('confirmTitle').textContent = title;
     $('confirmMsg').textContent = msg;
+    $('confirmOk').textContent = okText || 'Đồng ý';
+    $('confirmOk').classList.toggle('danger', !!okText);
+    $('confirmOk').classList.toggle('primary', !okText);
     $('confirmDlg').showModal();
-    $('confirmOk').focus();
+    $(okText ? 'confirmCancel' : 'confirmOk').focus();
     const done = v => {
       $('confirmDlg').onclose = null;
       if ($('confirmDlg').open) $('confirmDlg').close();

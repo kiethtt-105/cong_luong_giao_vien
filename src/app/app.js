@@ -2020,9 +2020,9 @@ function renderCo() {
   $('coList').innerHTML = h;
 }
 const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
-function coDel(i) {
+async function coDel(i) {
   coRead();
-  if (coFilled(coVals[i]) && !confirm('Xoá thông tin HV ' + (i + 1) + (coVals[i].candidate ? ' (' + coVals[i].candidate + ')' : '') + '?')) return;
+  if (coFilled(coVals[i]) && !(await showConfirm('Xoá thông tin HV ' + (i + 1) + (coVals[i].candidate ? ' (' + coVals[i].candidate + ')' : '') + '?', 'Xoá học viên', 'Xoá'))) return;
   const n = coCount();
   coVals.splice(i, 1);
   $('coList').innerHTML = '';
@@ -2052,10 +2052,10 @@ function syncOpen() {
 // Ô “ID” ngay dưới Link LMS. Tạo bằng JS để không phải sửa từng file .html
 $('fLink').closest('.f').insertAdjacentHTML('afterend', '<label class="f"><span>ID</span><input type="text" id="fShiftId" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Tự lấy từ link LMS, hoặc nhập tay" /></label>');
 // Nhập tay ID (hoặc dán cả link) thì dựng lại link LMS; ID chính là phần nằm trong link nên không cần lưu riêng
-$('fShiftId').addEventListener('input', () => {
+$('fShiftId').addEventListener('input', async () => {
   const raw = $('fShiftId').value.trim(), id = lmsId(raw), link = $('fLink').value.trim();
   if (id) {
-    if (link && !lmsId(link) && !confirm('Thay link LMS đang có bằng link tạo từ ID này?')) return;
+    if (link && !lmsId(link) && !(await showConfirm('Thay link LMS đang có bằng link tạo từ ID này?', 'Thay link LMS', 'Thay link'))) return;
     $('fLink').value = lmsUrl(id);
   } else if (!raw && lmsId(link)) $('fLink').value = '';
   else return;
