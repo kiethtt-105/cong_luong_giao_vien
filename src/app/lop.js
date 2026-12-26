@@ -19,6 +19,13 @@ const params = new URLSearchParams(location.search);
 // Lớp và thẻ đang mở nằm trên URL nên F5 không mất
 let want = norm(params.get('code')), wantId = params.get('id') || '', kind = '';
 if (params.get('tab') === 'buoi') tab = 'buoi';
+let chosen = false; // false: chưa tự chọn lớp nào, app chọn theo ca gần nhất
+// Khoảng cách từ bây giờ tới ca, ca đang diễn ra tính là 0
+const gap = r => {
+  const at = t => new Date(r.date + 'T' + (t || '00:00')).getTime(), now = Date.now();
+  return Math.max(at(r.start) - now, now - at(r.end || r.start), 0);
+};
+const nearest = () => rows.filter(r => isClass(r) && codeOf(r)).sort((a, b) => gap(a) - gap(b))[0];
 const dirty = new Set(), gone = new Set();
 
 const style = document.createElement('style');
@@ -116,9 +123,15 @@ function draw() {
   fromShifts();
   if (want || wantId) {
     const hit = list.find(c => (want ? norm(c.code) === want : c.id === wantId));
-    if (hit) { cur = hit; want = wantId = ''; }
+    if (hit) { cur = hit; chosen = true; want = wantId = ''; }
   }
-  if (!list.includes(cur)) cur = list[0] || null;
+  if (!list.includes(cur)) { cur = null; chosen = false; }
+  if (!chosen) {
+    const n = nearest();
+    const hit = n && list.find(c => norm(c.code) === norm(codeOf(n)));
+    if (hit) { cur = hit; date = n.date; }
+    else cur = cur || list[0] || null;
+  }
   // Lớp FIXED xếp ngày mới lên đầu, lớp khác xếp theo mã
   const key = c => String(c.code || '');
   const day = c => (key(c).match(/(\d\d)-(\d\d)-(\d\d)$/) || []).slice(1).reverse().join('');
@@ -138,7 +151,7 @@ function draw() {
       x += `<section>${cur.students.map((s, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${h(s.id)}" placeholder="Tên học viên" value="${h(s.name)}"><span>⭐ ${total(s.id)}</span>${btn('delSt', '✕', `data-id="${h(s.id)}"`)}</div>`).join('')}${btn('addSt', '+ Thêm học viên')}</section>`;
     } else {
       const days = daysOf(cur);
-      if (!days.includes(date)) date = days.find(d => d <= today()) || days[days.length - 1];
+      if (!days.includes(date)) date = [...days].sort((a, b) => Math.abs(new Date(a) - new Date(today())) - Math.abs(new Date(b) - new Date(today())))[0];
       const s = session(date) || { stars: {} };
       x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/') + tag(typesOf(cur.code, d)), `data-id="${d}"`, d === date)).join('')}</div></section>`;
       x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
@@ -149,7 +162,7 @@ function draw() {
   syncUrl();
 }
 function syncUrl() {
-  if (!cur || want || wantId) return; // chưa tìm thấy lớp trên URL thì giữ nguyên, chờ dữ liệu về
+  if (!cur || !chosen || want || wantId) return; // chưa tìm thấy lớp trên URL thì giữ nguyên, chờ dữ liệu về
   const q = new URLSearchParams(cur.code ? { code: cur.code } : { id: cur.id });
   if (tab !== 'hv') q.set('tab', tab);
   try { history.replaceState(history.state, '', 'lop.html?' + q); } catch {}
@@ -172,6 +185,7 @@ function onClick(e) {
   const b = e.target.closest('[data-lp]');
   if (!b) return;
   const a = b.dataset.lp, id = b.dataset.id;
+  chosen = true;
   if (a === 'new') { want = wantId = kind = ''; }
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
@@ -201,6 +215,7 @@ function onClick(e) {
 }
 function onInput(e) {
   const d = e.target.dataset;
+  chosen = true;
   if ('pick' in d) { cur = list.find(c => c.id === e.target.value) || cur; date = want = wantId = ''; draw(); return; }
   if ('kind' in d) {
     kind = e.target.value; date = want = wantId = '';
