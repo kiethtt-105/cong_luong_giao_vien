@@ -1,11 +1,11 @@
-// Thẻ “Lớp”: chỉ cho ca CLASS. Vẽ vào #view của app.js nên chuyển thẻ không phải tải lại trang
+// Thẻ “Lớp”: chỉ cho ca CLASS (TA, LEC, SUPPLY, JUDGE), không nhận ca Office hour (FIXED, MAKEUP). Vẽ vào #view của app.js nên chuyển thẻ không phải tải lại trang
 const Lop = (() => {
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const norm = s => String(s || '').trim().toLowerCase();
-const isClass = r => ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
+const isClass = r => ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase());
 // Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt {cơ sở}-FIXED-{ddmmyy}, ví dụ TK-FIXED-121226
 const fixedCode = (cs, dd, mm, yy) => [cs, 'FIXED', dd + mm + yy].filter(Boolean).join('-');
 const codeOf = r => {
@@ -399,7 +399,7 @@ const matches = c => (!kind || typesOf(c.code).split(', ').includes(kind)) && (!
 // Đổi bộ lọc: lớp đang mở không khớp thì chuyển sang lớp khớp đầu tiên
 function refilter() {
   date = want = wantId = '';
-  if (!(cur && matches(cur))) cur = list.find(matches) || cur;
+  if (!(cur && matches(cur))) cur = mine().find(matches) || cur;
   draw();
 }
 
@@ -413,31 +413,41 @@ function shiftsHtml() {
   }).join('')}</div></section>`;
 }
 
+// Lớp đã lưu từ ca Office hour trước đây: chỉ ẩn đi, không xoá dữ liệu
+const ohOnly = code => {
+  const k = norm(code);
+  if (!k || rows.some(r => isClass(r) && norm(codeOf(r)) === k)) return false;
+  return /(^|-)fixed-/.test(k) || rows.some(r => norm(codeOf(r)) === k);
+};
+const mine = () => list.filter(c => !ohOnly(c.code));
+
 function draw() {
   if (!list) {
     box.innerHTML = `<div class="lp">${error ? `<section>Không tải được: ${h(error)}</section><div class="bar">${btn('retry', 'Thử lại')}</div>` : '<section>Đang tải…</section>'}</div>`;
     return;
   }
   fromShifts();
+  if (want && ohOnly(want)) want = ''; // link cũ tới lớp Office hour
+  const classes = mine();
   if (want || wantId) {
-    const hit = list.find(c => (want ? norm(c.code) === want : c.id === wantId));
+    const hit = classes.find(c => (want ? norm(c.code) === want : c.id === wantId));
     if (hit) { cur = hit; chosen = true; want = wantId = ''; }
   }
-  if (!list.includes(cur)) { cur = null; chosen = false; }
+  if (!classes.includes(cur)) { cur = null; chosen = false; }
   if (!chosen) {
     const n = nearest();
-    const hit = n && list.find(c => norm(c.code) === norm(codeOf(n)));
+    const hit = n && classes.find(c => norm(c.code) === norm(codeOf(n)));
     if (hit) { cur = hit; date = n.date; }
-    else cur = cur || list[0] || null;
+    else cur = cur || classes[0] || null;
   }
   // Lớp FIXED xếp ngày mới lên đầu, lớp khác xếp theo mã
   const key = c => String(c.code || '');
   const day = c => { const m = key(c).match(/(?:^|-)FIXED-(\d\d)(\d\d)(\d\d)$/i); return m ? m[3] + m[2] + m[1] : ''; };
-  const sorted = [...list].sort((a, b) => !!day(b) - !!day(a) || day(b).localeCompare(day(a)) || key(a).localeCompare(key(b), 'vi', { numeric: true }));
-  const kinds = [...new Set(list.flatMap(c => typesOf(c.code).split(', ')).filter(Boolean))].sort();
+  const sorted = [...classes].sort((a, b) => !!day(b) - !!day(a) || day(b).localeCompare(day(a)) || key(a).localeCompare(key(b), 'vi', { numeric: true }));
+  const kinds = [...new Set(classes.flatMap(c => typesOf(c.code).split(', ')).filter(Boolean))].sort();
   if (!kinds.includes(kind)) kind = '';
   const shown = sorted.filter(c => c === cur || matches(c));
-  const all = list.flatMap(fixedShifts);
+  const all = classes.flatMap(fixedShifts);
   const sel = (k, label, values, show = v => v) => `<select data-flt="${k}" aria-label="${label}">${opt('', label, !lf[k])}${values.map(v => opt(v, show(v), lf[k] === v)).join('')}</select>`;
   const opt = (v, label, on, type) => `<option value="${h(v)}"${on ? ' selected' : ''}${type ? ` data-color="${colorOf(type)}"` : ''}>${h(label)}</option>`;
   let x = `<aside><div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">
@@ -571,7 +581,7 @@ function onInput(e) {
   if ('kind' in d) {
     kind = e.target.value; date = want = wantId = '';
     const has = c => typesOf(c.code).split(', ').includes(kind);
-    if (kind && !(cur && has(cur))) cur = list.find(has) || cur;
+    if (kind && !(cur && has(cur))) cur = mine().find(has) || cur;
     draw(); return;
   }
   if (!cur) return;
