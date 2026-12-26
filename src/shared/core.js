@@ -892,6 +892,7 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
   if (!set) return;
   const b = document.createElement('button');
   b.type = 'button';
+  b.dataset.lop = '';
   b.innerHTML = ico('list') + '<span>Lớp</span>';
   b.onclick = e => { e.stopPropagation(); location.href = 'lop.html'; };
   set.before(b);
@@ -942,7 +943,7 @@ document.addEventListener('click', e => {
 (function () {
   const app = document.getElementById('app');
   if (!app || !document.getElementById('tabbar') || !UID || location.pathname.startsWith('/admin')) return;
-  const PAGES = { home: 'Tổng quan', cal: 'Lịch', profile: 'Hồ sơ', recon: 'Đối soát' };
+  const PAGES = { home: 'Tổng quan', cal: 'Lịch', profile: 'Hồ sơ', recon: 'Đối soát', lop: 'Lớp' };
   const KINDS = [['gop_y', 'Góp ý'], ['de_xuat', 'Đề xuất tính năng'], ['bao_loi', 'Báo lỗi']];
   const LV = ['', 'Rất tệ', 'Chưa tốt', 'Tạm được', 'Tốt', 'Rất tốt'];
   const MAX = 1900;
