@@ -6,8 +6,11 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const norm = s => String(s || '').trim().toLowerCase();
 const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
+// Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt FIX-{cơ sở}-{dd-mm-yy}, ví dụ FIX-TK-12-12-26
+const codeOf = r => String(r.classCode || '').trim() || (String(r.type).trim().toUpperCase() === 'FIXED'
+  ? ['FIX', String(r.bu || '').trim().replace(/^\d+/, ''), r.date.split('-').reverse().join('-').replace(/-20(\d\d)$/, '-$1')].filter(Boolean).join('-') : '');
 // Nhãn loại ca của một lớp (TA, LEC, Judge, FIXED…), có date thì chỉ tính buổi đó
-const typesOf = (code, date) => [...new Set(rows.filter(r => isClass(r) && norm(code) && norm(r.classCode) === norm(code) && (!date || r.date === date)).map(r => String(r.type).trim()))].sort().join(', ');
+const typesOf = (code, date) => [...new Set(rows.filter(r => isClass(r) && norm(code) && norm(codeOf(r)) === norm(code) && (!date || r.date === date)).map(r => String(r.type).trim()))].sort().join(', ');
 const tag = t => (t ? `<small class="tg">${h(t)}</small>` : '');
 const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
 
@@ -63,19 +66,19 @@ addEventListener('beforeunload', e => { if (dirty.size || pending) { flush(); e.
 // Lớp lấy sẵn từ ca dạy có mã lớp; chỉ lưu vào database khi bạn sửa gì đó
 function fromShifts() {
   const by = {};
-  rows.filter(r => isClass(r) && norm(r.classCode)).sort((a, b) => b.date.localeCompare(a.date))
-    .forEach(r => { (by[norm(r.classCode)] = by[norm(r.classCode)] || []).push(r); });
+  rows.filter(r => isClass(r) && codeOf(r)).sort((a, b) => b.date.localeCompare(a.date))
+    .forEach(r => { (by[norm(codeOf(r))] = by[norm(codeOf(r))] || []).push(r); });
   Object.entries(by).forEach(([key, rs]) => {
     if (gone.has(key) || list.some(c => norm(c.code) === key)) return;
     const last = rs[0];
-    list.push({ id: idOf(key), code: String(last.classCode).trim(), course: '', bu: last.bu || '', schedule: THU[new Date(last.date + 'T00:00').getDay()] + ' ' + [last.start, last.end].filter(Boolean).join('–'), students: [], sessions: [] });
+    list.push({ id: idOf(key), code: codeOf(last), course: '', bu: last.bu || '', schedule: THU[new Date(last.date + 'T00:00').getDay()] + ' ' + [last.start, last.end].filter(Boolean).join('–'), students: [], sessions: [] });
   });
 }
 // Chỉ các buổi của chính lớp này: ngày có ca CLASS, cộng ngày cũ đã lỡ cho sao
 function daysOf(c) {
   const code = norm(c.code);
   const d = [...new Set([
-    ...rows.filter(r => isClass(r) && code && norm(r.classCode) === code).map(r => r.date),
+    ...rows.filter(r => isClass(r) && code && norm(codeOf(r)) === code).map(r => r.date),
     ...c.sessions.filter(s => Object.values(s.stars || {}).some(Boolean)).map(s => s.date)
   ])].sort().reverse();
   return d.length ? d : [today()]; // lớp tự tạo chưa có ca nào
