@@ -817,13 +817,13 @@ const ohOf = r => r.classCode || (String(r.type).toUpperCase() === 'FIXED' ? 'Tr
 const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('.', ',');
 const byTps = (a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCompare(a.start || '');
 
-// Link “Lớp ↗” ở danh sách ca: chỉ hiện với ca có thẻ Lớp, mở tab mới
+// Link “Class / OH” của ca có thẻ Lớp: chuyển sang trang Lớp ngay trong tab này (Ctrl/⌘ + bấm vẫn mở tab mới)
 function lopA(r, cls = '') {
   const code = Lop.codeOf(r);
   if (code === null) return '';
-  const label = kindOf(r) === 'CLASS' ? 'Class ↗' : 'OH ↗';
+  const label = kindOf(r) === 'CLASS' ? 'Class →' : 'OH →';
   return code
-    ? `<a class="${cls}" href="lop.html?code=${encodeURIComponent(code)}" target="_blank" rel="noopener">${label}</a>`
+    ? `<a class="${cls}" href="lop.html?code=${encodeURIComponent(code)}" data-lop="${esc(r.id)}">${label}</a>`
     : `<a class="${cls}" href="#" data-nocode>${label}</a>`;
 }
 document.addEventListener('click', e => {
@@ -846,6 +846,18 @@ function tRow(r) {
     + `<td class="sal">${mny(r.salary)}${warn}</td>`
     + `<td class="c"><button type="button" class="st-pill ${r.check ? 'ok' : 'no'}" data-act="chk" aria-pressed="${r.check ? 'true' : 'false'}">${r.check ? 'Đã check' : 'Chưa check'}</button>${r.cancel ? ' <span class="tag cancel">Cancel</span>' : ''}</td></tr>`;
 }
+
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[data-lop]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const r = findRow(a.dataset.lop);
+  if (!r) return;
+  e.preventDefault();
+  e.stopPropagation();
+  $('infoDlg')?.close();
+  Lop.focus(r);
+  goPage('lop');
+}, true);
 
 function qvHtml(r) {
   const n = r.cancel ? 0 : Number(r.students) || 0, mk = isMk(r.type), url = safeUrl(r.link);
@@ -3215,14 +3227,8 @@ document.addEventListener('click', e => {
   new ResizeObserver(move).observe(bar);
   if (document.fonts) document.fonts.ready.then(move);
 })();
-/* ===== Tổng quan và Lịch chỉ xem: ca có lớp thì mở thẻ Lớp; ca không có lớp (Event…) vẫn mở khung thông tin ===== */
+/* ===== Tổng quan và Lịch: bấm ca chỉ mở xem nhanh. Muốn sang trang Lớp thì bấm link Class / OH ===== */
 (() => {
-  const popup = showRowInfo;
-  showRowInfo = id => {
-    const r = findRow(id);
-    if (r && Lop.codeOf(r) && (cur === 'home' || cur === 'cal')) { Lop.focus(r); goPage('lop'); }
-    else popup(id);
-  };
   // Menu chuột phải (check, nhân đôi, xoá) không dùng cho ca đã có lớp
   document.addEventListener('contextmenu', e => {
     const row = e.target.closest?.('#view [data-id]'), r = row && findRow(row.dataset.id);
