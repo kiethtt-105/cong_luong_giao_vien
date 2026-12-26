@@ -595,7 +595,7 @@ let rcRestored = false;
 let hrText = '', rcTps = [], rcFilter = '', rcResult = [], lastViewKey = '', lpT = 0, lpFired = false, booting = false;
 const skBlock = (h, w = '100%') => `<div class="sk" style="height:${h}px;width:${w}"></div>`;
 const skeleton = () => '<div class="col-a">' + skBlock(40) + skBlock(138) + skBlock(76) + '</div><div class="col-b">' + skBlock(38) + '<div class="sk-list">' + Array.from({ length: 6 }, () => skBlock(56)).join('') + '</div></div>';
-const TITLES = { home: 'Tổng quan', cal: 'Lịch', recon: 'Đối soát', profile: 'Hồ sơ & Rank' };
+const TITLES = { home: 'Tổng quan', cal: 'Lịch', recon: 'Đối soát', profile: 'Hồ sơ & Rank', lop: 'Lớp' };
 const SUB = {};
 (function restoreNav() {
   try {
@@ -635,8 +635,8 @@ const bootAdd = () => {
   const pg = document.body.dataset.page;
   if (pg && Object.hasOwn(TITLES, pg)) cur = pg;
 })();
-const SPA_TABS = ['home', 'cal', 'recon', 'profile'];
-const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên' };
+const SPA_TABS = ['home', 'cal', 'profile', 'recon', 'lop'];
+const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên', lop: 'Lớp · Bảng Công Giáo Viên' };
 const goPage = tab => {
   if (SPA_TABS.includes(tab)) { if (tab !== cur) go(tab); return; }
   saveNav();
@@ -1640,6 +1640,7 @@ function vRecon() {
 }
 
 function renderChrome() {
+  if (cur !== 'lop') Lop.hide();
   $('abTitle').textContent = TITLES[cur];
   $('back').hidden = !SUB[cur];
   const hl = SUB[cur] || cur;
@@ -1672,6 +1673,7 @@ function renderView() {
   Dd.close();
   Pk.close();
   if (cur !== 'profile') { pfUntil = 0; pfShow = false; }
+  if (cur === 'lop') { Lop.render(v); return; }
   v.innerHTML = ({ home: vHome, cal: vCal, recon: vRecon, profile: vProfile })[cur]();
   Pk.init(v);
   if (cur === 'profile') syncCfgBtn();

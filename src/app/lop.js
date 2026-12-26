@@ -1,0 +1,193 @@
+// Thẻ “Lớp”: chỉ cho ca CLASS. Vẽ vào #view của app.js nên chuyển thẻ không phải tải lại trang
+const Lop = (() => {
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+const norm = s => String(s || '').trim().toLowerCase();
+const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase());
+const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
+
+let box = null, list = null, cur = null, tab = 'hv', date = '', timer = 0, chain = Promise.resolve(), pending = 0, loading = false, error = '', state = '', board = null;
+let want = norm(new URLSearchParams(location.search).get('code'));
+const dirty = new Set(), gone = new Set();
+
+const style = document.createElement('style');
+style.textContent = `
+.view:has(>.lp){display:block!important;max-width:932px!important;width:100%;margin-inline:auto}
+.lp{color:var(--ink)}
+.lp .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.lp h1{display:none;margin:0 auto 0 0;font-size:26px}
+@media(min-width:1024px){.lp h1{display:block}}
+.lp .state{margin-left:auto;color:var(--mut);font-size:13px}
+.lp section,.lp-board .st-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.lp input,.lp select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1}
+.lp input[data-f]{flex:1 1 140px}
+.lp .on{background:var(--pri);color:var(--on-pri)}
+.lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
+.lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.lp-board .st-card{text-align:center}
+.lp-board b{display:block;font-size:28px}
+.lp-board strong{display:block;font-size:44px;margin:8px 0}`;
+document.head.appendChild(style);
+
+const setState = t => { state = t; const e = box && box.querySelector('.state'); if (e) e.textContent = t; };
+function save(c) {
+  dirty.add(c); setState('Chưa lưu…');
+  clearTimeout(timer); timer = setTimeout(flush, 800);
+}
+function flush() {
+  const items = [...dirty]; dirty.clear();
+  items.forEach(c => {
+    pending++;
+    chain = chain.then(() => Api.classSave(c))
+      .then(() => setState('Đã lưu'))
+      .catch(e => { dirty.add(c); setState('Lưu lỗi: ' + e.message); })
+      .finally(() => pending--);
+  });
+}
+addEventListener('beforeunload', e => { if (dirty.size || pending) { flush(); e.preventDefault(); e.returnValue = ''; } });
+
+// Lớp lấy sẵn từ ca CLASS có mã lớp; chỉ lưu vào database khi bạn sửa gì đó
+function fromShifts() {
+  const by = {};
+  rows.filter(r => isClass(r) && norm(r.classCode)).sort((a, b) => b.date.localeCompare(a.date))
+    .forEach(r => { (by[norm(r.classCode)] = by[norm(r.classCode)] || []).push(r); });
+  Object.entries(by).forEach(([key, rs]) => {
+    if (gone.has(key) || list.some(c => norm(c.code) === key)) return;
+    const last = rs[0];
+    list.push({ id: idOf(key), code: String(last.classCode).trim(), course: '', bu: last.bu || '', schedule: THU[new Date(last.date + 'T00:00').getDay()] + ' ' + [last.start, last.end].filter(Boolean).join('–'), students: [], sessions: [] });
+  });
+}
+// Chỉ các buổi của chính lớp này: ngày có ca CLASS, cộng ngày cũ đã lỡ cho sao
+function daysOf(c) {
+  const code = norm(c.code);
+  const d = [...new Set([
+    ...rows.filter(r => isClass(r) && code && norm(r.classCode) === code).map(r => r.date),
+    ...c.sessions.filter(s => Object.values(s.stars || {}).some(Boolean)).map(s => s.date)
+  ])].sort().reverse();
+  return d.length ? d : [today()]; // lớp tự tạo chưa có ca nào
+}
+
+const session = d => cur.sessions.find(s => s.date === d);
+function sessionFor(d) {
+  let s = session(d);
+  if (!s) { s = { date: d, note: '', notes: {}, stars: {} }; cur.sessions.push(s); }
+  return s;
+}
+const total = id => cur.sessions.reduce((n, s) => n + (s.stars[id] || 0), 0);
+const btn = (act, label, extra = '', on = false) => `<button type="button" class="btn sm${on ? ' on' : ''}" data-lp="${act}" ${extra}>${label}</button>`;
+const field = (k, ph) => `<input data-f="${k}" placeholder="${ph}" value="${h(cur[k])}">`;
+
+function title() {
+  const t = cur ? cur.code || 'Lớp mới' : 'Lớp';
+  document.getElementById('abTitle').textContent = t;
+  document.title = t + ' · Bảng Công Giáo Viên';
+  const e = box.querySelector('h1');
+  if (e) e.textContent = t;
+}
+
+async function load() {
+  loading = true;
+  try { list = await Api.classList(); error = ''; }
+  catch (e) { error = e.message; }
+  loading = false;
+  if (box && box.isConnected && document.body.dataset.page === 'lop') draw();
+}
+
+function draw() {
+  if (!list) {
+    box.innerHTML = `<div class="lp">${error ? `<section>Không tải được: ${h(error)}</section><div class="bar">${btn('retry', 'Thử lại')}</div>` : '<section>Đang tải…</section>'}</div>`;
+    return;
+  }
+  fromShifts();
+  if (want) { cur = list.find(c => norm(c.code) === want) || cur; if (rows.length) want = ''; }
+  if (!list.includes(cur)) cur = list[0] || null;
+  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">${list.map(c => btn('pick', h(c.code || 'Lớp mới'), `data-id="${h(c.id)}"`, c === cur)).join('')}${btn('new', '+ Thêm lớp')}</div>`;
+  if (!cur) x += '<section>Chưa có ca CLASS nào có mã lớp. Bấm “+ Thêm lớp” nếu muốn tự tạo.</section>';
+  else {
+    x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
+      <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
+    if (tab === 'hv') {
+      x += `<section>${cur.students.map((s, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${h(s.id)}" placeholder="Tên học viên" value="${h(s.name)}"><span>⭐ ${total(s.id)}</span>${btn('delSt', '✕', `data-id="${h(s.id)}"`)}</div>`).join('')}${btn('addSt', '+ Thêm học viên')}</section>`;
+    } else {
+      const days = daysOf(cur);
+      if (!days.includes(date)) date = days.find(d => d <= today()) || days[days.length - 1];
+      const s = session(date) || { stars: {} };
+      x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}"`, d === date)).join('')}</div></section>`;
+      x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Thêm học viên ở tab “Học viên” trước.</section>';
+    }
+  }
+  box.innerHTML = `<div class="lp">${x}</div>`;
+  title();
+}
+
+// Bảng sao: xếp hạng, chỉ xem. Cộng/trừ sao làm ở tab “Buổi học”
+function hide() { if (board) { board.remove(); board = null; } }
+function showBoard() {
+  hide();
+  const rank = [...cur.students].sort((a, b) => total(b.id) - total(a.id));
+  board = document.createElement('div');
+  board.className = 'lp-board';
+  board.innerHTML = `<p><b>${h(cur.code)}</b><button type="button" class="btn sm">Đóng</button></p><div class="grid">${rank.map((s, i) => `<div class="st-card">
+    <b>${total(s.id) && ['🥇 ', '🥈 ', '🥉 '][i] || ''}${h(s.name)}</b><strong>⭐ ${total(s.id)}</strong></div>`).join('')}</div>`;
+  board.querySelector('button').onclick = hide;
+  document.body.appendChild(board);
+}
+
+function onClick(e) {
+  const b = e.target.closest('[data-lp]');
+  if (!b) return;
+  const a = b.dataset.lp, id = b.dataset.id;
+  if (a === 'retry') { error = ''; load(); }
+  else if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
+  else if (a === 'pick') { cur = list.find(c => c.id === id); date = ''; }
+  else if (a === 'tab') tab = id;
+  else if (a === 'day') date = id;
+  else if (a === 'board') return showBoard();
+  else if (a === 'addSt') { cur.students.push({ id: uid(), name: '' }); save(cur); }
+  else if (a === 'delSt') {
+    const s = cur.students.find(v => v.id === id);
+    if (!confirm('Xoá học viên ' + (s.name || '') + '?')) return;
+    cur.students = cur.students.filter(v => v !== s); save(cur);
+  } else if (a === 'plus' || a === 'minus') {
+    const step = a === 'plus' ? 1 : -1;
+    if (total(id) + step < 0) return;
+    const s = sessionFor(date);
+    s.stars[id] = (s.stars[id] || 0) + step; save(cur);
+  } else if (a === 'delClass') {
+    if (!confirm('Xoá lớp ' + (cur.code || '') + ' cùng toàn bộ học viên và sao?')) return;
+    const old = cur;
+    dirty.delete(old);
+    chain = chain.then(() => Api.classDelete(old.id))
+      .then(() => { gone.add(norm(old.code)); list = list.filter(c => c !== old); cur = null; draw(); })
+      .catch(err => setState('Xoá lỗi: ' + err.message));
+    return;
+  }
+  draw();
+}
+function onInput(e) {
+  const d = e.target.dataset;
+  if (!cur) return;
+  if (d.f) cur[d.f] = e.target.value;
+  else if (d.s) cur.students.find(v => v.id === d.s).name = e.target.value;
+  else return;
+  if (d.f === 'code') title();
+  save(cur);
+}
+
+return {
+  hide,
+  render(v) {
+    if (box !== v) { box = v; }
+    // app.js dùng chung #view cho mọi thẻ nên chỉ xử lý sự kiện của phần tử nằm trong .lp
+    if (!v.dataset.lpBound) {
+      v.dataset.lpBound = '1';
+      v.addEventListener('click', e => { if (e.target.closest('.lp')) onClick(e); });
+      v.addEventListener('input', e => { if (e.target.closest('.lp')) onInput(e); });
+    }
+    draw();
+    if (!list && !loading && !error) load();
+  }
+};
+})();
