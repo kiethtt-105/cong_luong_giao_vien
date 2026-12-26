@@ -92,11 +92,18 @@ style.textContent = `
 .lp>aside .cb{flex-direction:column}
 .lp>aside .cb .dd,.lp>aside .cb .dd[hidden]{display:block!important;position:static;max-height:52vh;margin-top:6px;overflow:auto}
 }
-.lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
-.lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-.lp-board .st-card{text-align:center}
-.lp-board b{display:block;font-size:28px}
-.lp-board strong{display:block;font-size:44px;margin:8px 0}`;
+.lp-board{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;gap:14px;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
+.lp-board header{display:flex;align-items:baseline;gap:14px;font-size:22px}
+.lp-board header span{color:var(--mut);font-size:16px;margin-right:auto}
+.lp-board .grid{flex:1;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(170px,1fr));gap:14px}
+.lp-board .st-card{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;margin:0;padding:10px;text-align:center}
+.lp-board .st-card b{font-size:clamp(17px,1.8vw,30px);line-height:1.2;overflow-wrap:anywhere}
+.lp-board .st-card strong{font-size:clamp(30px,6vh,72px);line-height:1.1}
+.lp-board .st-card em{font-style:normal;color:var(--mut);font-size:14px}
+.lp-board .st-card div{display:flex;gap:10px}
+.lp-board .st-card button{font:inherit;font-weight:700;min-width:48px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer}
+.lp-board .st-card button[data-star="1"]{min-width:96px;background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+@media(max-width:700px){.lp-board .grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(170px,auto)}}`;
 document.head.appendChild(style);
 
 const setState = t => { state = t; const e = box && box.querySelector('.state'); if (e) e.textContent = t; };
@@ -405,7 +412,9 @@ function refilter() {
 
 // Mọi ca của lớp: check, sửa (ngày giờ, loại, cancel, xoá, nhân đôi) đều làm tại đây
 function shiftsHtml() {
-  const all = fixedShifts(cur).filter(passes).sort((a, b) => gap(a) - gap(b)); // ca đang dạy / gần nhất lên đầu
+  // Hôm nay và sắp tới theo thứ tự gần trước, sau đó ca đã qua từ mới đến cũ
+  const list_ = fixedShifts(cur).filter(passes), t = today();
+  const all = [...list_.filter(r => r.date >= t), ...list_.filter(r => r.date < t).reverse()];
   return `<section><div class="bar"><b style="margin-right:auto">Ca dạy (${all.length})</b>${btn('addShift', '+ Thêm ca')}</div><div class="sh-list">${all.map(r => {
     const d = `data-row="${h(r.id)}"`;
     return `<div class="sh-row${r.id === focusId ? ' on' : ''}"><div><b>${h(THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/'))}</b><span>${h([[r.start, r.end].filter(Boolean).join('–'), r.type, r.bu, countOf(r) + ' HV'].filter(Boolean).join(' · '))}</span></div>
@@ -461,8 +470,8 @@ function draw() {
   else {
     if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
-      <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}</div></section>`;
-    x += shiftsHtml();
+      <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Chiếu bảng sao')}</div></section>`;
+    if (tab === 'hv') x += shiftsHtml(); // tab Buổi học đã có dãy ngày, không lặp danh sách ca
     if (tab === 'hv' && !isFixed(cur)) x += isMkClass(cur) ? mkHtml() : lmsSection(cur);
     if (tab === 'hv' && isFixed(cur)) x += fixedHtml();
     else if (tab === 'hv') {
@@ -497,18 +506,46 @@ function syncUrl() {
   try { history.replaceState(history.state, '', 'lop.html?' + q); } catch {}
 }
 
-// Bảng sao: xếp hạng, chỉ xem. Cộng/trừ sao làm ở tab “Buổi học”
-function hide() { if (board) { board.remove(); board = null; } }
+// Bảng sao: màn hình chiếu cho học viên. Chỉ có tên và sao, cộng trừ ngay tại đây.
+// Thẻ giữ nguyên thứ tự để không nhảy chỗ khi bấm và không xếp bạn ít sao xuống cuối
+function hide() {
+  if (!board) return;
+  board.remove(); board = null;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+function paintBoard() {
+  const kids = studentsOf(cur), top = [...new Set(kids.map(v => total(v.id)).filter(n => n > 0))].sort((a, b) => b - a);
+  const today_ = (session(date) || { stars: {} }).stars;
+  const cols = Math.max(1, Math.ceil(Math.sqrt(kids.length * 1.4)));
+  board.querySelector('.grid').style.cssText = `--cols:${cols};--rows:${Math.ceil(kids.length / cols) || 1}`;
+  board.querySelector('.grid').innerHTML = kids.map((v, i) => {
+    const n = total(v.id), add = today_[v.id] || 0;
+    return `<div class="st-card"><b>${['🥇 ', '🥈 ', '🥉 '][top.indexOf(n)] || ''}${h(v.name || 'HV ' + (i + 1))}</b><strong>⭐ ${n}</strong><em>${add ? (add > 0 ? '+' : '') + add + ' buổi này' : '&nbsp;'}</em>
+      <div><button type="button" data-star="-1" data-id="${h(v.id)}" aria-label="Bớt sao">−</button><button type="button" data-star="1" data-id="${h(v.id)}" aria-label="Thêm sao">+ ⭐</button></div></div>`;
+  }).join('') || '<p>Chưa có học viên. Thêm ở tab “Học viên”.</p>';
+}
 function showBoard() {
   hide();
-  const rank = [...studentsOf(cur)].sort((a, b) => total(b.id) - total(a.id));
+  const days = daysOf(cur), far = d => Math.abs(new Date(d) - new Date(today()));
+  if (!days.includes(date)) date = [...days].sort((a, b) => far(a) - far(b))[0];
   board = document.createElement('div');
   board.className = 'lp-board';
-  board.innerHTML = `<p><b>${h(cur.code)}</b><button type="button" class="btn sm">Đóng</button></p><div class="grid">${rank.map((s, i) => `<div class="st-card">
-    <b>${total(s.id) && ['🥇 ', '🥈 ', '🥉 '][i] || ''}${h(s.name)}</b><strong>⭐ ${total(s.id)}</strong></div>`).join('')}</div>`;
-  board.querySelector('button').onclick = hide;
+  board.innerHTML = `<header><b>${h(cur.code || 'Lớp')}</b><span>Buổi ${date.split('-').reverse().join('/')}</span><button type="button" class="btn sm" data-close>Đóng</button></header><div class="grid"></div>`;
+  board.addEventListener('click', e => {
+    if (e.target.closest('[data-close]')) { hide(); draw(); return; }
+    const b = e.target.closest('[data-star]');
+    if (!b) return;
+    const id = b.dataset.id, step = Number(b.dataset.star);
+    if (total(id) + step < 0) return;
+    const s = sessionFor(date);
+    s.stars[id] = (s.stars[id] || 0) + step;
+    save(cur);
+    paintBoard();
+  });
   document.body.appendChild(board);
-  window.__gvGrow?.(board);
+  paintBoard();
+  board.requestFullscreen?.().catch(() => {});
 }
 
 function onClick(e) {
