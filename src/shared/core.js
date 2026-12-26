@@ -1261,7 +1261,7 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     const to = d.getBoundingClientRect();
     const start = { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: .4 };
     const end = { transformOrigin: '0 0', transform: 'none', opacity: 1 };
-    const time = { duration: calm() ? 0 : 340, easing: 'cubic-bezier(.4,.1,.4,1)' };
+    const time = { duration: calm() ? 0 : 150, easing: 'cubic-bezier(.4,.1,.4,1)' };
     d.animate([start, end], time);
     let closing = false;
     const close = () => {
@@ -1516,7 +1516,7 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   if (window.__gvGrow) return;
   let from = null, at = 0;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const time = { duration: 340, easing: 'cubic-bezier(.4,.1,.4,1)' };
+  const time = { duration: 150, easing: 'cubic-bezier(.2,.8,.2,1)' };
   const mark = el => {
     const t = el?.closest?.('button, a, [data-id], .card, .ql-tile') || el;
     const r = t?.getBoundingClientRect?.();
@@ -1526,37 +1526,20 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') mark(document.activeElement === document.body ? null : document.activeElement); }, true);
   const frames = (a, b) => [{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`, opacity: .4 }, { transformOrigin: '0 0', transform: 'none', opacity: 1 }];
   window.__gvGrow = el => {
-    el._gvFrom = null;
     if (calm() || !el.animate) return;
     el.getAnimations().forEach(a => a.cancel()); // bỏ hiệu ứng mở cũ để không chồng nhau
     const to = el.getBoundingClientRect();
     if (!to.width || !to.height) return;
     // Mở bằng phím tắt hoặc tự bật: phóng nhẹ từ giữa
     const src = from && Date.now() - at < 1500 ? from : { left: to.left + to.width * .05, top: to.top + to.height * .05, width: to.width * .9, height: to.height * .9 };
-    el._gvFrom = src;
     el.animate(frames(src, to), time);
   };
   const p = window.HTMLDialogElement?.prototype;
   if (!p) return;
-  const show = p.showModal, close = p.close;
+  const show = p.showModal;
   p.showModal = function () {
     const was = this.open;
     show.call(this);
     if (!was && !this.classList.contains('fx-look')) window.__gvGrow(this);
-  };
-  // Đóng: thu một bản sao về chỗ cũ, hộp thật đóng ngay nên không ảnh hưởng thao tác tiếp theo
-  p.close = function (v) {
-    if (this.open && this._gvFrom && !calm()) {
-      const to = this.getBoundingClientRect(), ghost = this.cloneNode(true);
-      ghost.removeAttribute('id');
-      ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-      ghost.inert = true;
-      Object.assign(ghost.style, { position: 'fixed', left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', maxWidth: 'none', maxHeight: 'none', margin: '0', zIndex: '100000', overflow: 'hidden', animation: 'none', transition: 'none' });
-      document.body.appendChild(ghost);
-      const [a, b] = frames(this._gvFrom, to);
-      ghost.animate([b, { ...a, opacity: 0 }], { ...time, fill: 'forwards' });
-      setTimeout(() => ghost.remove(), time.duration);
-    }
-    v === undefined ? close.call(this) : close.call(this, v);
   };
 })();
