@@ -51,7 +51,7 @@ body.done #time{color:#d92d3a;animation:blink .8s steps(2) infinite}
 </style>
 </head>
 <body>
-<nav><a href="/quick.html">Quay lại (Esc)</a><span class="row"><button type="button" id="pop">Cửa sổ nổi (P)</button><button type="button" id="fs">Toàn màn hình (F)</button></span></nav>
+<nav><a href="/quick.html">Quay lại (Esc)</a><span class="row"><button type="button" id="pop">Cửa sổ nhỏ (P)</button><button type="button" id="pin" hidden>Ghim trên cùng</button><button type="button" id="fs">Toàn màn hình (F)</button></span></nav>
 <main>
   <div class="row" id="add"></div>
   <div id="time" role="timer">00:00:00</div>
@@ -154,19 +154,25 @@ $('add').onclick = e => { const b = e.target.closest('[data-s]'); if (b) add(Num
 const mini = new URLSearchParams(location.search).has('mini');
 document.body.classList.toggle('mini', mini);
 const URL_MINI = '/countdown.html?mini';
-const popup = () => window.open(URL_MINI, 'gv_timer', 'popup,width=440,height=300');
-async function float() {
+// Cửa sổ nhỏ: cửa sổ riêng, trình duyệt nào cũng mở được
+function float() {
   if (mini) return;
-  if (!window.documentPictureInPicture) return popup();
+  const w = window.open(URL_MINI, 'gv_timer', 'popup,width=440,height=320,left=' + Math.max(0, screen.availWidth - 470) + ',top=80');
+  if (w) w.focus(); else alert('Trình duyệt đang chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên cho trang này rồi bấm lại.');
+}
+// Ghim trên cùng: luôn nằm trên các app khác, chỉ có ở trình duyệt hỗ trợ
+async function pin() {
   try {
     const w = await documentPictureInPicture.requestWindow({ width: 440, height: 300 });
     w.document.body.style.margin = '0';
     const f = w.document.createElement('iframe');
     f.src = URL_MINI; f.allow = 'autoplay'; f.style.cssText = 'border:0;width:100vw;height:100vh';
     w.document.body.append(f);
-  } catch { popup(); }
+  } catch { float(); }
 }
 $('pop').onclick = float;
+$('pin').onclick = pin;
+$('pin').hidden = !window.documentPictureInPicture;
 // Đồng bộ giữa trang chính và cửa sổ nổi
 window.addEventListener('storage', e => {
   if (e.key === 'gv_timer') { try { st = JSON.parse(e.newValue) || st; } catch {} draw(); }
