@@ -2368,6 +2368,7 @@ function bulkCheck() {
   });
 }
 function toggleSel(id) {
+  if (cur === 'home' || cur === 'cal') return; // chỉ xem, thao tác ở thẻ Lớp
   if (sel.has(id)) sel.delete(id);
   else sel.add(id);
   selMode = sel.size > 0;
@@ -2664,7 +2665,7 @@ const KEY_ACT = {
     setTimeout(() => { const q = $('q'); if (q) { q.focus(); q.select(); } }, cur === 'home' ? 0 : 320);
   },
   all: () => {
-    if (!inList()) return;
+    if (!inList() || cur === 'home' || cur === 'cal') return;
     const ids = [...document.querySelectorAll('#view .it, #view .rw')].map(x => x.dataset.id);
     if (!ids.length) return;
     const full = ids.every(id => sel.has(id));
@@ -3213,4 +3214,18 @@ document.addEventListener('click', e => {
   new MutationObserver(move).observe(bar, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   new ResizeObserver(move).observe(bar);
   if (document.fonts) document.fonts.ready.then(move);
+})();
+/* ===== Tổng quan và Lịch chỉ xem: ca có lớp thì mở thẻ Lớp; ca không có lớp (Event…) vẫn mở khung thông tin ===== */
+(() => {
+  const popup = showRowInfo;
+  showRowInfo = id => {
+    const r = findRow(id);
+    if (r && Lop.codeOf(r) && (cur === 'home' || cur === 'cal')) { Lop.focus(r); goPage('lop'); }
+    else popup(id);
+  };
+  // Menu chuột phải (check, nhân đôi, xoá) không dùng cho ca đã có lớp
+  document.addEventListener('contextmenu', e => {
+    const row = e.target.closest?.('#view [data-id]'), r = row && findRow(row.dataset.id);
+    if (r && Lop.codeOf(r) && (cur === 'home' || cur === 'cal')) e.stopPropagation();
+  }, true);
 })();
