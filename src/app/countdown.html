@@ -38,11 +38,11 @@ body.done #time{color:#d92d3a;animation:blink .8s steps(2) infinite}
 [hidden]{display:none!important}
 .full nav,.full main>.row,.full footer{display:none}
 /* Cửa sổ nổi */
-.mini{padding:8px}
+.mini{padding:8px;height:100dvh;min-height:0;overflow:hidden}
 .mini nav{display:none}
-.mini main{gap:8px;padding:0}
-.mini #time{font-size:min(19vw,34vh)}
-.mini button,.mini input,.mini select{font-size:12px;padding:5px 9px;border-radius:9px}
+.mini main{gap:10px;padding:0;min-height:0}
+.mini #time{font-size:min(18vw,32vh)}
+.mini button,.mini input,.mini select{font-size:14px;padding:7px 11px;border-radius:10px}
 .mini .row{gap:4px}
 .mini #go{min-width:0}
 .mini .bar{height:6px}
@@ -157,16 +157,16 @@ const URL_MINI = '/countdown.html?mini';
 // Cửa sổ nhỏ: cửa sổ riêng, trình duyệt nào cũng mở được
 function float() {
   if (mini) return;
-  const w = window.open(URL_MINI, 'gv_timer', 'popup,width=440,height=320,left=' + Math.max(0, screen.availWidth - 470) + ',top=80');
+  const w = window.open(URL_MINI, 'gv_timer', 'popup,width=580,height=420,left=' + Math.max(0, screen.availWidth - 610) + ',top=80');
   if (w) w.focus(); else alert('Trình duyệt đang chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên cho trang này rồi bấm lại.');
 }
 // Ghim trên cùng: luôn nằm trên các app khác, chỉ có ở trình duyệt hỗ trợ
 async function pin() {
   try {
-    const w = await documentPictureInPicture.requestWindow({ width: 440, height: 300 });
-    w.document.body.style.margin = '0';
+    const w = await documentPictureInPicture.requestWindow({ width: 580, height: 400, preferInitialWindowPlacement: true });
+    w.document.body.style.cssText = 'margin:0;overflow:hidden';
     const f = w.document.createElement('iframe');
-    f.src = URL_MINI; f.allow = 'autoplay'; f.style.cssText = 'border:0;width:100vw;height:100vh';
+    f.src = URL_MINI; f.allow = 'autoplay'; f.style.cssText = 'display:block;border:0;width:100vw;height:100vh';
     w.document.body.append(f);
   } catch { float(); }
 }

@@ -932,16 +932,16 @@ function fillList() {
 
 // Bấm ô Hẹn giờ là bật cửa sổ nổi luôn. Trình duyệt không hỗ trợ thì mở cửa sổ nhỏ.
 function openSmall() {
-  const w = window.open('/countdown.html?mini', 'gv_timer', 'popup,width=440,height=320,left=' + Math.max(0, screen.availWidth - 470) + ',top=80');
+  const w = window.open('/countdown.html?mini', 'gv_timer', 'popup,width=580,height=420,left=' + Math.max(0, screen.availWidth - 610) + ',top=80');
   if (w) w.focus(); else location.href = 'countdown.html'; // bị chặn thì mở cả trang
 }
 async function openTimer() {
   if (!window.documentPictureInPicture) return openSmall();
   try {
-    const w = await documentPictureInPicture.requestWindow({ width: 440, height: 300 });
-    w.document.body.style.margin = '0';
+    const w = await documentPictureInPicture.requestWindow({ width: 580, height: 400, preferInitialWindowPlacement: true });
+    w.document.body.style.cssText = 'margin:0;overflow:hidden';
     const f = w.document.createElement('iframe');
-    f.src = location.origin + '/countdown.html?mini'; f.allow = 'autoplay'; f.style.cssText = 'border:0;width:100vw;height:100vh';
+    f.src = location.origin + '/countdown.html?mini'; f.allow = 'autoplay'; f.style.cssText = 'display:block;border:0;width:100vw;height:100vh';
     w.document.body.append(f);
   } catch { openSmall(); }
 }
