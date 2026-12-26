@@ -100,6 +100,16 @@
     .tbl td.act{display:flex;gap:6px;flex-wrap:wrap;white-space:normal}
     [data-ct] .scroll-x{max-height:60vh;max-height:60dvh;overflow:auto}
     [data-ct] .tbl thead th{position:sticky;top:0;z-index:1;background:var(--card)}
+    .clr{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+    .clr i{width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+    .clr:hover,.clr[aria-expanded="true"]{border-color:var(--pri)}
+    .clr-pop{position:fixed;z-index:1000;width:232px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,.18)}
+    .clr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;justify-items:center}
+    .clr-grid button{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;transition:transform .12s}
+    .clr-grid button:hover{transform:scale(1.1)}
+    .clr-grid button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c)}
+    .clr-hex{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+    .clr-hex input{flex:1;min-width:0;height:34px;min-height:0;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:13px ui-monospace,Menlo,Consolas,monospace}
     .set-sec[hidden],[data-ct][hidden],#verHost[hidden]{display:none!important}
     .adm-jump{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
     .set-sec{scroll-margin-top:80px;margin-bottom:12px}
@@ -1071,9 +1081,54 @@
   function cellHtml(c, v, r) {
     const lb = ' aria-label="' + esc(c[1]) + '"';
     if (c[2] === 'check') return '<td class="c"><input type="checkbox" data-c="' + c[0] + '"' + lb + (v === true ? ' checked' : '') + ' /></td>';
-    if (c[2] === 'color') return '<td><input type="color" style="width:64px;padding:4px" data-c="' + c[0] + '"' + lb + ' value="' + esc(v || DEF_COLOR[String(r.type || '').trim().toUpperCase()] || '#64748b') + '" /></td>';
+    if (c[2] === 'color') {
+      const col = v || DEF_COLOR[String(r.type || '').trim().toUpperCase()] || '#64748b';
+      return '<td><input type="hidden" data-c="' + c[0] + '" value="' + esc(col) + '" /><button type="button" class="clr" data-clr' + lb + ' aria-haspopup="dialog" style="--c:' + esc(col) + '"><i></i></button></td>';
+    }
     return '<td><input type="' + (c[2] === 'number' ? 'number" step="any" min="0' : 'text') + '" data-c="' + c[0] + '"' + lb + ' value="' + esc(v == null ? '' : v) + '" /></td>';
   }
+  // Bảng chọn màu riêng thay cho hộp màu mặc định của trình duyệt
+  const SWATCH = ['#2563eb', '#0284c7', '#0d9488', '#16a34a', '#65a30d', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#9333ea', '#7c3aed', '#64748b'];
+  let clrPop = null, clrBtn = null;
+  function closeClr() {
+    if (clrPop) clrPop.remove();
+    if (clrBtn) clrBtn.setAttribute('aria-expanded', 'false');
+    clrPop = clrBtn = null;
+  }
+  function openClr(btn) {
+    const again = clrBtn === btn;
+    closeClr();
+    if (again) return;
+    const input = btn.previousElementSibling, cur = input.value.toLowerCase();
+    const pop = document.createElement('div');
+    pop.className = 'clr-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Chọn màu thẻ');
+    pop.innerHTML = '<div class="clr-grid">' + SWATCH.map(x => '<button type="button" data-v="' + x + '" style="--c:' + x + '" aria-label="' + x + '" aria-pressed="' + (x === cur) + '"></button>').join('') + '</div>'
+      + '<label class="clr-hex"><span>Mã màu</span><input type="text" maxlength="7" spellcheck="false" autocomplete="off" value="' + esc(cur) + '" /></label>';
+    const set = v => {
+      input.value = v;
+      btn.style.setProperty('--c', v);
+      input.dispatchEvent(new Event('input', { bubbles: true })); // đánh dấu bảng có thay đổi chưa lưu
+    };
+    pop.onclick = e => { const b = e.target.closest('[data-v]'); if (b) { set(b.dataset.v); closeClr(); btn.focus(); } };
+    pop.querySelector('input').oninput = e => {
+      const v = '#' + e.target.value.trim().replace(/^#/, '').toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(v)) set(v);
+    };
+    pop.onkeydown = e => {
+      if (e.key === 'Escape' || (e.key === 'Enter' && e.target.tagName === 'INPUT')) { e.preventDefault(); closeClr(); btn.focus(); }
+    };
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - w - 8)) + 'px';
+    pop.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    clrPop = pop; clrBtn = btn;
+  }
+  document.addEventListener('pointerdown', e => { if (clrPop && !clrPop.contains(e.target) && !clrBtn.contains(e.target)) closeClr(); });
+  addEventListener('scroll', e => { if (clrPop && !clrPop.contains(e.target)) closeClr(); }, true);
+  addEventListener('resize', closeClr);
   const rowHtml = (t, r) => '<tr>' + COLS[t].map(c => cellHtml(c, r[c[0]], r)).join('') + '<td><button type="button" class="btn sm danger" data-del>Xóa</button></td></tr>';
   const norm = v => String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase();
   function dupNote(t) {
@@ -1118,6 +1173,8 @@
     const t = card.dataset.ct;
     const chip = e.target.closest('[data-rk]');
     if (chip) { rk = chip.dataset.rk; card.querySelectorAll('[data-rk]').forEach(x => x.classList.toggle('on', x === chip)); return rankFilter(card); }
+    const sw = e.target.closest('[data-clr]');
+    if (sw) return openClr(sw);
     if (e.target.closest('[data-del]')) { e.target.closest('tr').remove(); dirty.add(t); return; }
     if (e.target.closest('[data-add]')) {
       const tb = card.querySelector('tbody'); tb.insertAdjacentHTML('beforeend', rowHtml(t, t === 'ranks' && rk ? { rank: rk } : {})); dirty.add(t);
@@ -1354,6 +1411,7 @@
     const sv = tab === 'settings' && pane.querySelector('.set-save');
     if (sv && !sv.hidden && !await ask({ title: 'Thay đổi chưa lưu', msg: 'Cài đặt đang sửa chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;
     tab = t;
+    closeClr();
     last[groupOf(t)] = t;
     T = null;
     drawTabs();
