@@ -9,7 +9,10 @@ const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FI
 const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
 
 let box = null, list = null, cur = null, tab = 'hv', date = '', timer = 0, chain = Promise.resolve(), pending = 0, loading = false, error = '', state = '', board = null;
-let want = norm(new URLSearchParams(location.search).get('code'));
+const params = new URLSearchParams(location.search);
+// Lớp và thẻ đang mở nằm trên URL nên F5 không mất
+let want = norm(params.get('code')), wantId = params.get('id') || '', find = '';
+if (params.get('tab') === 'buoi') tab = 'buoi';
 const dirty = new Set(), gone = new Set();
 
 const style = document.createElement('style');
@@ -24,6 +27,10 @@ style.textContent = `
 .lp input,.lp select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1}
 .lp input[data-f]{flex:1 1 140px}
 .lp .on{background:var(--pri);color:var(--on-pri)}
+.lp h1{min-width:0;overflow-wrap:anywhere}
+.lp .chips{max-height:148px;overflow-y:auto;position:relative}
+.lp .chips .btn{max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp .chips .btn[hidden]{display:none}
 .lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
 .lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .lp-board .st-card{text-align:center}
@@ -101,9 +108,14 @@ function draw() {
     return;
   }
   fromShifts();
-  if (want) { cur = list.find(c => norm(c.code) === want) || cur; if (rows.length) want = ''; }
+  if (want || wantId) {
+    const hit = list.find(c => (want ? norm(c.code) === want : c.id === wantId));
+    if (hit) { cur = hit; want = wantId = ''; }
+  }
   if (!list.includes(cur)) cur = list[0] || null;
-  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">${list.map(c => btn('pick', h(c.code || 'Lớp mới'), `data-id="${h(c.id)}"`, c === cur)).join('')}${btn('new', '+ Thêm lớp')}</div>`;
+  const top = box.querySelector('.chips')?.scrollTop || 0;
+  const sorted = [...list].sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi', { numeric: true }));
+  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">${list.length > 8 ? `<input type="search" data-find placeholder="Tìm trong ${list.length} lớp" value="${h(find)}">` : ''}${btn('new', '+ Thêm lớp')}</div><div class="bar chips">${sorted.map(c => btn('pick', h(c.code || 'Lớp mới'), `data-id="${h(c.id)}" title="${h(c.code)}"`, c === cur)).join('')}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
@@ -119,7 +131,22 @@ function draw() {
     }
   }
   box.innerHTML = `<div class="lp">${x}</div>`;
+  filter();
+  const chips = box.querySelector('.chips'), on = chips.querySelector('.on');
+  chips.scrollTop = top;
+  if (on && (on.offsetTop < chips.scrollTop || on.offsetTop + on.offsetHeight > chips.scrollTop + chips.clientHeight)) chips.scrollTop = on.offsetTop;
   title();
+  syncUrl();
+}
+function filter() {
+  const q = list.length > 8 ? norm(find) : '';
+  box.querySelectorAll('.chips [data-lp]').forEach(b => { b.hidden = !!q && !norm(b.textContent).includes(q); });
+}
+function syncUrl() {
+  if (!cur || want || wantId) return; // chưa tìm thấy lớp trên URL thì giữ nguyên, chờ dữ liệu về
+  const q = new URLSearchParams(cur.code ? { code: cur.code } : { id: cur.id });
+  if (tab !== 'hv') q.set('tab', tab);
+  try { history.replaceState(history.state, '', 'lop.html?' + q); } catch {}
 }
 
 // Bảng sao: xếp hạng, chỉ xem. Cộng/trừ sao làm ở tab “Buổi học”
@@ -139,6 +166,7 @@ function onClick(e) {
   const b = e.target.closest('[data-lp]');
   if (!b) return;
   const a = b.dataset.lp, id = b.dataset.id;
+  if (a === 'new' || a === 'pick') want = wantId = '';
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
   else if (a === 'pick') { cur = list.find(c => c.id === id); date = ''; }
@@ -168,11 +196,12 @@ function onClick(e) {
 }
 function onInput(e) {
   const d = e.target.dataset;
+  if ('find' in d) { find = e.target.value; filter(); return; }
   if (!cur) return;
   if (d.f) cur[d.f] = e.target.value;
   else if (d.s) cur.students.find(v => v.id === d.s).name = e.target.value;
   else return;
-  if (d.f === 'code') title();
+  if (d.f === 'code') { title(); syncUrl(); }
   save(cur);
 }
 
