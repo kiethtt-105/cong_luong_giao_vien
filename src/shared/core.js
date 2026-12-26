@@ -1261,7 +1261,7 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     const to = d.getBoundingClientRect();
     const start = { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: .4 };
     const end = { transformOrigin: '0 0', transform: 'none', opacity: 1 };
-    const time = { duration: calm() ? 0 : 150, easing: 'cubic-bezier(.4,.1,.4,1)' };
+    const time = { duration: calm() ? 0 : 230, easing: 'cubic-bezier(.4,.1,.4,1)' };
     d.animate([start, end], time);
     let closing = false;
     const close = () => {
@@ -1516,7 +1516,7 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   if (window.__gvGrow) return;
   let from = null, at = 0;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const time = { duration: 150, easing: 'cubic-bezier(.2,.8,.2,1)' };
+  const time = { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' };
   const mark = el => {
     const t = el?.closest?.('button, a, [data-id], .card, .ql-tile') || el;
     const r = t?.getBoundingClientRect?.();
