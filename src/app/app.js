@@ -647,16 +647,27 @@ const baseRows = () => monthRows().filter(r => r.date <= today());
 const sumSal = l => l.reduce((s, r) => s + (r.salary || 0), 0);
 const sumSt = l => l.reduce((s, r) => s + stOf(r.start, r.end), 0);
 
+// Tìm không dấu: "nguyen duc" khớp "Nguyễn Đức"
+const foldS = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+const qWords = () => foldS(flt.q).split(/\s+/).filter(Boolean);
+const coHay = x => foldS([x.candidate, x.course, x.consultant, x.note, x.link, x.title, x.crm, x.status].join(' '));
+function coHits(r) {
+  const words = qWords();
+  if (!words.length || r.cancel) return '';
+  return (r.checkouts || []).map((x, i) => (x && words.some(w => coHay(x).includes(w))
+    ? 'HV ' + (i + 1) + ': ' + [x.candidate, x.course, x.consultant && 'TV ' + x.consultant, x.done && 'Done'].filter(Boolean).join(' · ') : '')).filter(Boolean).join(' | ');
+}
 function basicOk(r, skipSt) {
   if (flt.type && r.type !== flt.type) return false;
   if (!skipSt && flt.st && stKey(r) !== flt.st) return false;
   if (flt.bu && r.bu !== flt.bu) return false;
   if (flt.nolink && (r.link || r.cancel)) return false;
   if (flt.diff) { const e = calcSalary(r); if (!(e && e !== r.salary)) return false; }
-  const q = flt.q.trim().toLowerCase();
-  if (q) {
-    const hay = [r.date, fmtFull(r.date), r.type, r.bu, r.shift, r.classCode, r.note, r.start, r.end].join(' ').toLowerCase();
-    if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+  const words = qWords();
+  if (words.length) {
+    const hay = foldS([r.date, fmtFull(r.date), r.type, kindVi(r), ohOf(r), r.bu, r.shift, r.classCode, r.note, r.link, r.start, r.end].join(' '))
+      + ' ' + (r.checkouts || []).filter(Boolean).map(coHay).join(' ');
+    if (!words.every(w => hay.includes(w))) return false;
   }
   return true;
 }
@@ -806,7 +817,7 @@ function tRow(r) {
     + `<td class="c ic-c"><span class="pick-box" role="checkbox" aria-checked="${sel.has(r.id)}" aria-label="Chọn ca">${ico('check')}</span></td>`
     + `<td class="tm">${esc(r.start) || '—'} ${fmtFull(r.date)}${rsHtml(r.id)}</td>`
     + `<td>${kindVi(r)}</td><td>${esc(roleOf(r))}</td>`
-    + `<td>${esc(ohOf(r))}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : ''}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}</td>`
+    + `<td>${esc(ohOf(r))}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : ''}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}${coHits(r) ? `<small class="rw-note"><b>${esc(coHits(r))}</b></small>` : ''}</td>`
     + `<td>${esc(r.bu) || '—'}</td><td class="c">${r.cancel ? 0 : Number(r.students) || 0}</td><td class="c">${congOf(r)}</td>`
     + `<td class="sal">${mny(r.salary)}${warn}</td>`
     + `<td class="c"><button type="button" class="st-pill ${r.check ? 'ok' : 'no'}" data-act="chk" aria-pressed="${r.check ? 'true' : 'false'}">${r.check ? 'Đã check' : 'Chưa check'}</button>${r.cancel ? ' <span class="tag cancel">Cancel</span>' : ''}</td></tr>`;
@@ -903,7 +914,7 @@ function statsHtml(list) {
 function fillList() {
   const el = $('hList');
   if (!el) return;
-  const scope = (flt.all ? rows : monthRows()).filter(r => basicOk(r, true));
+  const scope = (flt.all || flt.q.trim() ? rows : monthRows()).filter(r => basicOk(r, true));
   const all = scope.filter(r => !flt.st || stKey(r) === flt.st);
   const t = today();
   const list = all.filter(r => r.date <= t).sort(byTps);
@@ -1116,7 +1127,7 @@ function vHome() {
     + `<section class="tps-card"><div class="tps-head"><div><h2>Công đã check của bạn</h2><p>${flt.all ? 'Tất cả các tháng' : esc(monthLabel(month))}</p></div>`
     + `<div class="tps-ctl"><div class="seg">${seg}</div><select id="typeSel" aria-label="Loại dữ liệu">${typeOpts}</select></div></div>`
     + '<div id="hStats"></div>'
-    + `<div class="tools"><label class="search">${ico('search')}<input type="search" id="q" placeholder="Tìm ca" value="${esc(flt.q)}" autocomplete="off" /></label><button type="button" class="btn sm${fltCount() ? ' primary' : ''}" data-act="openFlt">${ico('filter')}Lọc${fltCount() ? ' · ' + fltCount() : ''}</button><button type="button" class="btn sm${selMode ? ' primary' : ''}" data-act="selMode">Chọn</button></div>`
+    + `<div class="tools"><label class="search">${ico('search')}<input type="search" id="q" placeholder="Tìm ca, học viên, tư vấn" value="${esc(flt.q)}" autocomplete="off" /></label><button type="button" class="btn sm${fltCount() ? ' primary' : ''}" data-act="openFlt">${ico('filter')}Lọc${fltCount() ? ' · ' + fltCount() : ''}</button><button type="button" class="btn sm${selMode ? ' primary' : ''}" data-act="selMode">Chọn</button></div>`
     + (flt.diff ? fixBtn() : '')
     + '<div id="hUp"></div><div class="tps-scroll" id="hList"></div></section>'
     + typeCard(monthRows()) + '</div>';
