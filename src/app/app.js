@@ -3158,4 +3158,4 @@ document.addEventListener('click', e => {
   new MutationObserver(move).observe(bar, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   new ResizeObserver(move).observe(bar);
   if (document.fonts) document.fonts.ready.then(move);
-})();lo
+})();

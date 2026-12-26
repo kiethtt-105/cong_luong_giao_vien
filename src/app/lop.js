@@ -48,6 +48,12 @@ style.textContent = `
 .lp input[data-f]{flex:1 1 140px}
 .lp select.kind{flex:0 0 160px}
 .lp select[data-pick]{flex:1 1 220px}
+.lp .co-row input,.lp .co-row select,.lp .co-row textarea{width:100%}
+.lp .co-row textarea{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.lp .co-list{margin-bottom:10px}
+.lp .cks{display:flex;gap:20px;padding:4px 0}
+.lp .ck{display:flex;align-items:center;gap:6px;cursor:pointer}
+.lp .co-row .ck input{width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)}
 .lp .on{background:var(--pri);color:var(--on-pri)}
 .lp h1{min-width:0;overflow-wrap:anywhere}
 .lp .tg{font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px;white-space:nowrap}
@@ -95,6 +101,118 @@ function daysOf(c) {
     ...c.sessions.filter(s => Object.values(s.stars || {}).some(Boolean)).map(s => s.date)
   ])].sort().reverse();
   return d.length ? d : [today()]; // lớp tự tạo chưa có ca nào
+}
+
+// Lớp FIXED: học viên là các case trải nghiệm đã nhập trong ca (cùng dữ liệu với form ca ở Tổng quan)
+const isFixed = c => { const t = list_(typesOf(c.code)); return !!t.length && t.every(x => x.toUpperCase() === 'FIXED'); };
+const fixedShifts = c => rows.filter(r => isClass(r) && norm(codeOf(r)) === norm(c.code))
+  .sort((a, b) => a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
+const countOf = r => Math.min(MAX_STUDENTS, Math.max(0, Number(r.students) || 0));
+const sidOf = (r, i) => r.id + ':' + i;
+const studentsOf = c => !isFixed(c) ? c.students : fixedShifts(c).flatMap(r =>
+  Array.from({ length: countOf(r) }, (_, i) => ({ id: sidOf(r, i), name: ((r.checkouts || [])[i] || {}).candidate || 'HV ' + (i + 1) })));
+
+// Gõ xong một lúc mới đẩy ca lên máy chủ; không vẽ lại cả trang để khỏi mất con trỏ
+const waiting = new Map(); // id → ca đang sửa dở
+let shiftTimer = 0;
+function commitShifts() {
+  clearTimeout(shiftTimer);
+  const changed = [...waiting.values()].filter(r => findRow(r.id)); // ca đã xoá thì bỏ qua
+  waiting.clear();
+  if (!changed.length) return;
+  putLocal(changed);
+  changed.forEach(r => { delete rej[r.id]; });
+  saveFlags();
+  enqueue({ k: 'save', rows: changed.map(wire) });
+  saveCache();
+  window.flush().catch(() => {}); // flush của app.js (đẩy ca), không phải flush lưu lớp ở trên
+}
+function touchShift(r) {
+  waiting.set(r.id, r);
+  clearTimeout(shiftTimer);
+  shiftTimer = setTimeout(commitShifts, 700);
+}
+addEventListener('pagehide', commitShifts);
+addEventListener('beforeunload', commitShifts);
+
+const coList = r => Array.from({ length: Math.max(countOf(r), (r.checkouts || []).length) }, (_, i) => ({ ...coBlank(), ...((r.checkouts || [])[i] || {}) }));
+function onCo(e) {
+  const el = e.target, row = el.closest('.co-row'), r = row && (waiting.get(row.dataset.row) || findRow(row.dataset.row)), k = el.dataset.co;
+  if (!r || !k) return;
+  const i = Number(row.dataset.i), all = coList(r), v = all[i];
+  if (el.type === 'checkbox') {
+    if (k === 'done' && el.checked && !coId(v.link)) { el.checked = false; toast('Nhập ID checkout trước khi tick Done'); return; }
+    v[k] = el.checked;
+    if (el.checked) { const other = k === 'done' ? 'lms' : 'done'; v[other] = false; row.querySelector('[data-co="' + other + '"]').checked = false; }
+  } else if (k === 'link') {
+    const id = coId(el.value), url = coUrl(id), open = row.querySelector('.co-open');
+    if (el.value !== id) el.value = id;
+    if (!v.tps || v.tps === v.link) v.tps = url;
+    v.link = url;
+    if (!id) { v.done = false; row.querySelector('[data-co="done"]').checked = false; }
+    open.hidden = !id;
+    if (id) open.href = url;
+  } else {
+    v[k] = el.value;
+    if (k === 'status') el.className = 'co-st st-' + el.value.toLowerCase();
+  }
+  r.checkouts = all;
+  touchShift(r);
+}
+
+// Thêm hoặc xoá HV làm đổi số học viên nên lương ca được tính lại
+function setCount(r, all, n) {
+  const next = { ...r, students: n, checkouts: all };
+  r.salary = salaryFor(next, r);
+  r.students = n;
+  r.checkouts = all;
+  r.pct = pctOf(r);
+  waiting.set(r.id, r);
+  commitShifts();
+}
+function addCo(r) {
+  const n = countOf(r);
+  if (n >= MAX_STUDENTS) return toast('Tối đa ' + MAX_STUDENTS + ' học viên mỗi ca');
+  const all = coList(r);
+  all[n] = all[n] || coBlank();
+  setCount(r, all, n + 1);
+}
+function delCo(r, i) {
+  const all = coList(r), v = all[i], n = countOf(r);
+  if (!confirm('Xoá HV ' + (i + 1) + (v.candidate ? ' (' + v.candidate + ')' : '') + ' khỏi ca ' + r.date.split('-').reverse().join('/') + '? Lương ca sẽ được tính lại.')) return;
+  all.splice(i, 1);
+  // Sao đi theo vị trí HV nên dồn lên cùng danh sách
+  cur.sessions.forEach(s => {
+    const st = s.stars || {};
+    for (let j = i; j < n; j++) {
+      const next = st[sidOf(r, j + 1)];
+      if (next) st[sidOf(r, j)] = next; else delete st[sidOf(r, j)];
+    }
+  });
+  save(cur);
+  setCount(r, all, n - 1);
+}
+
+function fixedHtml() {
+  const txt = (k, label, val, ph = '') => `<label class="co-fl"><span>${label}</span><input type="text" data-co="${k}" autocomplete="off" placeholder="${ph}" value="${h(val)}"></label>`;
+  const box = (k, label, on) => `<label class="ck"><input type="checkbox" data-co="${k}"${on ? ' checked' : ''}>${label}</label>`;
+  return fixedShifts(cur).map(r => {
+    const all = coList(r);
+    const cards = all.slice(0, countOf(r)).map((v, i) => {
+      const id = coId(v.link);
+      return `<div class="co-row" data-row="${h(r.id)}" data-i="${i}"><b class="co-n">HV ${i + 1}</b><div class="co-f">
+        <div class="row3">${txt('candidate', 'Candidate', v.candidate)}${txt('course', 'Course', v.course, 'ROB4B')}
+        <label class="co-fl"><span>Status</span><select class="co-st st-${h(v.status.toLowerCase())}" data-co="status">${CO_ST.map(x => `<option value="${x}"${x === v.status ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
+        ${txt('consultant', 'Tư vấn (sale)', v.consultant)}
+        <label class="co-fl"><span>ID checkout</span><div class="lnk-row"><input type="text" data-co="link" inputmode="numeric" autocomplete="off" value="${h(id)}"><a class="btn sm co-open" target="_blank" rel="noopener"${id ? ` href="${h(coUrl(id))}"` : ' hidden'}>Mở ↗</a></div></label>
+        <div class="cks">${box('lms', 'LMS', v.lms)}${box('done', 'Done', v.done)}</div>
+        <label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" data-co="note" rows="2" placeholder="Chỉ cho học viên này">${h(v.note)}</textarea></label>
+        ${btn('delCo', '✕ Xoá HV này', `data-row="${h(r.id)}" data-i="${i}" style="justify-self:end"`)}</div></div>`;
+    }).join('');
+    const when = THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/');
+    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu].filter(Boolean).join(' · '))}</b><span>${countOf(r)} HV</span></div>
+      <div class="co-list">${cards}</div><div class="bar">${btn('addCo', '+ Thêm học viên', `data-row="${h(r.id)}"`)}</div></section>`;
+  }).join('');
 }
 
 const session = d => cur.sessions.find(s => s.date === d);
@@ -156,14 +274,15 @@ function draw() {
     if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
       <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
-    if (tab === 'hv') {
+    if (tab === 'hv' && isFixed(cur)) x += fixedHtml();
+    else if (tab === 'hv') {
       x += `<section>${cur.students.map((s, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${h(s.id)}" placeholder="Tên học viên" value="${h(s.name)}"><span>⭐ ${total(s.id)}</span>${btn('delSt', '✕', `data-id="${h(s.id)}"`)}</div>`).join('')}${btn('addSt', '+ Thêm học viên')}</section>`;
     } else {
       const days = daysOf(cur);
       if (!days.includes(date)) date = [...days].sort((a, b) => Math.abs(new Date(a) - new Date(today())) - Math.abs(new Date(b) - new Date(today())))[0];
       const s = session(date) || { stars: {} };
       x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}" title="${h(typesOf(cur.code, d))}" style="border-bottom:4px solid ${list_(typesOf(cur.code, d))[0] ? colorOf(list_(typesOf(cur.code, d))[0]) : 'transparent'}"`, d === date)).join('')}</div></section>`;
-      x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
+      x += studentsOf(cur).map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
   box.innerHTML = `<div class="lp">${x}</div>`;
@@ -181,7 +300,7 @@ function syncUrl() {
 function hide() { if (board) { board.remove(); board = null; } }
 function showBoard() {
   hide();
-  const rank = [...cur.students].sort((a, b) => total(b.id) - total(a.id));
+  const rank = [...studentsOf(cur)].sort((a, b) => total(b.id) - total(a.id));
   board = document.createElement('div');
   board.className = 'lp-board';
   board.innerHTML = `<p><b>${h(cur.code)}</b><button type="button" class="btn sm">Đóng</button></p><div class="grid">${rank.map((s, i) => `<div class="st-card">
@@ -202,6 +321,10 @@ function onClick(e) {
   else if (a === 'copy') {
     navigator.clipboard.writeText(cur.code).then(() => setState('Đã chép mã'), () => setState('Không chép được, hãy bôi đen mã'));
     return;
+  }
+  else if (a === 'addCo' || a === 'delCo') {
+    const r = waiting.get(b.dataset.row) || findRow(b.dataset.row);
+    if (r) a === 'addCo' ? addCo(r) : delCo(r, Number(b.dataset.i));
   }
   else if (a === 'day') date = id;
   else if (a === 'board') return showBoard();
@@ -229,6 +352,7 @@ function onClick(e) {
 function onInput(e) {
   const d = e.target.dataset;
   chosen = true;
+  if (d.co) return onCo(e);
   if ('pick' in d) { cur = list.find(c => c.id === e.target.value) || cur; date = want = wantId = ''; draw(); return; }
   if ('kind' in d) {
     kind = e.target.value; date = want = wantId = '';
