@@ -969,7 +969,7 @@
         + card('Gửi thử', '<div class="rg"><label class="f"><span>Gửi tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label><button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>')],
       ['data', 'Lưu trữ', card('Thời gian giữ dữ liệu', grid(['TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS']))
         + card('Dọn dẹp', '<p class="hint">Máy chủ tự dọn dữ liệu quá hạn mỗi ngày (cần cấu hình cron). Dọn ngay sẽ xóa vĩnh viễn theo thời hạn đã lưu.</p><div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div>')],
-      ['quick', 'Chức năng nhanh', card('Liên kết hiện cho giáo viên', '<p class="hint">Công tắc có hiệu lực ngay. Sửa chữ hoặc đường dẫn thì bấm Lưu ở dòng đó. Giáo viên thấy thay đổi khi mở lại trang, chậm nhất khoảng 5 phút.</p><div id="qlBox"><p class="hint">Đang tải…</p></div>')],
+      ['quick', 'Chức năng nhanh', card('Liên kết hiện cho giáo viên', '<p class="hint">Công tắc có hiệu lực ngay. Sửa chữ hoặc đường dẫn thì bấm Lưu ở dòng đó. Giáo viên thấy thay đổi khi mở lại trang, chậm nhất khoảng 30 giây.</p><div id="qlBox"><p class="hint">Đang tải…</p></div>')],
       ['sys', 'Hệ thống', card('Giới hạn kỹ thuật', grid(['MAX_BATCH']))]
     ];
     pane.innerHTML = intro('Cài đặt hệ thống', 'Áp dụng cho toàn bộ người dùng, có hiệu lực sau tối đa khoảng 30 giây.')

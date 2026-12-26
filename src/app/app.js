@@ -416,9 +416,12 @@ async function pull() {
 }
 
 let loading = null;
+// F5 thì luôn đọc lại từ máy chủ; chuyển trang trong vòng 30 giây mới dùng bản lưu
+let reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
 function loadAll(force = false) {
+  if (reloaded) { force = true; reloaded = false; }
   if (!rows.length && loadCache()) renderAll();
-  if (!force && rows.length && !queue.length && (cfgReady || document.body.dataset.page !== 'profile') && Date.now() - lastPullAt < 300000) { setSync('ok'); return Promise.resolve(); }
+  if (!force && rows.length && !queue.length && (cfgReady || document.body.dataset.page !== 'profile') && Date.now() - lastPullAt < 30000) { setSync('ok'); return Promise.resolve(); }
   if (loading) return loading;
   loading = (async () => {
     try {
