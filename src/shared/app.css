@@ -2357,8 +2357,6 @@ body:not(.adm) .tabbar{grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat
   body:not(.adm) .tabbar{grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat(4,minmax(0,1fr))!important}
   body:has(.ql-tiles) .by{padding-bottom:70px}
 }
-/* Tổng quan và Lịch: check nhanh được, không chọn nhiều ca */
-:is(body[data-page="home"],body[data-page="cal"]) #view :is(.pick-box,.ic-c,[data-act="selMode"]){display:none}
 /* Lịch trên điện thoại: cột giờ đứng yên khi cuộn ngang, phần đầu gọn lại (thêm ca dùng nút + ở thanh dưới) */
 .gc .tg-hours,.gc .tg-head>span{position:sticky;left:0;z-index:1;background:var(--card)}
 @media(max-width:800px){.gc-side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px}.gc-side>.btn,.gc-side>.gc-t{display:none}.gc-sum{display:flex;gap:8px;align-items:baseline;margin:0 0 0 auto;padding:0;border:0}.gc-sum b{font-size:calc(14px*var(--fs,1))}}
