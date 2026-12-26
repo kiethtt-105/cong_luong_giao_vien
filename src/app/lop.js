@@ -6,6 +6,9 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const norm = s => String(s || '').trim().toLowerCase();
 const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
+// Nhãn loại ca của một lớp (TA, LEC, Judge, FIXED…), có date thì chỉ tính buổi đó
+const typesOf = (code, date) => [...new Set(rows.filter(r => isClass(r) && norm(code) && norm(r.classCode) === norm(code) && (!date || r.date === date)).map(r => String(r.type).trim()))].sort().join(', ');
+const tag = t => (t ? `<small class="tg">${h(t)}</small>` : '');
 const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
 
 let box = null, list = null, cur = null, tab = 'hv', date = '', timer = 0, chain = Promise.resolve(), pending = 0, loading = false, error = '', state = '', board = null;
@@ -29,7 +32,9 @@ style.textContent = `
 .lp .on{background:var(--pri);color:var(--on-pri)}
 .lp h1{min-width:0;overflow-wrap:anywhere}
 .lp .chips{max-height:148px;overflow-y:auto;position:relative}
-.lp .chips .btn{max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp .chips .btn{max-width:100%;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.lp .chips .btn span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lp .tg{font-size:11px;font-weight:600;opacity:.75;border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap}
 .lp .chips .btn[hidden]{display:none}
 .lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
 .lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
@@ -115,7 +120,7 @@ function draw() {
   if (!list.includes(cur)) cur = list[0] || null;
   const top = box.querySelector('.chips')?.scrollTop || 0;
   const sorted = [...list].sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi', { numeric: true }));
-  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">${list.length > 8 ? `<input type="search" data-find placeholder="Tìm trong ${list.length} lớp" value="${h(find)}">` : ''}${btn('new', '+ Thêm lớp')}</div><div class="bar chips">${sorted.map(c => btn('pick', h(c.code || 'Lớp mới'), `data-id="${h(c.id)}" title="${h(c.code)}"`, c === cur)).join('')}</div>`;
+  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">${list.length > 8 ? `<input type="search" data-find placeholder="Tìm trong ${list.length} lớp" value="${h(find)}">` : ''}${btn('new', '+ Thêm lớp')}</div><div class="bar chips">${sorted.map(c => btn('pick', `<span>${h(c.code || 'Lớp mới')}</span>${tag(typesOf(c.code))}`, `data-id="${h(c.id)}" title="${h(c.code)}"`, c === cur)).join('')}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
@@ -126,7 +131,7 @@ function draw() {
       const days = daysOf(cur);
       if (!days.includes(date)) date = days.find(d => d <= today()) || days[days.length - 1];
       const s = session(date) || { stars: {} };
-      x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}"`, d === date)).join('')}</div></section>`;
+      x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/') + tag(typesOf(cur.code, d)), `data-id="${d}"`, d === date)).join('')}</div></section>`;
       x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
