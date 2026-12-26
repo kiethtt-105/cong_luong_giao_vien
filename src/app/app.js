@@ -821,9 +821,10 @@ const byTps = (a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCo
 function lopA(r, cls = '') {
   const code = Lop.codeOf(r);
   if (code === null) return '';
+  const label = kindOf(r) === 'CLASS' ? 'Class ↗' : 'OH ↗';
   return code
-    ? `<a class="${cls}" href="lop.html?code=${encodeURIComponent(code)}" target="_blank" rel="noopener">Lớp ↗</a>`
-    : `<a class="${cls}" href="#" data-nocode>Lớp ↗</a>`;
+    ? `<a class="${cls}" href="lop.html?code=${encodeURIComponent(code)}" target="_blank" rel="noopener">${label}</a>`
+    : `<a class="${cls}" href="#" data-nocode>${label}</a>`;
 }
 document.addEventListener('click', e => {
   if (!e.target.closest?.('[data-nocode]')) return;

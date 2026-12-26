@@ -5,7 +5,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const norm = s => String(s || '').trim().toLowerCase();
-const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
+const isClass = r => ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
 // Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt {cơ sở}-FIXED-{ddmmyy}, ví dụ TK-FIXED-121226
 const fixedCode = (cs, dd, mm, yy) => [cs, 'FIXED', dd + mm + yy].filter(Boolean).join('-');
 const codeOf = r => {
@@ -39,13 +39,14 @@ if (params.get('tab') === 'buoi') tab = 'buoi';
 const lf = { month: '', bu: '' };
 const filtering = () => !!(lf.month || lf.bu);
 const passes = r => (!lf.month || r.date.startsWith(lf.month)) && (!lf.bu || r.bu === lf.bu);
+let focusId = '';
 let chosen = false; // false: chưa tự chọn lớp nào, app chọn theo ca gần nhất
 // Khoảng cách từ bây giờ tới ca, ca đang diễn ra tính là 0
 const gap = r => {
   const at = t => new Date(r.date + 'T' + (t || '00:00')).getTime(), now = Date.now();
   return Math.max(at(r.start) - now, now - at(r.end || r.start), 0);
 };
-const nearest = () => rows.filter(r => isClass(r) && codeOf(r)).sort((a, b) => gap(a) - gap(b))[0];
+const nearest = () => rows.filter(r => !r.cancel && isClass(r) && codeOf(r)).sort((a, b) => gap(a) - gap(b))[0];
 const dirty = new Set(), gone = new Set();
 
 const style = document.createElement('style');
@@ -76,6 +77,22 @@ style.textContent = `
 .lp h1{min-width:0;overflow-wrap:anywhere}
 .lp .tg{font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px;white-space:nowrap}
 .lp .code{font-size:18px;font-weight:700;user-select:all;overflow-wrap:anywhere;min-width:0}
+.lp>main,.lp>aside{min-width:0}
+.lp .sh-list{max-height:300px;overflow:auto}
+.lp .sh-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid transparent}
+.lp .sh-row+.sh-row{margin-top:4px}
+.lp .sh-row.on{border-color:var(--pri);background:var(--off)}
+.lp .sh-row>div{flex:1 1 200px}
+.lp .sh-row span{display:block;color:var(--mut);font-size:13px}
+.lp .sh-row em{font-style:normal;font-weight:700;font-size:13px;color:var(--mut)}
+.lp .sh-row em.ok{color:#15803d}
+@media(min-width:1024px){
+.view>.lp{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
+.lp>aside{position:sticky;top:88px}
+.lp>aside .bar>*,.lp>aside select.kind{flex:1 1 100%}
+.lp>aside .cb{flex-direction:column}
+.lp>aside .cb .dd,.lp>aside .cb .dd[hidden]{display:block;position:static;max-height:52vh;margin-top:6px;overflow:auto}
+}
 .lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
 .lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .lp-board .st-card{text-align:center}
@@ -272,9 +289,9 @@ function mkHtml() {
   return shown.map(r => {
     const cards = coList(r).slice(0, countOf(r)).map((v, i) => `<div class="co-row" data-row="${h(r.id)}" data-i="${i}"><b class="co-n">HV ${i + 1}</b><div class="co-f">${mkFields(v)}${btn('delCo', '✕ Xoá HV này', `data-row="${h(r.id)}" data-i="${i}" style="justify-self:end"`)}</div></div>`).join('');
     const when = THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/');
-    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu, 'Makeup'].filter(Boolean).join(' · '))}</b><span>${countOf(r)} HV</span></div>
+    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu, 'Makeup'].filter(Boolean).join(' · '))}</b><span>${r.cancel ? 'Cancel' : countOf(r) + ' HV'}</span></div>
       ${lmsHtml(r)}
-      <div class="co-list">${cards}</div><div class="bar">${btn('addCo', '+ Thêm học viên', `data-row="${h(r.id)}"`)}</div></section>`;
+      <div class="co-list">${cards}</div>${r.cancel ? '' : `<div class="bar">${btn('addCo', '+ Thêm học viên', `data-row="${h(r.id)}"`)}</div>`}</section>`;
   }).join('');
 }
 
@@ -297,9 +314,9 @@ function fixedHtml() {
         ${btn('delCo', '✕ Xoá HV này', `data-row="${h(r.id)}" data-i="${i}" style="justify-self:end"`)}</div></div>`;
     }).join('');
     const when = THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/');
-    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu].filter(Boolean).join(' · '))}</b><span>${countOf(r)} HV</span></div>
+    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu].filter(Boolean).join(' · '))}</b><span>${r.cancel ? 'Cancel' : countOf(r) + ' HV'}</span></div>
       ${lmsHtml(r)}
-      <div class="co-list">${cards}</div><div class="bar">${btn('addCo', '+ Thêm học viên', `data-row="${h(r.id)}"`)}</div></section>`;
+      <div class="co-list">${cards}</div>${r.cancel ? '' : `<div class="bar">${btn('addCo', '+ Thêm học viên', `data-row="${h(r.id)}"`)}</div>`}</section>`;
   }).join('');
 }
 
@@ -384,6 +401,16 @@ function refilter() {
   draw();
 }
 
+// Mọi ca của lớp: check, sửa (ngày giờ, loại, cancel, xoá, nhân đôi) đều làm tại đây
+function shiftsHtml() {
+  const all = fixedShifts(cur).filter(passes).reverse();
+  return `<section><div class="bar"><b style="margin-right:auto">Ca dạy (${all.length})</b>${btn('addShift', '+ Thêm ca')}</div><div class="sh-list">${all.map(r => {
+    const d = `data-row="${h(r.id)}"`;
+    return `<div class="sh-row${r.id === focusId ? ' on' : ''}"><div><b>${h(THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/'))}</b><span>${h([[r.start, r.end].filter(Boolean).join('–'), r.type, r.bu, countOf(r) + ' HV'].filter(Boolean).join(' · '))}</span></div>
+      <em class="${r.check && !r.cancel ? 'ok' : ''}">${r.cancel ? 'Cancel' : r.check ? 'Đã check' : 'Chưa check'}</em>${btn('chk', r.check ? 'Bỏ check' : 'Check', d)}${btn('edit', 'Sửa ca', d)}</div>`;
+  }).join('')}</div></section>`;
+}
+
 function draw() {
   if (!list) {
     box.innerHTML = `<div class="lp">${error ? `<section>Không tải được: ${h(error)}</section><div class="bar">${btn('retry', 'Thử lại')}</div>` : '<section>Đang tải…</section>'}</div>`;
@@ -411,17 +438,19 @@ function draw() {
   const all = list.flatMap(fixedShifts);
   const sel = (k, label, values, show = v => v) => `<select data-flt="${k}" aria-label="${label}">${opt('', label, !lf[k])}${values.map(v => opt(v, show(v), lf[k] === v)).join('')}</select>`;
   const opt = (v, label, on, type) => `<option value="${h(v)}"${on ? ' selected' : ''}${type ? ` data-color="${colorOf(type)}"` : ''}>${h(label)}</option>`;
-  let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">
+  let x = `<aside><div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">
     <select class="kind" data-kind aria-label="Lọc theo loại ca">${opt('', 'Tất cả loại', !kind)}${kinds.map(k => opt(k, k, k === kind, k)).join('')}</select>
     ${picker(shown)}${btn('new', '+ Thêm lớp')}</div><div class="bar">
     ${sel('month', 'Mọi tháng', [...new Set(all.map(r => r.date.slice(0, 7)))].sort().reverse(), v => 'Tháng ' + v.slice(5) + '/' + v.slice(0, 4))}
     ${sel('bu', 'Mọi cơ sở', [...new Set(all.map(r => r.bu).filter(Boolean))].sort())}
     ${filtering() || kind ? btn('noflt', 'Xoá lọc') : ''}</div>`;
+  x += '</aside><main>';
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
       <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
+    x += shiftsHtml();
     if (tab === 'hv' && !isFixed(cur)) x += isMkClass(cur) ? mkHtml() : lmsSection(cur);
     if (tab === 'hv' && isFixed(cur)) x += fixedHtml();
     else if (tab === 'hv') {
@@ -437,7 +466,8 @@ function draw() {
     }
   }
   const at = document.activeElement, typing = at && box.contains(at) && 'find' in at.dataset ? at.value : null;
-  box.innerHTML = `<div class="lp">${x}</div>`;
+  box.innerHTML = `<div class="lp">${x}</main></div>`;
+  box.querySelector('.sh-row.on')?.scrollIntoView({ block: 'nearest' });
   if (typing !== null) {
     const input = box.querySelector('[data-find]');
     input.focus();
@@ -486,6 +516,15 @@ function onClick(e) {
     const r = waiting.get(b.dataset.row) || findRow(b.dataset.row);
     if (r) a === 'addCo' ? addCo(r) : delCo(r, Number(b.dataset.i));
   }
+  else if (a === 'chk' || a === 'edit') {
+    commitShifts();
+    const r = findRow(b.dataset.row);
+    if (!r) return;
+    focusId = r.id;
+    if (a === 'edit') return openForm(r.id);
+    setChecked([r.id], !r.check);
+  }
+  else if (a === 'addShift') return openForm(null, { classCode: cur.code, date: today() });
   else if (a === 'copyId') {
     const v = b.parentElement.querySelector('input').value.trim();
     if (!v) return toast('Chưa có ID');
@@ -540,6 +579,11 @@ function onInput(e) {
 return {
   // Ca được tạo lớp tự động thì trả về mã lớp ('' nếu chưa có), loại khác trả về null
   codeOf: r => (isClass(r) ? codeOf(r) : null),
+  // Tổng quan và Lịch bấm vào ca thì mở lớp của ca đó
+  focus(r) {
+    want = norm(codeOf(r)); wantId = kind = ''; tab = 'hv'; focusId = r.id; chosen = false;
+    Object.assign(lf, { month: '', bu: '' });
+  },
   hide,
   render(v) {
     if (box !== v) { box = v; }
