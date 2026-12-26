@@ -104,7 +104,7 @@ function draw() {
   if (want) { cur = list.find(c => norm(c.code) === want) || cur; if (rows.length) want = ''; }
   if (!list.includes(cur)) cur = list[0] || null;
   let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">${list.map(c => btn('pick', h(c.code || 'Lớp mới'), `data-id="${h(c.id)}"`, c === cur)).join('')}${btn('new', '+ Thêm lớp')}</div>`;
-  if (!cur) x += '<section>Chưa có ca CLASS nào có mã lớp. Bấm “+ Thêm lớp” nếu muốn tự tạo.</section>';
+  if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
       <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
@@ -115,7 +115,7 @@ function draw() {
       if (!days.includes(date)) date = days.find(d => d <= today()) || days[days.length - 1];
       const s = session(date) || { stars: {} };
       x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}"`, d === date)).join('')}</div></section>`;
-      x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Thêm học viên ở tab “Học viên” trước.</section>';
+      x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
   box.innerHTML = `<div class="lp">${x}</div>`;

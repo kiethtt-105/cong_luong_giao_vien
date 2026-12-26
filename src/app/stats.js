@@ -52,7 +52,7 @@
       const k = iso(d), n = (byDay[k] || []).length;
       cells += `<i title="${k.split('-').reverse().join('/')}: ${n} ca"${n ? ` style="background:rgba(var(--pri-rgb),${.25 + .75 * n / max})"` : ''}></i>`;
     }
-    return `<section><h2>Mật độ ca dạy theo ngày</h2><div class="heat">${cells}</div><span class="mut">Ô càng đậm, ngày đó càng nhiều ca. Hàng đầu là thứ Hai.</span></section>`;
+    return `<section><h2>Mật độ ca dạy theo ngày</h2><div class="heat">${cells}</div></section>`;
   }
 
   function render(data) {

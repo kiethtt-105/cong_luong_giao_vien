@@ -528,7 +528,7 @@ function keyHints() {
   });
 }
 const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'profile', 'recon', 'lop', 'set', 'quick']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
-const keysBody = () => '<p class="hint">Bấm phím khi không đang gõ vào ô nhập. Bấm <kbd class="kh on">?</kbd> ở bất kỳ trang nào để mở bảng này.</p>'
+const keysBody = () => ''
   + KEY_GROUPS.map(([title, ids]) => '<div class="keys-sec"><h4>' + title + '</h4><div class="keys-grid">'
     + DEFAULT_KEYS.filter(x => ids.includes(x[0])).map(([, name, k]) => '<div class="keys-it"><span>' + esc(name) + '</span><kbd class="kh on">' + esc(k) + '</kbd></div>').join('')
     + '</div></div>').join('');

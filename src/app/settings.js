@@ -36,23 +36,23 @@ const mfaDate = t => esc(new Date(t).toLocaleDateString('vi-VN'));
 
 function mfaSummary() {
   const n = (mfa.totp ? 1 : 0) + mfa.passkeys.length;
-  if (!n) return mfaHead('Bảo mật 2 lớp', 'Chưa bật') + `<p class="hint">Chỉ cần bật một cách bên dưới. Passkey (vân tay, khuôn mặt) nhanh nhất, ứng dụng xác thực dùng được trên mọi máy.</p></div>`;
+  if (!n) return mfaHead('Bảo mật 2 lớp', 'Chưa bật') + `</div>`;
   return '';
 }
 
 function mfaTotpCard() {
   let h = mfaHead('Ứng dụng xác thực (TOTP)', mfa.totp ? 'Đã bật' : mfaSetup ? 'Đang cài' : 'Chưa bật', mfa.totp ? 'ok' : 'mut');
   if (mfa.totp) {
-    h += `<p class="hint">Khi đăng nhập sẽ cần thêm mã 6 số từ ứng dụng.</p><button type="button" class="btn danger block" data-act="mfaTotpOff">Tắt TOTP</button>`;
+    h += `<button type="button" class="btn danger block" data-act="mfaTotpOff">Tắt TOTP</button>`;
   } else if (mfaSetup) {
-    h += `<p class="hint">1. Quét mã QR bằng ứng dụng xác thực.<br>2. Nhập mã 6 số hiện trên ứng dụng để hoàn tất.</p>`
+    h += ``
       + `<div class="mfa-qr" id="mfaQr"></div>`
       + `<p class="hint">Không quét được? Nhập khóa này thủ công:</p><div class="mfa-sec">${esc(mfaSetup.secret)}</div>`
       + `<p class="hint"><a href="${esc(mfaSetup.uri)}">Mở bằng ứng dụng xác thực trên máy này</a></p>`
       + `<label class="f"><span>Mã 6 số</span><input type="text" id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" /></label>`
       + `<div class="mfa-act"><button type="button" class="btn" data-act="mfaTotpCancel">Hủy</button><button type="button" class="btn primary" data-act="mfaTotpOk">Xác nhận và bật</button></div>`;
   } else {
-    h += `<p class="hint">Dùng Google Authenticator, Microsoft Authenticator, Authy, 1Password, ...</p><button type="button" class="btn${mfaOn() ? '' : ' primary'} block" data-act="mfaTotpOn">Bật TOTP</button>`;
+    h += `<button type="button" class="btn${mfaOn() ? '' : ' primary'} block" data-act="mfaTotpOn">Bật TOTP</button>`;
   }
   return h + `</div>`;
 }
@@ -64,13 +64,13 @@ function mfaKeyCard() {
     h += `<label class="f"><span>${mfa.passkeys.length ? 'Thêm khóa khác' : 'Tên gợi nhớ'} (tùy chọn)</span><input type="text" id="mfaKeyName" maxlength="60" placeholder="VD: YubiKey, Điện thoại" /></label>`
       + `<button type="button" class="btn${mfaOn() ? '' : ' primary'} block" data-act="mfaKeyAdd">Thêm passkey / khóa bảo mật</button>`;
   } else {
-    h += `<p class="hint">Trình duyệt hoặc kết nối này không hỗ trợ passkey (cần HTTPS và trình duyệt mới).</p>`;
+    h += `<p class="hint">Không hỗ trợ passkey.</p>`;
   }
   return h + `</div>`;
 }
 
 function mfaRecCard() {
-  return mfaHead('Mã dự phòng', mfa.recovery ? 'Còn ' + mfa.recovery + ' mã' : 'Đã hết', mfa.recovery <= 2 ? 'warn' : 'mut') + `<p class="hint">${mfa.recovery <= 2 ? '<b>Nên tạo mã mới ngay.</b> ' : ''}Dùng khi mất điện thoại hoặc khóa. Tạo mã mới sẽ vô hiệu các mã cũ.</p><button type="button" class="btn block" data-act="mfaRecNew">Tạo mã dự phòng mới</button></div>`;
+  return mfaHead('Mã dự phòng', mfa.recovery ? 'Còn ' + mfa.recovery + ' mã' : 'Đã hết', mfa.recovery <= 2 ? 'warn' : 'mut') + `${mfa.recovery <= 2 ? '<p class="hint"><b>Nên tạo mã mới.</b></p>' : ''}<button type="button" class="btn block" data-act="mfaRecNew">Tạo mã dự phòng mới</button></div>`;
 }
 
 function vMfa() {
@@ -78,7 +78,7 @@ function vMfa() {
   if (!mfa) return '<p class="hint more">Đang tải…</p>';
   let h = '';
   if (mfaCodes) {
-    h += `<div class="card"><div class="head"><h3>Mã dự phòng</h3></div><p class="hint">Lưu các mã này ở nơi an toàn (trình quản lý mật khẩu hoặc in ra). Mỗi mã chỉ dùng được <b>một lần</b> khi mất điện thoại hoặc khóa. Mã sẽ <b>không hiển thị lại</b>.</p>`
+    h += `<div class="card"><div class="head"><h3>Mã dự phòng</h3></div><p class="hint">Lưu các mã này ngay, mỗi mã dùng một lần.</p>`
       + `<div class="mfa-codes">${mfaCodes.map(c => `<span>${esc(c)}</span>`).join('')}</div>`
       + `<div class="mfa-act"><button type="button" class="btn" data-act="mfaCodesCopy">Sao chép</button><button type="button" class="btn primary" data-act="mfaCodesDone">Tôi đã lưu</button></div></div>`;
   }
@@ -159,17 +159,17 @@ function vEmail() {
   if (emailSt === null) return '<p class="hint more">Đang tải…</p>';
   const st = emailSt;
   let h = `<div class="card" style="max-width:560px"><div class="head"><h3>Email nhận thông báo</h3><span class="rk ${st.verified ? 'ok' : 'mut'}">${st.verified ? 'Đã xác thực' : 'Chưa xác thực'}</span></div>`
-    + `<p class="hint">${st.email ? 'Email hiện tại: <b>' + esc(st.email) + '</b>. ' : ''}Cảnh báo bảo mật (đăng nhập mới, đổi mật khẩu, bật hoặc tắt xác thực 2 lớp, ...) chỉ được gửi tới email đã xác thực.</p>`;
-  if (st.verified) return h + '<p class="hint">Email đã xác thực nên không thể đổi.</p></div>';
+    + `<p class="hint">${st.email ? esc(st.email) : ''}</p>`;
+  if (st.verified) return h + '</div>';
   if (emailStep === 'code') {
-    h += `<p class="hint">Nhập mã 6 số vừa gửi tới ${esc(st.pending || 'email của bạn')}. Mã có hiệu lực 10 phút, kiểm tra cả hộp thư rác.</p>`
+    h += `<p class="hint">Nhập mã 6 số gửi tới ${esc(st.pending || 'email của bạn')}.</p>`
       + `<label class="f"><span>Mã 6 số</span><input type="text" id="emCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></label>`
       + `<div class="mfa-act"><button type="button" class="btn" data-act="emailResend">Gửi lại mã</button><button type="button" class="btn primary" data-act="emailVerify">Xác thực</button></div>`
       + `<button type="button" class="btn block" data-act="emailBack" style="margin-top:8px">Dùng email khác</button>`;
   } else {
     h += `<label class="f"><span>${st.verified ? 'Đổi sang email khác' : 'Email của bạn'}</span><input type="email" id="emEmail" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" /></label>`
       + `<button type="button" class="btn primary lg block" data-act="emailSend">Gửi mã xác thực</button>`
-      + (st.pending ? `<button type="button" class="btn block" data-act="emailHave" style="margin-top:8px">Nhập mã đã gửi tới ${esc(st.pending)}</button><p class="hint">Mã có hiệu lực 10 phút kể từ lúc gửi. Hết hạn thì nút này tự ẩn, hãy gửi mã mới.</p>` : '');
+      + (st.pending ? `<button type="button" class="btn block" data-act="emailHave" style="margin-top:8px">Nhập mã đã gửi tới ${esc(st.pending)}</button>` : '');
   }
   return h + '</div>';
 }
@@ -354,7 +354,7 @@ function devName(ua) {
 const devTime = t => new Date(t).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function vDev() {
-  const all = `<div class="card"><div class="head"><h3>Đăng xuất hàng loạt</h3></div><p class="hint">Dùng khi mất máy hoặc nghi có người khác đang dùng tài khoản. Thiết bị bị đăng xuất mất quyền sau tối đa 30 giây.</p>`
+  const all = `<div class="card"><div class="head"><h3>Đăng xuất hàng loạt</h3></div>`
     + `<div class="mfa-act"><button type="button" class="btn" data-act="devOthers">Đăng xuất thiết bị khác</button><button type="button" class="btn danger" data-act="devAll">Đăng xuất mọi thiết bị</button></div></div>`;
   if (devErr) return `<div class="empty"><b>${esc(devErr)}</b><button type="button" class="btn" data-act="devReload">Thử lại</button></div>`;
   if (devList === null) return '<p class="hint more">Đang tải…</p>';

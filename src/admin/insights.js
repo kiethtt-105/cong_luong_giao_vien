@@ -69,7 +69,7 @@ function AdminInsights(A) {
     const sum = f => r.points.reduce((a, p) => a + p[f], 0), c = (t, f, fmt) => chart(t, r.points, f, r.by, fmt || nf, 'Tổng ' + (fmt || nf)(sum(f)));
     head('<div class="adm-grid">' + c('Số ca trực', 'shifts') + c('Tổng lương', 'salary', money) +
       chart('Giáo viên có ca', r.points, 'teachers', r.by, nf, 'theo từng cột') + c('Lượt đăng nhập', 'logins') + c('Đăng nhập sai', 'fails') + c('Tài khoản mới', 'signups') +
-      '</div><p class="hint">Số lượt đăng nhập lấy từ nhật ký truy cập, chỉ giữ ' + r.logDays + ' ngày. Người còn phiên đăng nhập cũ không tạo lượt mới.</p>');
+      '</div>');
   }
 
   const REP = [['byUser', 'Theo giáo viên'], ['byBu', 'Theo cơ sở'], ['byType', 'Theo loại trực'], ['byMonth', 'Theo tháng']];
@@ -185,10 +185,10 @@ function AdminInsights(A) {
   function vBackup() {
     file = null; plan = null;
     shell('Sao lưu và khôi phục', 'Tệp sao lưu được mã hóa bằng mật khẩu sao lưu. Mất mật khẩu này thì không mở lại được.',
-      '<div class="adm-grid"><section class="card"><div class="head"><h3>Tạo bản sao lưu</h3></div><p class="hint">Gồm tài khoản, 2 lớp, hồ sơ, ca, danh mục, cài đặt. Không gồm nhật ký và phiên đăng nhập.</p>' +
+      '<div class="adm-grid"><section class="card"><div class="head"><h3>Tạo bản sao lưu</h3></div>' +
       pwIn('bkPass', 'Mật khẩu sao lưu (từ 12 ký tự)', 'new-password') + pwIn('bkPass2', 'Nhập lại mật khẩu sao lưu', 'new-password') + pwIn('bkMe', 'Mật khẩu đăng nhập của bạn', 'current-password') +
       '<button type="button" class="btn primary block" data-iv="bkMake">Tạo và tải về</button></section>' +
-      '<section class="card"><div class="head"><h3>Khôi phục</h3></div><p class="hint">Không xóa dòng nào. Tài khoản đang có và 2 lớp của họ không bao giờ bị ghi đè. Muốn dùng lại hash mật khẩu và 2 lớp, máy chủ phải giữ nguyên PASSWORD_PEPPER và TOTP_ENC_KEY.</p>' +
+      '<section class="card"><div class="head"><h3>Khôi phục</h3></div>' +
       '<label class="f"><span>Tệp sao lưu</span><input type="file" id="rsFile" accept=".json,application/json" /></label>' + pwIn('rsPass', 'Mật khẩu sao lưu', 'off') +
       '<button type="button" class="btn block" data-iv="rsLook">Xem trước nội dung</button><div id="rsPlan"></div></section></div>');
     $('rsFile').onchange = () => { file = null; plan = null; $('rsPlan').innerHTML = ''; };
@@ -240,10 +240,10 @@ function AdminInsights(A) {
     const list = [...(cat.rankVersions || [])].reverse(), t = today();
     const cur = list.find(v => v.from <= t);
     let h = '<div class="card"><div class="head"><h3>Đơn giá có hiệu lực theo ngày</h3><button type="button" class="btn sm primary" data-iv="vNew">Tạo phiên bản mới</button></div>' +
-      '<p class="hint">Mỗi ca được tính theo phiên bản mới nhất có ngày hiệu lực không sau ngày của ca. Ca trước phiên bản đầu tiên dùng bảng "Bậc lương" gốc. Lương đã lưu không tự đổi: ca lệch sẽ được đánh dấu để giáo viên sửa.</p>';
+      '';
     h += list.length ? list.map(v => '<div class="mfa-st"><div><b>Từ ' + esc(fmtFull(v.from)) + (v.note ? ' · ' + esc(v.note) : '') + '</b><span>' + v.ranks.length + ' dòng' + (v.by ? ' · ' + esc(v.by) : '') + '</span></div>' +
       '<span class="tag ' + (v === cur ? 'ok' : 'mu') + '">' + (v === cur ? 'Đang áp dụng' : v.from > t ? 'Sắp áp dụng' : 'Đã qua') + '</span><div class="u-act"><button type="button" class="btn sm" data-iv="vEdit" data-from="' + v.from + '">Sửa</button><button type="button" class="btn sm danger" data-iv="vRemove" data-from="' + v.from + '">Xóa</button></div></div>').join('')
-      : '<p class="hint">Chưa có phiên bản nào, đang dùng bảng gốc cho mọi ngày.</p>';
+      : '<p class="hint">Đang dùng bảng gốc.</p>';
     if (draft) {
       h += '<div class="rg">' + dateIn('vFrom', 'Hiệu lực từ', draft.from) + '<label class="f"><span>Ghi chú</span><input type="text" id="vNote" maxlength="200" value="' + esc(draft.note) + '" /></label></div>' +
         '<div class="scroll-x"><table class="tbl edit"><thead><tr>' + COL.map(c => '<th>' + c[1] + '</th>').join('') + '<th></th></tr></thead><tbody id="vBody">' + draft.rows.map(vRow).join('') + '</tbody></table></div>' +

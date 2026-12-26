@@ -282,7 +282,7 @@
     $('homeN').hidden = !extra;
     $('homeN').textContent = extra || '';
   }
-  const intro = (t, d, right) => '<div class="intro"><div><h2>' + esc(t) + '</h2>' + (d ? '<p>' + d + '</p>' : '') + '</div>' + (right || '') + '</div>';
+  const intro = (t, d, right) => '<div class="intro"><div><h2>' + esc(t) + '</h2></div>' + (right || '') + '</div>';
 
   function ask(o) {
     return new Promise(resolve => {
@@ -656,7 +656,7 @@
     const box = $('shiftBox'); if (!box) return;
     let h = '<div class="card"><div class="head"><h3>Ca của ' + esc(openUid) + ' <span class="mu">(' + shifts.length + ' ca mới nhất, tối đa 300)</span></h3>' +
       '<button class="btn sm" data-a="closeShifts">Đóng</button></div>' +
-      '<p class="hint">"Xóa mềm" đưa ca vào thùng rác của giáo viên (khôi phục được). "Xóa vĩnh viễn" không thể hoàn tác.</p>' +
+      '' +
       '<div class="scroll-x"><table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Cơ sở</th><th>Ca</th><th>Lớp</th><th class="n">Học viên</th><th></th></tr></thead><tbody>';
     shifts.forEach(r => {
       const t = r.start_time && r.end_time ? r.start_time + '–' + r.end_time : r.shift || '';
@@ -716,7 +716,7 @@
     if (!sessUid) { box.innerHTML = ''; return; }
     let h = '<div class="card"><div class="head"><h3>Thiết bị đăng nhập của ' + esc(sessUid) + ' <span class="mu">(' + sess.length + ')</span></h3>' +
       '<div class="u-act"><button class="btn sm danger" data-a="sessAll">Đăng xuất tất cả</button><button class="btn sm" data-a="closeSess">Đóng</button></div></div>' +
-      '<p class="hint">Thu hồi một thiết bị sẽ đăng xuất riêng thiết bị đó, có hiệu lực sau tối đa 30 giây.</p>' +
+      '' +
       '<div class="scroll-x"><table class="tbl"><thead><tr><th>Thiết bị</th><th>Vị trí</th><th>Đăng nhập lúc</th><th>Hoạt động cuối</th><th></th></tr></thead><tbody>';
     sess.forEach(x => {
       h += '<tr data-sid="' + esc(x.id) + '"><td title="' + esc(x.ua) + '">' + esc(devName(x.ua)) + (x.current ? ' <span class="tag ok">Phiên này</span>' : '') + '</td><td>' + (esc(x.geo) || '—') + '</td><td>' + esc(short(x.startedAt)) + '</td><td title="' + esc(short(x.lastSeenAt)) + '">' + esc(ago(x.lastSeenAt)) + '</td><td class="act">' +
@@ -737,7 +737,7 @@
   function openShiftEdit(r, uid) {
     editCtx = { uid, id: r.id };
     $('shT').textContent = 'Sửa ca · ' + uid;
-    $('shBody').innerHTML = '<p class="hint">Sửa trực tiếp dữ liệu của giáo viên. Hệ thống không tự tính lại lương: nếu đổi loại trực hoặc số học viên, hãy nhập lại đúng số tiền.</p><div class="set-grid">' +
+    $('shBody').innerHTML = '<div class="set-grid">' +
       SH_FIELDS.map(([k, l, t]) => '<label class="f"><span>' + esc(l) + '</span><input type="' + t + '" data-sf="' + k + '" value="' + esc(r[k] == null ? '' : r[k]) + '"' + (t === 'number' ? ' min="0" step="any" inputmode="decimal"' : '') + ' autocomplete="off" /></label>').join('') + '</div>' +
       '<label class="switch"><input type="checkbox" data-sf="cancel"' + (r.cancel ? ' checked' : '') + ' /><i></i><span>Ca bị hủy (cancel)</span></label>' +
       '<label class="switch"><input type="checkbox" data-sf="checked"' + (r.checked ? ' checked' : '') + ' /><i></i><span>Đã check</span></label>';
@@ -990,9 +990,9 @@
     const on = k => String(val(k)).toUpperCase() !== 'FALSE';
     const mailOff = data.settings.MAIL_OFF != null ? String(data.settings.MAIL_OFF).split(',').map(x => x.trim()).filter(Boolean) : (data.effective.MAIL_OFF || []);
     const mev = data.mailEvents || [];
-    const num = k => '<label class="f"><span>' + esc(D[k][0]) + '</span><input type="number" min="1" step="1" inputmode="numeric" data-k="' + k + '" value="' + esc(val(k)) + '" /><small>' + esc(D[k][1]) + '</small></label>';
+    const num = k => '<label class="f"><span>' + esc(D[k][0]) + '</span><input type="number" min="1" step="1" inputmode="numeric" data-k="' + k + '" value="' + esc(val(k)) + '" /></label>';
     const grid = ks => '<div class="set-grid">' + ks.map(num).join('') + '</div>';
-    const sw = (k, label, hint) => '<div><label class="switch"><input type="checkbox" data-b="' + k + '"' + (on(k) ? ' checked' : '') + ' /><i></i><span>' + label + '</span></label><p class="hint">' + hint + '</p></div>';
+    const sw = (k, label, hint) => '<div><label class="switch"><input type="checkbox" data-b="' + k + '"' + (on(k) ? ' checked' : '') + ' /><i></i><span>' + label + '</span></label></div>';
     const card = (title, body) => '<div class="card"><div class="head"><h3>' + title + '</h3></div>' + body + '</div>';
     const SECS = [
       ['acc', 'Tài khoản', card('Đăng ký tài khoản', sw('REGISTER_ENABLED', 'Cho phép người lạ tự đăng ký', 'Nên tắt khi mọi giáo viên đã có tài khoản.'))
@@ -1001,8 +1001,8 @@
           + sw('MAIL_USER_OPTOUT', 'Cho phép giáo viên tự tắt email tùy chọn', 'Khi tắt mục này, lựa chọn riêng của từng người không còn được áp dụng.'))
         + card('Gửi thử', '<div class="rg"><label class="f"><span>Gửi tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label><button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>')],
       ['data', 'Lưu trữ', card('Thời gian giữ dữ liệu', grid(['TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS']))
-        + card('Dọn dẹp', '<p class="hint">Máy chủ tự dọn dữ liệu quá hạn mỗi ngày (cần cấu hình cron). Dọn ngay sẽ xóa vĩnh viễn theo thời hạn đã lưu.</p><div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div>')],
-      ['quick', 'Chức năng nhanh', card('Liên kết hiện cho giáo viên', '<p class="hint">Công tắc có hiệu lực ngay. Sửa chữ hoặc đường dẫn thì bấm Lưu ở dòng đó. Giáo viên thấy thay đổi khi mở lại trang, chậm nhất khoảng 30 giây.</p><div id="qlBox"><p class="hint">Đang tải…</p></div>')],
+        + card('Dọn dẹp', '<div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div>')],
+      ['quick', 'Chức năng nhanh', card('Liên kết hiện cho giáo viên', '<div id="qlBox"><p class="hint">Đang tải…</p></div>')],
       ['sys', 'Hệ thống', card('Giới hạn kỹ thuật', grid(['MAX_BATCH']))]
     ];
     pane.innerHTML = intro('Cài đặt hệ thống', 'Áp dụng cho toàn bộ người dùng, có hiệu lực sau tối đa khoảng 30 giây.')
@@ -1086,9 +1086,9 @@
   const rankFilter = card => card.querySelectorAll('tbody tr').forEach(tr => { tr.hidden = !!rk && tr.querySelector('[data-c="rank"]').value !== rk; });
   const cardHtml = t => '<div class="card" data-ct="' + t + '"><div class="head"><h3>' + NAMES[t] + ' <span class="mu">(' + cat[t].length + ' dòng)</span></h3>' +
       '<div class="u-act"><button type="button" class="btn sm" data-add>Thêm dòng</button><button type="button" class="btn sm primary" data-save>Lưu bảng này</button></div></div>' +
-      '<p class="hint">' + NDESC[t] + '</p>' + dupNote(t) + (t === 'ranks' ? rankBar() : '') +
+      '' + dupNote(t) + (t === 'ranks' ? rankBar() : '') +
       '<div class="scroll-x"><table class="tbl edit"><thead><tr>' + COLS[t].map(c => '<th' + (c[2] === 'check' ? ' class="c"' : '') + '>' + esc(c[1]) + '</th>').join('') + '<th></th></tr></thead><tbody>' + (t === 'ranks' ? [...cat[t]].sort((a, b) => String(a.rank).localeCompare(String(b.rank), 'vi', { numeric: true })) : cat[t]).map(r => rowHtml(t, r)).join('') + '</tbody></table></div>' +
-      '<p class="hint">Thứ tự dòng là thứ tự hiển thị. Lưu sẽ thay toàn bộ bảng này; dòng để trống bị bỏ qua.</p></div>';
+      '</div>';
   function drawCatalog() {
     if (tab !== 'catalog' || !cat) return;
     pane.innerHTML = intro('Danh mục', 'Dữ liệu tham chiếu của ứng dụng: bậc lương, cơ sở, ca và quy tắc từng loại trực. Mỗi bảng được lưu riêng.')
@@ -1188,9 +1188,9 @@
     T = null;
     dbMeta = (await api('dbTables')).tables;
     const by = n => dbMeta.find(t => t.name === n);
-    const card = t => '<button type="button" class="db-card" data-tb="' + t.name + '"><b>' + esc(tlabel(t)) + '</b><p>' + esc(tdesc(t)) + '</p><code>' + t.name + (t.edit ? '' : '<span class="tag mu">chỉ xem</span>') + '</code><em>' + t.count + '<small>dòng</small></em></button>';
+    const card = t => '<button type="button" class="db-card" data-tb="' + t.name + '"><b>' + esc(tlabel(t)) + '</b><code>' + t.name + (t.edit ? '' : '<span class="tag mu">chỉ xem</span>') + '</code><em>' + t.count + '<small>dòng</small></em></button>';
     pane.innerHTML = intro('Cơ sở dữ liệu', 'Xem trực tiếp từng bảng: tìm kiếm, sắp xếp, sửa, thêm hoặc xóa dòng. Hash mật khẩu và khóa TOTP luôn được ẩn. Chỉ sửa trực tiếp khi thật sự cần, các thao tác thông thường nên làm ở mục Người dùng.')
-      + GROUPS.map(g => '<h4 class="db-grp">' + g[0] + '</h4><p class="hint">' + g[1] + '</p><div class="db-grid">' + g[2].map(by).filter(Boolean).map(card).join('') + '</div>').join('');
+      + GROUPS.map(g => '<h4 class="db-grp">' + g[0] + '</h4><div class="db-grid">' + g[2].map(by).filter(Boolean).map(card).join('') + '</div>').join('');
   }
 
   function dbOpen(name, logMode) {
@@ -1203,7 +1203,7 @@
       (logMode ? logFilters() : '') + '<button type="button" class="btn sm" data-d="reload">Tải lại</button>' +
       (T.add && !logMode ? '<button type="button" class="btn sm primary" data-d="add">Thêm dòng</button>' : '') +
       '<button type="button" class="btn sm danger" data-d="delSel" id="dbDelSel" hidden></button></div>' +
-      (tdesc(T) ? '<p class="hint db-desc">' + esc(tdesc(T)) + (T.edit ? '' : ' Bảng này chỉ xem.') + '</p>' : '') +
+      '' +
       '<div class="card dbc"><div id="dbBox"></div><div class="pager" id="dbPg"></div></div>';
     $('dbQ').oninput = e => { clearTimeout(dbOpen.h); dbOpen.h = setTimeout(() => { St.q = e.target.value; St.page = 0; run(dbLoad); }, 300); };
     const lf = () => { St.page = 0; run(dbLoad); };
@@ -1225,8 +1225,8 @@
     if (St.q || St.days || Object.values(St.f).some(Boolean)) return '<tr><td colspan="' + colspan + '" class="mu" style="padding:28px;text-align:center">Không có dòng nào khớp bộ lọc.</td></tr>';
     const lg = LOGS.find(x => x[0] === T.name);
     if (!lg || tab !== 'log') return '<tr><td colspan="' + colspan + '" class="mu" style="padding:28px;text-align:center">Bảng đang trống.</td></tr>';
-    return '<tr><td colspan="' + colspan + '"><div class="empty-log"><b>Bảng này chưa có dòng nào</b><span class="mu">' + esc(lg[2]) + '</span>'
-      + (T.name === 'admin_log' || T.name === 'visit_log' ? '<ul><li>Thử khóa rồi mở khóa 1 tài khoản (hoặc đăng nhập bằng 1 trình duyệt khác) rồi bấm "Tải lại". Nếu vẫn trống thì <b>máy chủ chưa ghi log</b> (lỗi nằm ở mã API, không phải ở trang này).</li><li>Nguyên nhân hay gặp: câu lệnh ghi log bị lỗi nhưng bị bỏ qua im lặng (try/catch rỗng), tên cột không khớp với bảng, hoặc khóa Supabase đang dùng bị chặn ghi (RLS).</li></ul>' : '')
+    return '<tr><td colspan="' + colspan + '"><div class="empty-log"><b>Bảng này chưa có dòng nào</b>'
+
       + '</div></td></tr>';
   }
 

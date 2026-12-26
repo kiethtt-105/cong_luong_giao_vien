@@ -999,7 +999,7 @@ function refreshFlt() {
   renderAll();
 }
 
-const noRankHtml = () => (booting || !ranks.length || rankAt(today()) ? '' : '<section class="card"><div class="head"><h3>Chưa chọn rank</h3></div><p class="hint">Tài khoản này chưa có rank nên lương các ca TA / LEC / MAKEUP đang tính = 0 đ. Vào Hồ sơ để chọn rank và ngày hiệu lực.</p><button type="button" class="btn primary block" data-act="goProfile">Mở Hồ sơ</button></section>');
+const noRankHtml = () => (booting || !ranks.length || rankAt(today()) ? '' : '<section class="card"><div class="head"><h3>Chưa chọn rank</h3></div><p class="hint">Chưa chọn rank: lương TA / LEC / MAKEUP đang là 0 đ.</p><button type="button" class="btn primary block" data-act="goProfile">Mở Hồ sơ</button></section>');
 
 function monthIssues() {
   const t = today(), list = monthRows().filter(r => !r.cancel);
@@ -1066,7 +1066,7 @@ function tsPrint(d, withSal) {
   a.id = 'printArea';
   a.innerHTML = `<h1>Bảng công ${esc(monthLabel(month).toLowerCase())}</h1><p>${d.info.filter(x => x[0] !== 'Kỳ').map(x => `<span><b>${esc(x[0])}:</b> ${esc(x[1])}</span>`).join('')}</p>`
     + table(d.head, d.body, i => num.has(i)) + '<h2>Tổng hợp theo loại</h2>' + table(d.sumHead, d.sum, i => i > 0)
-    + (withSal ? '<p class="note">Lương là số dự tính trong sổ, đối chiếu với TPS để có số chính thức.</p>' : '')
+
     + '<div class="sign"><div>Giáo viên</div><div>Người xác nhận</div></div>';
   document.body.appendChild(a);
   const title = document.title;
@@ -1383,11 +1383,11 @@ function vProfileBody() {
   const open = pfOpen(), hidden = false;
   const eye = `<button type="button" class="icon-btn" data-act="pfEye" aria-pressed="${!hidden}" aria-label="${hidden ? 'Xem thông tin' : 'Ẩn thông tin'}">${ico(hidden ? 'eyeOff' : 'eye')}</button>`;
   const edit = open ? (pfFresh() && !pfUntil ? '' : '<button type="button" class="btn sm" data-act="lockCfg">Khóa lại</button>') : '<button type="button" class="btn sm primary" data-act="unlockCfg">Sửa (cần mật khẩu)</button>';
-  return `<div class="card pf-lockable${hidden ? ' is-locked' : ''}"><div class="head"><h3>Thông tin cá nhân</h3><span class="pf-hd">${edit}</span></div><div class="pf-fields">${fields}</div>${open ? '<button type="button" class="btn primary block" id="cfgSave" data-act="saveCfg" disabled>Lưu thông tin</button>' : '<p class="hint">' + (hidden ? 'Thông tin đang được ẩn. Bấm con mắt để xem.' : 'Bấm Sửa và nhập mật khẩu để chỉnh thông tin cá nhân.') + '</p>'}</div>`
+  return `<div class="card pf-lockable${hidden ? ' is-locked' : ''}"><div class="head"><h3>Thông tin cá nhân</h3><span class="pf-hd">${edit}</span></div><div class="pf-fields">${fields}</div>${open ? '<button type="button" class="btn primary block" id="cfgSave" data-act="saveCfg" disabled>Lưu thông tin</button>' : ''}</div>`
     + `<div class="card"><div class="head"><h3>Rank</h3><span class="tag" style="--th:0">${esc(now || 'Chưa chọn')}</span></div>`
     + `<div class="row2"><label class="f"><span>Rank mới</span><select id="rkSel"><option value="">Chọn</option>${rankOpts}</select></label><label class="f"><span>Hiệu lực từ</span><input type="text" data-pk="date" id="rkFrom" value="${rkFromPick || t}" /></label></div>`
     + `<button type="button" class="btn primary block" data-act="applyRank">Áp dụng</button>${hist ? `<div class="scroll-x" style="margin-top:14px">${hist}</div>` : ''}</div>`
-    + `<div class="card"><div class="head"><h3>${shown ? 'Đơn giá · Rank ' + esc(shown) + (rkPick && rkPick !== now ? ' (xem trước)' : '') : 'Bảng đơn giá các rank'}</h3><button type="button" class="btn sm" data-act="rkReload">Tải lại</button></div>${price ? `<div class="scroll-x">${price}</div>` : '<p class="hint">Chưa có bảng đơn giá. Bấm Tải lại để thử lần nữa.</p>'}</div>`;
+    + `<div class="card"><div class="head"><h3>${shown ? 'Đơn giá · Rank ' + esc(shown) + (rkPick && rkPick !== now ? ' (xem trước)' : '') : 'Bảng đơn giá các rank'}</h3><button type="button" class="btn sm" data-act="rkReload">Tải lại</button></div>${price ? `<div class="scroll-x">${price}</div>` : '<p class="hint">Chưa có bảng đơn giá.</p>'}</div>`;
 }
 
 const RC = CONFIG.RECON;
@@ -1651,15 +1651,11 @@ function fillRc() {
   }
   const chips = cmp ? '<div class="chips">' + [['', 'Tất cả', rcResult.length], ['ok', 'Khớp', cnt('ok')], ['diff', 'Chưa khớp', cnt('diff')], ['hr', 'Thiếu ở sổ', cnt('hr')], ['mine', 'Thừa ở sổ', cnt('mine')]]
     .map(([v, l, n]) => `<button type="button" class="chip${rcFilter === v ? ' on' : ''}" data-act="rcF" data-v="${v}">${l} · ${n}</button>`).join('') + '</div>' : '';
-  el.innerHTML = `<section class="tps-card"><div class="tps-head"><div><h2>${cmp ? 'Kết quả đối soát' : 'Dữ liệu đã dán từ ' + rcNm()}</h2><p>${rcTps.length} dòng${cmp ? ' · ô đỏ là ô không khớp, "sổ" là giá trị đang có trong sổ' : ''}</p></div><button type="button" class="eye-b rc-eye" data-act="sal" aria-pressed="${showSal}" aria-label="${showSal ? 'Ẩn lương' : 'Xem lương'}">${ico(showSal ? 'eye' : 'eyeOff')}<span>${showSal ? 'Ẩn lương' : 'Xem lương (S)'}</span></button></div>${done}${money$}${chips}`
+  el.innerHTML = `<section class="tps-card"><div class="tps-head"><div><h2>${cmp ? 'Kết quả đối soát' : 'Dữ liệu đã dán từ ' + rcNm()}</h2><p>${rcTps.length} dòng</p></div><button type="button" class="eye-b rc-eye" data-act="sal" aria-pressed="${showSal}" aria-label="${showSal ? 'Ẩn lương' : 'Xem lương'}">${ico(showSal ? 'eye' : 'eyeOff')}<span>${showSal ? 'Ẩn lương' : 'Xem lương (S)'}</span></button></div>${done}${money$}${chips}`
     + `<div class="rc-list">${list.map(rcRowHtml).join('') || '<p class="rc-empty">Không có dòng nào</p>'}</div></section>`;
 }
 
-const rcGuide = () => '<div class="rc-guide"><p class="rc-lead">So các ca trong sổ với <b>bảng TPS</b> hoặc <b>mail lương của HR</b>. Nguồn dữ liệu được tự nhận dạng.</p>'
-  + '<ol class="rc-steps"><li>Mở TPS hoặc mail HR, <b>bôi đen cả bảng</b> rồi sao chép.</li><li>Bấm <b>Dán từ clipboard</b>, hoặc dán vào ô bên dưới.</li><li>Bấm <b>So sánh &amp; check</b> để xem ca khớp, ca lệch và ca thiếu.</li></ol>'
-  + '<div class="rc-sample"><table><thead><tr>' + ['Thời gian', 'Loại', 'Vai trò', 'Lớp/OH', 'Cơ sở', 'Số HV', 'Công', 'Trạng thái', 'Lương'].map(x => '<th>' + x + '</th>').join('') + '</tr></thead>'
-  + '<tbody><tr>' + ['10:00 26/12/2026', 'CLASS', 'TA', 'TK-ROB-PREB42', '01TK', '11', '2', 'Đã xác nhận', '105.000 đ'].map(x => '<td>' + x + '</td>').join('') + '</tr></tbody></table>'
-  + '<span class="rc-sample-tag">Ví dụ một dòng TPS</span></div></div>';
+const rcGuide = () => '';
 
 function vRecon() {
   if (!rcRestored) { rcRestored = true; if (!hrText) { try { hrText = sessionStorage.getItem(RC_KEY) || ''; } catch {} if (hrText) rcRead(); } }
@@ -1936,7 +1932,8 @@ function renderCo() {
   const fixed = formType === 'FIXED';
   box.hidden = !fixed;
   if (!n) {
-    $('coList').innerHTML = fixed ? `<p class="co-warn">${$('fCancelled').checked ? 'Ca đang bật Cancel. Tắt Cancel để nhập học viên.' : 'Tăng “Số học viên” để nhập Tư vấn, LMS, Done cho từng bạn.'}</p>` : '';
+    $('coList').innerHTML = '';
+    box.hidden = true;
     return;
   }
   const txt = (cls, lb, val, ph = '') => `<label class="co-fl"><span>${lb}</span><input type="text" class="${cls}" autocomplete="off" placeholder="${ph}" value="${esc(val || '')}" /></label>`;
@@ -3159,4 +3156,4 @@ document.addEventListener('click', e => {
   new MutationObserver(move).observe(bar, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   new ResizeObserver(move).observe(bar);
   if (document.fonts) document.fonts.ready.then(move);
-})();
+})();lo
