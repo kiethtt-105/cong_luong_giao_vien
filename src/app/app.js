@@ -887,13 +887,13 @@ function listHtml(list) {
   const LIM = 300, by = {};
   list.slice(0, LIM).forEach(r => (by[r.date] = by[r.date] || []).push(r));
   return '<div class="up-days">' + Object.keys(by).map(d => upDayCard(d, by[d])).join('') + '</div>'
-    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca · thu hẹp bộ lọc để xem thêm.</p>` : '');
+    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca</p>` : '');
 }
 function tableHtml(list) {
   const LIM = 300;
   return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Học viên</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
     + list.slice(0, LIM).map(tRow).join('') + '</tbody></table>'
-    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
+    + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất</p>` : '');
 }
 
 function upHtml(up) {
@@ -1120,7 +1120,7 @@ function closePaint() {
     : `<p class="cl-sum${left ? '' : ' ok'}">${left ? 'Còn ' + left + ' bước cần xử lý' : 'Đã sẵn sàng chốt công'}</p>`
       + steps.map(([title, what, list], i) => row(!list.length, title, list.length ? list.length + ' ' + what : 'Xong',
         list.length ? `<details data-i="${i}"><summary>Xem ca</summary>${list.map(item).join('')}</details>` : '')).join('')
-      + row(rec, 'Đối soát với TPS', rec ? 'Bạn đã đánh dấu xong' : 'Dán bảng TPS ở trang Đối soát, xong thì đánh dấu',
+      + row(rec, 'Đối soát với TPS', rec ? 'Bạn đã đánh dấu xong' : 'Chưa đánh dấu',
         `<div class="cl-act"><button type="button" class="btn sm" id="clGo">Mở Đối soát</button><label class="switch"><input type="checkbox" id="clRec"${rec ? ' checked' : ''} /><i></i><span>Đã đối soát</span></label></div>`);
   $('clExport').disabled = !n;
 }
@@ -1500,11 +1500,11 @@ function compareTps(list) {
     if (h.students !== stu) flag('students', vs('Số học viên', h.students, stu + (m.cancel ? ' (Cancel)' : '')), stu);
     if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', vs('Công', String(h.cong).replace('.', ','), String(c).replace('.', ',')), String(c).replace('.', ','));
     if (h.salary && h.salary !== m.salary) flag('salary', () => vs('Lương', mny(h.salary), mny(m.salary)), m.salary);
-    if (h.tps === 'unchecked') { bad.tps = 1; why.push(nm + ' đang Unchecked (HR chưa duyệt, sổ không cần sửa)'); }
+    if (h.tps === 'unchecked') { bad.tps = 1; why.push(nm + ' đang Unchecked (HR chưa duyệt)'); }
     out.push({ s: why.length ? 'diff' : 'ok', h, m, bad, alt, why });
   });
   pool.filter(r => !used.has(r.id) && r.date <= today()).forEach(m => out.push({
-    s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào cùng ngày, cùng giờ bắt đầu. Hỏi lại HR, hoặc sửa/xóa ca nếu nhập nhầm'],
+    s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào cùng ngày, cùng giờ bắt đầu'],
     h: { date: m.date, start: m.start, end: m.end, kind: kindOf(m), role: roleOf(m), lop: m.classCode || String(m.note || '').trim().split(/\r?\n/)[0] || ohOf(m), bu: m.bu, students: m.cancel ? 0 : Number(m.students) || 0, cong: Math.round(stOf(m.start, m.end) * 10) / 10, tps: '', book: m.check ? 'checked' : 'unchecked', salary: m.salary, salTxt: '' }
   }));
   return out.sort((a, b) => b.h.date.localeCompare(a.h.date) || (b.h.start || '').localeCompare(a.h.start || ''));
@@ -1664,7 +1664,7 @@ function vRecon() {
     + `<section class="card">`
     + '<div class="head"><h3>Đối soát lương</h3></div>'
     + (folded ? '' : rcGuide())
-    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu" placeholder="Dán bảng TPS hoặc mail HR vào đây (Ctrl+V)">${esc(hrText)}</textarea></label>`
+    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu" placeholder="Dán bảng TPS hoặc mail HR">${esc(hrText)}</textarea></label>`
     + (folded ? `<div class="rc-fold"><span>Đã đọc <b>${rcTps.length}</b> dòng từ ${rcNm()}</span><button type="button" class="btn sm" data-act="rcEdit">Xem/sửa văn bản</button><button type="button" class="btn sm" data-act="rcClear">Dán lại</button></div>` : '')
     + `<div class="rc-actions"><button type="button" class="btn lg" data-act="rcPaste">Dán từ clipboard</button><button type="button" class="btn primary lg" data-act="rcRun">So sánh &amp; check</button>${rcOkIds().length ? `<button type="button" class="btn lg" data-act="rcCheck">Check ${rcOkIds().length} ca khớp</button>` : ''}</div></section>`
     + '</div><div id="rcOut"></div></div>';
@@ -1948,11 +1948,11 @@ function renderCo() {
       + `<label class="co-fl"><span>Tư vấn (sale)</span><input type="text" class="co-tv" autocomplete="off" value="${esc(v.consultant)}" /></label>`
       + `<label class="co-fl"><span>ID checkout</span><div class="lnk-row"><input type="text" class="co-id" inputmode="numeric" autocomplete="off" value="${esc(id)}" /><a class="btn sm co-open" target="_blank" rel="noopener"${id ? ` href="${esc(coUrl(id))}"` : ' hidden'}>Mở ↗</a></div></label>`
       + `<div style="display:flex;gap:20px;padding:4px 0"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="co-lms" style="width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)"${v.lms ? ' checked' : ''} />LMS</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="co-done" style="width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)"${v.done ? ' checked' : ''} />Done</label></div>`
-      + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2" placeholder="Chỉ cho học viên này">${esc(v.note)}</textarea></label><button type="button" class="btn sm danger co-del" style="justify-self:end" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button>`
+      + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2">${esc(v.note)}</textarea></label><button type="button" class="btn sm danger co-del" style="justify-self:end" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button>`
       + `</div></div>`;
   }
   const lost = coVals.slice(n).filter(coFilled).length;
-  if (lost) h += `<p class="co-warn">${lost} HV đã nhập thông tin sẽ bị bỏ khi lưu. Tăng lại số HV, rồi dùng ✕ để xoá đúng người.</p>`;
+  if (lost) h += `<p class="co-warn">${lost} HV đã nhập thông tin sẽ bị bỏ khi lưu.</p>`;
   $('coList').innerHTML = h;
 }
 const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
@@ -2376,7 +2376,7 @@ function askConflict(mine, srv, i, n) {
       return `<tr><td>${label}</td><td${diff ? ' class="diff"' : ''}>${esc(sh(a))}</td><td${diff ? ' class="diff"' : ''}>${esc(sh(b))}</td></tr>`;
     }).join('');
     $('cfTitle').textContent = 'Ca bị sửa ở nơi khác' + (n > 1 ? ` (${i}/${n})` : '');
-    $('cfBody').innerHTML = `<p class="hint">${esc(fmtFull(mine.date))} · ${esc(mine.type)}${mine.bu ? ' · ' + esc(mine.bu) : ''}. ${srv ? 'Chọn bản muốn giữ, ô tô vàng là chỗ khác nhau.' : 'Ca này đã bị xóa ở nơi khác.'}</p>`
+    $('cfBody').innerHTML = `<p class="hint">${esc(fmtFull(mine.date))} · ${esc(mine.type)}${mine.bu ? ' · ' + esc(mine.bu) : ''}${srv ? '' : '. Ca này đã bị xóa ở nơi khác.'}</p>`
       + `<table class="cf-t"><thead><tr><th></th><th>Của tôi</th><th>${srv ? 'Bản mới' : 'Đã xóa'}</th></tr></thead><tbody>${body}</tbody></table>`;
     $('cfTheirs').textContent = srv ? 'Lấy bản mới' : 'Bỏ ca này';
     const done = v => { dlg.onclose = null; if (dlg.open) dlg.close(); resolve(v); };

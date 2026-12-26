@@ -224,11 +224,11 @@ const Fido = (() => {
   }
   const msg = e => {
     const n = e && e.name;
-    if (n === 'NotAllowedError') return 'Hộp thoại passkey bị đóng, hết thời gian chờ hoặc máy chưa cài đặt khóa. Thử lại và chọn Windows Hello / khóa USB / quét mã QR bằng điện thoại. Nếu dùng Windows Hello, hãy chắc chắn đã bật PIN hoặc vân tay trong Cài đặt Windows (NotAllowedError)';
-    if (n === 'AbortError') return 'Yêu cầu passkey bị hủy, hãy thử lại (AbortError)';
+    if (n === 'NotAllowedError') return 'Passkey bị đóng hoặc hết thời gian, hãy thử lại';
+    if (n === 'AbortError') return 'Đã hủy passkey, hãy thử lại';
     if (n === 'InvalidStateError') return 'Khóa này đã được đăng ký cho tài khoản';
-    if (n === 'SecurityError') return 'Tên miền không khớp với cấu hình passkey của máy chủ (RP ID). Hãy mở đúng địa chỉ chính thức của trang, không dùng IP hoặc tên miền phụ khác (SecurityError)';
-    if (n === 'NotSupportedError') return 'Thiết bị hoặc trình duyệt không hỗ trợ loại khóa mà máy chủ yêu cầu (NotSupportedError)';
+    if (n === 'SecurityError') return 'Sai tên miền, hãy mở đúng địa chỉ của trang';
+    if (n === 'NotSupportedError') return 'Thiết bị không hỗ trợ loại khóa này';
     if (n === 'TypeError') return 'Tùy chọn passkey từ máy chủ không hợp lệ: ' + ((e && e.message) || '') + ' (TypeError)';
     return (e && e.message) || 'Có lỗi xảy ra';
   };

@@ -97,7 +97,7 @@ function AdminInsights(A) {
     const head = body => { shell('Phát hiện bất thường', 'Quét ca trực và nhật ký đăng nhập theo các quy tắc cố định. Đây là gợi ý để kiểm tra, không tự sửa dữ liệu.', rangeBar('anom') + body, anom && anom.total ? '<button type="button" class="btn" data-iv="anomCsv">Xuất CSV</button>' : ''); Pk.init(pane); };
     if (!anom) return head(wait);
     const k = P.anom.kind, list = anom.items.filter(x => !k || x.kind === k);
-    head('<p class="hint">Đã quét ' + nf(anom.scanned.shifts) + ' ca và ' + nf(anom.scanned.visits) + ' lượt truy cập (gồm 60 ngày trước làm nền). Tìm thấy ' + nf(anom.total) + ' mục' + (anom.total > anom.items.length ? ', hiển thị ' + anom.items.length + ' mục đầu' : '') + '.</p>' +
+    head('<p class="hint">Đã quét ' + nf(anom.scanned.shifts) + ' ca và ' + nf(anom.scanned.visits) + ' lượt truy cập. Tìm thấy ' + nf(anom.total) + ' mục' + (anom.total > anom.items.length ? ', hiển thị ' + anom.items.length + ' mục đầu' : '') + '.</p>' +
       '<div class="adm-chips"><button type="button" class="chip' + (k ? '' : ' on') + '" data-iv="kind" data-k="">Tất cả · ' + anom.total + '</button>' +
       Object.keys(anom.counts).map(c => '<button type="button" class="chip' + (k === c ? ' on' : '') + '" data-iv="kind" data-k="' + c + '">' + esc(anom.kinds[c]) + ' · ' + anom.counts[c] + '</button>').join('') + '</div>' +
       '<div class="card"><div class="al-list">' + (list.length ? list.map(x => '<div class="al-it ' + x.level + '">' + ico('alert') + '<span class="fnd"><b>' + esc(x.user) + '</b> · ' + esc(fmtFull(x.date)) + ' · ' + esc(anom.kinds[x.kind]) + '<br />' + esc(x.msg) + '</span></div>').join('')

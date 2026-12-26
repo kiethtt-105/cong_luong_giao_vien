@@ -24,10 +24,10 @@ async function loadMfa() {
 
 function mfaCard() {
   if (!mfa) return `<div class="card"><div class="head"><h3>Bảo mật 2 lớp</h3><span class="rk">…</span></div><p class="hint" style="animation:blink 1.2s infinite">Đang kiểm tra…</p><button type="button" class="btn lg block" disabled>Quản lý bảo mật 2 lớp</button></div>`;
-  const row = (t, s, on) => `<div class="mfa-st"><div><b>${t}</b><span>${s}</span></div><em class="mfa-b ${on ? 'on' : ''}">${on ? 'Đã bật' : 'Chưa bật'}</em></div>`;
+  const row = (t, s, on) => `<div class="mfa-st"><div><b>${t}</b>${s ? `<span>${s}</span>` : ''}</div><em class="mfa-b ${on ? 'on' : ''}">${on ? 'Đã bật' : 'Chưa bật'}</em></div>`;
   return `<div class="card"><div class="head"><h3>Bảo mật 2 lớp</h3><span class="rk">${mfaOn() ? 'Đã bật' : 'Chưa bật'}</span></div>`
-    + row('Ứng dụng xác thực (TOTP)', 'Mã 6 số từ Google / Microsoft Authenticator', mfa.totp)
-    + row('Passkey / khóa bảo mật (FIDO2)', mfa.passkeys.length ? mfa.passkeys.length + ' khóa đã đăng ký' : 'Vân tay, khuôn mặt, khóa USB / NFC', mfa.passkeys.length > 0)
+    + row('Ứng dụng xác thực (TOTP)', '', mfa.totp)
+    + row('Passkey / khóa bảo mật (FIDO2)', mfa.passkeys.length ? mfa.passkeys.length + ' khóa đã đăng ký' : '', mfa.passkeys.length > 0)
     + `<button type="button" class="btn primary lg block" data-act="go" data-v="mfa">Quản lý bảo mật 2 lớp</button></div>`;
 }
 
@@ -47,7 +47,7 @@ function mfaTotpCard() {
   } else if (mfaSetup) {
     h += ``
       + `<div class="mfa-qr" id="mfaQr"></div>`
-      + `<p class="hint">Không quét được? Nhập khóa này thủ công:</p><div class="mfa-sec">${esc(mfaSetup.secret)}</div>`
+      + `<p class="hint">Khóa thủ công:</p><div class="mfa-sec">${esc(mfaSetup.secret)}</div>`
       + `<p class="hint"><a href="${esc(mfaSetup.uri)}">Mở bằng ứng dụng xác thực trên máy này</a></p>`
       + `<label class="f"><span>Mã 6 số</span><input type="text" id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" /></label>`
       + `<div class="mfa-act"><button type="button" class="btn" data-act="mfaTotpCancel">Hủy</button><button type="button" class="btn primary" data-act="mfaTotpOk">Xác nhận và bật</button></div>`;
@@ -58,7 +58,7 @@ function mfaTotpCard() {
 }
 
 function mfaKeyCard() {
-  let h = mfaHead('Passkey / khóa bảo mật (FIDO2)', mfa.passkeys.length ? mfa.passkeys.length + ' khóa' : Fido.ok() ? 'Khuyên dùng' : 'Không hỗ trợ', mfa.passkeys.length ? 'ok' : 'mut');
+  let h = mfaHead('Passkey / khóa bảo mật (FIDO2)', mfa.passkeys.length ? mfa.passkeys.length + ' khóa' : Fido.ok() ? 'Chưa bật' : 'Không hỗ trợ', mfa.passkeys.length ? 'ok' : 'mut');
   h += mfa.passkeys.map(k => `<div class="mfa-st"><div><b>${esc(k.name || 'Khóa bảo mật')}</b><span>Thêm ${mfaDate(k.createdAt)}${k.lastUsedAt ? ' · dùng ' + mfaDate(k.lastUsedAt) : ''}</span></div><button type="button" class="btn sm danger" data-act="mfaKeyDel" data-id="${esc(k.id)}">Xóa</button></div>`).join('');
   if (Fido.ok()) {
     h += `<label class="f"><span>${mfa.passkeys.length ? 'Thêm khóa khác' : 'Tên gợi nhớ'} (tùy chọn)</span><input type="text" id="mfaKeyName" maxlength="60" placeholder="VD: YubiKey, Điện thoại" /></label>`
@@ -70,7 +70,7 @@ function mfaKeyCard() {
 }
 
 function mfaRecCard() {
-  return mfaHead('Mã dự phòng', mfa.recovery ? 'Còn ' + mfa.recovery + ' mã' : 'Đã hết', mfa.recovery <= 2 ? 'warn' : 'mut') + `${mfa.recovery <= 2 ? '<p class="hint"><b>Nên tạo mã mới.</b></p>' : ''}<button type="button" class="btn block" data-act="mfaRecNew">Tạo mã dự phòng mới</button></div>`;
+  return mfaHead('Mã dự phòng', mfa.recovery ? 'Còn ' + mfa.recovery + ' mã' : 'Đã hết', mfa.recovery <= 2 ? 'warn' : 'mut') + `<button type="button" class="btn block" data-act="mfaRecNew">Tạo mã dự phòng mới</button></div>`;
 }
 
 function vMfa() {
