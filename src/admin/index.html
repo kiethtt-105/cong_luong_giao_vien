@@ -107,6 +107,8 @@
     .set-sec>h3{display:none}
     .ql-row{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,2fr) 72px 96px 76px 68px;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}
     .ql-row>.switch,.ql-row>.btn{height:44px;justify-content:center}
+    .ql-emo{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+    .ql-emo .chip{cursor:pointer}
     @media(max-width:899px){.ql-row{grid-template-columns:repeat(3,minmax(0,1fr))}.ql-row>:nth-child(2){grid-column:span 2}.ql-row>:nth-child(3){grid-column:span 2}}
     .set-save{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;padding:10px 12px;border:1px solid var(--mut);border-radius:14px;background:var(--card);color:var(--ink)}
     .set-save[hidden]{display:none}
@@ -897,6 +899,8 @@
   let setSec = 'acc', catTab = 'ranks';
   // Buộc trang giáo viên trên cùng trình duyệt tải lại ngay, không chờ hết 5 phút dùng bản lưu
   const freshApp = () => { try { Object.keys(localStorage).filter(k => k.startsWith('gv_pulled:')).forEach(k => localStorage.removeItem(k)); } catch {} };
+  let emoCtl = null;
+  const emoStop = () => { if (emoCtl) emoCtl.abort(); emoCtl = new AbortController(); return emoCtl.signal; };
   async function quickLinks() {
     const box = $('qlBox'); if (!box) return;
     const inp = (k, label, v) => '<label class="f"><span>' + label + '</span><input data-q="' + k + '" value="' + esc(v) + '" /></label>';
@@ -931,6 +935,20 @@
         } finally { b.disabled = false; }
       });
     };
+    const EMOJI = '📅 🗓️ 📝 📋 📊 💰 💵 🧾 📚 🎓 🏫 🧑‍🏫 💻 🤖 🔗 📁 📄 ✅ ⏰ 🔔 💬 📣 📧 ☎️ 📍 ⭐ ❓ 🛠️'.split(' ');
+    const closeEmo = () => box.querySelectorAll('.ql-emo').forEach(x => x.remove());
+    box.onfocusin = e => {
+      if (e.target.closest('.ql-emo')) return;
+      closeEmo();
+      if (e.target.dataset.q !== 'icon') return;
+      e.target.closest('.ql-row').insertAdjacentHTML('beforeend', '<div class="ql-emo">' + EMOJI.map(x => '<button type="button" class="chip" data-emo="' + x + '">' + x + '</button>').join('') + '<button type="button" class="chip" data-emo="">Bỏ emoji</button></div>');
+    };
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') closeEmo(); }, { signal: emoStop() });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-emo]'); if (!b) return;
+      b.closest('.ql-row').querySelector('[data-q="icon"]').value = b.dataset.emo;
+      closeEmo();
+    }, { signal: emoCtl.signal });
     box.onchange = e => {
       const t = e.target, el = t.closest('.ql-row');
       if (t.dataset.q !== 'active' || !el.dataset.id) return;
