@@ -1387,11 +1387,25 @@ html.is-busy::after{opacity:1;transition-delay:.12s;animation:busybar 1s linear 
 
 .tps-tbl .info-c{width:44px;padding-left:0;padding-right:0;text-align:center}
 .tps-tbl .info-c .eye-b{display:inline-grid;place-items:center}
-.info-dl{display:grid;gap:0;margin:0}
-.info-dl>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
-.info-dl>div:last-child{border-bottom:0}
-.info-dl dt{font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--mut)}
-.info-dl dd{margin:0;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
+.qv{display:grid;gap:10px}
+.qv h3{font-size:calc(17px*var(--fs,1))}
+.qv h4{display:flex;justify-content:space-between;gap:8px;font-size:calc(14px*var(--fs,1))}
+.qv h4 small,.qv-top,.qv-facts span,.qv-hv span{color:var(--mut);font-size:calc(12px*var(--fs,1))}
+.qv-top,.qv-sal{display:flex;align-items:center;gap:8px}
+.qv-st,.qv-hv em{margin-left:auto;flex:none;padding:3px 10px;border-radius:99px;background:var(--seg);color:var(--mut);font-style:normal;font-weight:700;font-size:calc(12px*var(--fs,1))}
+.qv-st.ok,.qv-hv em.ok{color:#15803d}
+.qv-sal strong{font-size:calc(28px*var(--fs,1));font-variant-numeric:tabular-nums}
+.qv-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.qv-facts>div,.qv-hv li,.qv-note{padding:9px 12px;border-radius:12px;background:var(--off);overflow-wrap:anywhere}
+.qv-facts span,.qv-facts b,.qv-hv b,.qv-hv span{display:block}
+.qv-hv{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.qv-hv li{display:flex;align-items:center;gap:8px}
+.qv-hv li>div{min-width:0}
+.qv-note{white-space:pre-line}
+.qv-act{display:flex;flex-wrap:wrap;gap:8px}
+.qv-act .btn{flex:1 1 120px;text-align:center;text-decoration:none}
+.mk-att{display:flex;align-items:center;gap:8px;padding:4px 0;font-weight:700;cursor:pointer}
+.co-row label.mk-att input{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)}
 .info-co{display:grid;gap:4px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--off);font-size:calc(13px*var(--fs,1))}
 @media(max-width:700px){
   .tps-tbl td.info-c{position:absolute;top:10px;right:46px;width:auto}

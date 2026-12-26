@@ -36,6 +36,9 @@ const params = new URLSearchParams(location.search);
 // Lớp và thẻ đang mở nằm trên URL nên F5 không mất
 let want = norm(params.get('code')), wantId = params.get('id') || '', kind = '';
 if (params.get('tab') === 'buoi') tab = 'buoi';
+const lf = { month: '', bu: '', att: false };
+const filtering = () => !!(lf.month || lf.bu || lf.att);
+const passes = r => (!lf.month || r.date.startsWith(lf.month)) && (!lf.bu || r.bu === lf.bu) && (!lf.att || missAtt(r));
 let chosen = false; // false: chưa tự chọn lớp nào, app chọn theo ca gần nhất
 // Khoảng cách từ bây giờ tới ca, ca đang diễn ra tính là 0
 const gap = r => {
@@ -133,8 +136,14 @@ const fixedShifts = c => rows.filter(r => isClass(r) && norm(codeOf(r)) === norm
   .sort((a, b) => a.date.localeCompare(b.date) || String(a.start).localeCompare(String(b.start)));
 const countOf = r => Math.min(MAX_STUDENTS, Math.max(0, Number(r.students) || 0));
 const sidOf = (r, i) => r.id + ':' + i;
-const studentsOf = c => !isFixed(c) ? c.students : fixedShifts(c).flatMap(r =>
+const fromShiftList = list => list.flatMap(r =>
   Array.from({ length: countOf(r) }, (_, i) => ({ id: sidOf(r, i), name: ((r.checkouts || [])[i] || {}).candidate || 'HV ' + (i + 1) })));
+const isMkClass = c => { const t = list_(typesOf(c.code)); return !!t.length && t.every(isMk); };
+const mkShifts = c => fixedShifts(c).filter(r => isMk(r.type));
+// Lớp chỉ có ca Makeup: học viên lấy từ ca; học viên đã nhập tay trước đó vẫn giữ
+const studentsOf = (c, day) => isFixed(c) ? fromShiftList(fixedShifts(c))
+  : isMkClass(c) ? [...fromShiftList(mkShifts(c).filter(r => !day || r.date === day)), ...c.students.filter(s => s.name)]
+  : c.students;
 
 // Gõ xong một lúc mới đẩy ca lên máy chủ; không vẽ lại cả trang để khỏi mất con trỏ
 const waiting = new Map(); // id → ca đang sửa dở
@@ -163,14 +172,18 @@ const coList = r => Array.from({ length: Math.max(countOf(r), (r.checkouts || []
 // Lớp thường: ô Link LMS + ID của buổi đang chọn (tab Buổi học) hoặc buổi gần bây giờ nhất (tab Học viên)
 const lmsSection = (c, day) => {
   const all = fixedShifts(c).sort((a, b) => gap(a) - gap(b));
-  const list = day ? all.filter(r => r.date === day) : all.slice(0, 1);
+  const list = day ? all.filter(r => r.date === day) : all.filter(r => !isMk(r.type)).slice(0, 1);
   return list.map(r => `<section><div class="bar"><b>${h([THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/'), [r.start, r.end].filter(Boolean).join('–'), r.type].filter(Boolean).join(' · '))}</b></div>${lmsHtml(r)}</section>`).join('');
 };
 function onCo(e) {
   const el = e.target, row = el.closest('.co-row'), r = row && (waiting.get(row.dataset.row) || findRow(row.dataset.row)), k = el.dataset.co;
   if (!r || !k) return;
   const i = Number(row.dataset.i), all = coList(r), v = all[i];
-  if (el.type === 'checkbox') {
+  if (k === 'att') {
+    v.att = el.checked;
+    all[i] = v;
+    el.closest('section').querySelector('.mk-n').textContent = mkCount({ ...r, checkouts: all });
+  } else if (el.type === 'checkbox') {
     if (k === 'done' && el.checked && !coId(v.link)) { el.checked = false; toast('Nhập ID checkout trước khi tick Done'); return; }
     v[k] = el.checked;
     if (el.checked) { const other = k === 'done' ? 'lms' : 'done'; v[other] = false; row.querySelector('[data-co="' + other + '"]').checked = false; }
@@ -210,7 +223,7 @@ function addCo(r) {
 function delCo(r, i) {
   const all = coList(r), v = all[i], n = countOf(r);
   if (n <= 1 && ruleOf(r.type).needStudents) return toast('Ca ' + r.type + ' cần ít nhất 1 học viên');
-  if (!confirm('Xoá HV ' + (i + 1) + (v.candidate ? ' (' + v.candidate + ')' : '') + ' khỏi ca ' + r.date.split('-').reverse().join('/') + '? Lương ca sẽ được tính lại.')) return;
+  if (!confirm('Xoá HV ' + (i + 1) + (v.candidate ? ' (' + v.candidate + ')' : '') + ' khỏi ca ' + r.date.split('-').reverse().join('/') + '?')) return;
   all.splice(i, 1);
   // Sao đi theo vị trí HV nên dồn lên cùng danh sách
   cur.sessions.forEach(s => {
@@ -255,10 +268,27 @@ const lmsHtml = r => {
     <label class="co-fl"><span>ID</span><div class="lnk-row"><input type="text" data-lk="id" autocomplete="off" spellcheck="false" placeholder="Tự lấy từ link, hoặc nhập tay" value="${h(lmsId(u))}">${btn('copyId', 'Chép')}</div></label></div>`;
 };
 
+const noHit = '<section>Không có buổi khớp bộ lọc.</section>';
+const mkCount = r => coList(r).slice(0, countOf(r)).filter(v => v.att).length + '/' + countOf(r) + ' có mặt';
+function mkHtml() {
+  const rs = mkShifts(cur), shown = rs.filter(passes);
+  if (rs.length && !shown.length) return noHit;
+  mkSuggest();
+  return shown.map(r => {
+    const cards = coList(r).slice(0, countOf(r)).map((v, i) => `<div class="co-row" data-row="${h(r.id)}" data-i="${i}"><b class="co-n">HV ${i + 1}</b><div class="co-f">${mkFields(v)}${btn('delCo', '✕ Xoá HV này', `data-row="${h(r.id)}" data-i="${i}" style="justify-self:end"`)}</div></div>`).join('');
+    const when = THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/');
+    return `<section><div class="bar"><b style="margin-right:auto">${h([when, [r.start, r.end].filter(Boolean).join('–'), r.bu, 'Makeup'].filter(Boolean).join(' · '))}</b><span class="mk-n">${mkCount(r)}</span></div>
+      ${lmsHtml(r)}<div class="bar">${btn('mkAll', 'Có mặt tất cả', `data-row="${h(r.id)}"`)}${btn('mkCopy', 'Chép điểm danh', `data-row="${h(r.id)}"`)}</div>
+      <div class="co-list">${cards}</div><div class="bar">${btn('addCo', '+ Thêm học viên', `data-row="${h(r.id)}"`)}</div></section>`;
+  }).join('');
+}
+
 function fixedHtml() {
   const txt = (k, label, val, ph = '') => `<label class="co-fl"><span>${label}</span><input type="text" data-co="${k}" autocomplete="off" placeholder="${ph}" value="${h(val)}"></label>`;
   const box = (k, label, on) => `<label class="ck"><input type="checkbox" data-co="${k}"${on ? ' checked' : ''}>${label}</label>`;
-  return fixedShifts(cur).map(r => {
+  const shown = fixedShifts(cur).filter(passes);
+  if (filtering() && !shown.length) return noHit;
+  return shown.map(r => {
     const all = coList(r);
     const cards = all.slice(0, countOf(r)).map((v, i) => {
       const id = coId(v.link);
@@ -291,15 +321,16 @@ const field = (k, ph) => `<input data-f="${k}" placeholder="${ph}" value="${h(cu
 // Ô chọn lớp: gõ thẳng vào ô để lọc danh sách bên dưới
 const fold = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9 ]/g, '');
 const nameOf = c => c ? c.code || 'Lớp mới' : '';
-const picker = shown => `<div class="cb"><input type="text" data-find role="combobox" aria-expanded="false" aria-label="Chọn lớp" placeholder="Gõ mã lớp để tìm…" autocomplete="off" spellcheck="false" value="${h(nameOf(cur))}">
+const words = c => [...c.students.map(s => s.name), ...fixedShifts(c).flatMap(r => coList(r).flatMap(v => [v.candidate, v.stuClass]))].filter(Boolean).join(' ');
+const picker = shown => `<div class="cb"><input type="text" data-find role="combobox" aria-expanded="false" aria-label="Chọn lớp" placeholder="Tìm mã lớp, tên học viên…" autocomplete="off" spellcheck="false" value="${h(nameOf(cur))}">
   <div class="dd" role="listbox" hidden>${shown.map(c => {
     const t = list_(typesOf(c.code))[0];
-    return `<button type="button" role="option" class="dd-o${c === cur ? ' on' : ''}" data-lp="choose" data-id="${h(c.id)}"${t ? ` style="border-left:6px solid ${colorOf(t)}"` : ''}>${h(nameOf(c))}</button>`;
+    return `<button type="button" role="option" class="dd-o${c === cur ? ' on' : ''}" data-lp="choose" data-id="${h(c.id)}" data-q="${h(words(c))}"${t ? ` style="border-left:6px solid ${colorOf(t)}"` : ''}>${h(nameOf(c))}</button>`;
   }).join('')}<p class="cb-none" hidden>Không tìm thấy</p></div></div>`;
 const options = cb => [...cb.querySelectorAll('.dd-o:not([hidden])')];
 function filter(cb, query) {
   const words = fold(query).split(' ').filter(Boolean);
-  cb.querySelectorAll('.dd-o').forEach(b => { const t = fold(b.textContent); b.hidden = !words.every(w => t.includes(w)); });
+  cb.querySelectorAll('.dd-o').forEach(b => { const t = fold(b.textContent + ' ' + b.dataset.q); b.hidden = !words.every(w => t.includes(w)); });
   cb.querySelector('.cb-none').hidden = !!options(cb).length;
 }
 function openList(cb, open) {
@@ -350,6 +381,14 @@ async function load() {
   if (box && box.isConnected && document.body.dataset.page === 'lop') draw();
 }
 
+const matches = c => (!kind || typesOf(c.code).split(', ').includes(kind)) && (!filtering() || fixedShifts(c).some(passes));
+// Đổi bộ lọc: lớp đang mở không khớp thì chuyển sang lớp khớp đầu tiên
+function refilter() {
+  date = want = wantId = '';
+  if (!(cur && matches(cur))) cur = list.find(matches) || cur;
+  draw();
+}
+
 function draw() {
   if (!list) {
     box.innerHTML = `<div class="lp">${error ? `<section>Không tải được: ${h(error)}</section><div class="bar">${btn('retry', 'Thử lại')}</div>` : '<section>Đang tải…</section>'}</div>`;
@@ -373,27 +412,33 @@ function draw() {
   const sorted = [...list].sort((a, b) => !!day(b) - !!day(a) || day(b).localeCompare(day(a)) || key(a).localeCompare(key(b), 'vi', { numeric: true }));
   const kinds = [...new Set(list.flatMap(c => typesOf(c.code).split(', ')).filter(Boolean))].sort();
   if (!kinds.includes(kind)) kind = '';
-  const shown = sorted.filter(c => c === cur || !kind || typesOf(c.code).split(', ').includes(kind));
+  const shown = sorted.filter(c => c === cur || matches(c));
+  const all = list.flatMap(fixedShifts);
+  const sel = (k, label, values, show = v => v) => `<select data-flt="${k}" aria-label="${label}">${opt('', label, !lf[k])}${values.map(v => opt(v, show(v), lf[k] === v)).join('')}</select>`;
   const opt = (v, label, on, type) => `<option value="${h(v)}"${on ? ' selected' : ''}${type ? ` data-color="${colorOf(type)}"` : ''}>${h(label)}</option>`;
   let x = `<div class="bar"><h1></h1><span class="state">${h(state)}</span></div><div class="bar">
     <select class="kind" data-kind aria-label="Lọc theo loại ca">${opt('', 'Tất cả loại', !kind)}${kinds.map(k => opt(k, k, k === kind, k)).join('')}</select>
-    ${picker(shown)}${btn('new', '+ Thêm lớp')}</div>`;
+    ${picker(shown)}${btn('new', '+ Thêm lớp')}</div><div class="bar">
+    ${sel('month', 'Mọi tháng', [...new Set(all.map(r => r.date.slice(0, 7)))].sort().reverse(), v => 'Tháng ' + v.slice(5) + '/' + v.slice(0, 4))}
+    ${sel('bu', 'Mọi cơ sở', [...new Set(all.map(r => r.bu).filter(Boolean))].sort())}
+    ${btn('att', 'Chưa điểm danh', `aria-pressed="${lf.att}"`, lf.att)}${filtering() || kind ? btn('noflt', 'Xoá lọc') : ''}</div>`;
   if (!cur) x += '<section>Chưa có lớp nào.</section>';
   else {
     if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
       <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
-    if (tab === 'hv' && !isFixed(cur)) x += lmsSection(cur);
+    if (tab === 'hv' && !isFixed(cur)) x += isMkClass(cur) ? mkHtml() : lmsSection(cur);
     if (tab === 'hv' && isFixed(cur)) x += fixedHtml();
     else if (tab === 'hv') {
-      x += `<section>${cur.students.map((s, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${h(s.id)}" placeholder="Tên học viên" value="${h(s.name)}"><span>⭐ ${total(s.id)}</span>${btn('delSt', '✕', `data-id="${h(s.id)}"`)}</div>`).join('')}${btn('addSt', '+ Thêm học viên')}</section>`;
+      if (!isMkClass(cur) || cur.students.length) x += `<section>${cur.students.map((s, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${h(s.id)}" placeholder="Tên học viên" value="${h(s.name)}"><span>⭐ ${total(s.id)}</span>${btn('delSt', '✕', `data-id="${h(s.id)}"`)}</div>`).join('')}${isMkClass(cur) ? '' : btn('addSt', '+ Thêm học viên')}</section>`;
+      if (!isMkClass(cur)) x += mkHtml();
     } else {
       const days = daysOf(cur);
       if (!days.includes(date)) date = [...days].sort((a, b) => Math.abs(new Date(a) - new Date(today())) - Math.abs(new Date(b) - new Date(today())))[0];
       const s = session(date) || { stars: {} };
       x += `<section><div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}" title="${h(typesOf(cur.code, d))}" style="border-bottom:4px solid ${list_(typesOf(cur.code, d))[0] ? colorOf(list_(typesOf(cur.code, d))[0]) : 'transparent'}"`, d === date)).join('')}</div></section>`;
       x += lmsSection(cur, date);
-      x += studentsOf(cur).map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
+      x += studentsOf(cur, date).map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
   const at = document.activeElement, typing = at && box.contains(at) && 'find' in at.dataset ? at.value : null;
@@ -432,7 +477,9 @@ function onClick(e) {
   if (!b) return;
   const a = b.dataset.lp, id = b.dataset.id;
   chosen = true;
-  if (a === 'new') { want = wantId = kind = ''; }
+  if (a === 'att') { lf.att = !lf.att; return refilter(); }
+  if (a === 'noflt') { Object.assign(lf, { month: '', bu: '', att: false }); kind = ''; return refilter(); }
+  if (a === 'new') { want = wantId = kind = ''; Object.assign(lf, { month: '', bu: '', att: false }); }
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
   else if (a === 'tab') tab = id;
@@ -443,6 +490,13 @@ function onClick(e) {
   else if (a === 'addCo' || a === 'delCo') {
     const r = waiting.get(b.dataset.row) || findRow(b.dataset.row);
     if (r) a === 'addCo' ? addCo(r) : delCo(r, Number(b.dataset.i));
+  }
+  else if (a === 'mkAll' || a === 'mkCopy') {
+    const r = waiting.get(b.dataset.row) || findRow(b.dataset.row);
+    if (!r) return;
+    if (a === 'mkCopy') return mkCopy(r);
+    r.checkouts = coList(r).map((v, i) => (i < countOf(r) ? { ...v, att: true } : v));
+    touchShift(r);
   }
   else if (a === 'copyId') {
     const v = b.parentElement.querySelector('input').value.trim();
@@ -480,6 +534,7 @@ function onInput(e) {
   chosen = true;
   if (d.co) return onCo(e);
   if (d.lk) return onLms(e);
+  if (d.flt) { lf[d.flt] = e.target.value; return refilter(); }
   if ('kind' in d) {
     kind = e.target.value; date = want = wantId = '';
     const has = c => typesOf(c.code).split(', ').includes(kind);
