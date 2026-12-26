@@ -4,48 +4,72 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hẹn giờ · BCC</title>
-<meta name="theme-color" content="#07110b">
+<meta name="theme-color" content="#eef5f8">
 <link rel="icon" href="/favicon.ico">
 <style>
 @font-face{font-family:Lexend;src:url(/fonts/lexend-latin-wght-normal.woff2) format('woff2');font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:Lexend;src:url(/fonts/lexend-vietnamese-wght-normal.woff2) format('woff2');font-weight:100 900;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01B0,U+0300-0309,U+0323,U+1EA0-1EF9,U+20AB}
 *{box-sizing:border-box;margin:0}
-:root{--c:#39ff6a;--bg:radial-gradient(circle at 50% 35%,#123a1f,#07110b 70%)}
-[data-th=cyber]{--c:#5ce8ff;--bg:linear-gradient(160deg,#1b0b3a,#07182e 55%,#3a0b35)}
-[data-th=sunset]{--c:#ffd166;--bg:linear-gradient(180deg,#2b1055,#9d2f5f 60%,#e8703a)}
-[data-th=board]{--c:#f6f3e7;--bg:radial-gradient(circle at 40% 30%,#2f5d4a,#173328 75%)}
-[data-th=red]{--c:#ff6b6b;--bg:radial-gradient(circle at 50% 40%,#3d0d12,#0d0405 70%)}
-body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--c);font-family:Lexend,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
-button,a,input{font:inherit;font-size:16px;color:var(--c);background:#0006;border:1px solid transparent;border-radius:14px;padding:11px 18px;text-decoration:none;cursor:pointer}
-button:hover,a:hover,button:focus-visible{border-color:var(--c)}
-button.on{background:var(--c);color:#06120a;font-weight:600}
-nav{display:flex;justify-content:space-between;width:100%}
-.row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;width:min(1200px,100%);padding:20px 0}
-#time{font-size:clamp(56px,17vw,230px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 28px color-mix(in srgb,var(--c) 45%,transparent)}
-.bar{width:100%;height:18px;border:2px solid var(--c);border-radius:99px;padding:2px}
-.bar i{display:block;height:100%;width:0;background:var(--c);border-radius:99px}
-#mins{width:130px;text-align:center}
-body.done #time{animation:blink .8s steps(2) infinite}
+:root{--bg:linear-gradient(180deg,#dcf0f6,#eef5f8 45%);--ink:#101418;--mut:#5b6872;--card:#fff;--line:#d5e2e8;--c:#0f6d8a;--on:#fff}
+[data-th=dark]{--bg:#10161a;--ink:#f1f6f8;--mut:#9fb0b9;--card:#1a2328;--line:#2d3b42;--c:#7fd8ea;--on:#06222a}
+[data-th=matrix]{--bg:#07110b;--ink:#39ff6a;--mut:#2fbf55;--card:#0f2115;--line:#1f4a2c;--c:#39ff6a;--on:#06120a}
+[data-th=sunset]{--bg:linear-gradient(180deg,#2b1055,#9d2f5f 60%,#e8703a);--ink:#fff;--mut:#ffe3c4;--card:#0004;--line:#fff3;--c:#ffd166;--on:#2b1055}
+[data-th=board]{--bg:radial-gradient(circle at 40% 30%,#2f5d4a,#173328 75%);--ink:#f6f3e7;--mut:#c9d8c9;--card:#0003;--line:#fff3;--c:#f6f3e7;--on:#173328}
+body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--ink);font-family:Lexend,system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+button,a,input,select{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;text-decoration:none;cursor:pointer}
+button:hover,a:hover{border-color:var(--c)}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+#go{background:var(--c);border-color:var(--c);color:var(--on);font-weight:600;min-width:150px}
+nav{display:flex;justify-content:space-between;gap:8px;width:100%}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;width:min(1100px,100%);padding:16px 0}
+#time{font-size:clamp(52px,17vw,220px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.bar{width:100%;height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--c)}
+#mins{width:120px;text-align:center}
+footer{display:flex;flex-direction:column-reverse;align-items:center;gap:10px}
+#opts{color:var(--mut)}
+#panel{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 18px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;font-size:14px}
+#panel label{display:flex;align-items:center;gap:8px;color:var(--mut)}
+option{color:#101418;background:#fff}
+body.done #time{color:#d92d3a;animation:blink .8s steps(2) infinite}
 @keyframes blink{50%{opacity:.15}}
 @media(prefers-reduced-motion:reduce){body.done #time{animation:none}}
-.full nav,.full .row{display:none}
+[hidden]{display:none!important}
+.full nav,.full main>.row,.full footer{display:none}
+/* Cửa sổ nổi */
+.mini{padding:8px}
+.mini nav{display:none}
+.mini main{gap:8px;padding:0}
+.mini #time{font-size:min(19vw,34vh)}
+.mini button,.mini input,.mini select{font-size:12px;padding:5px 9px;border-radius:9px}
+.mini .row{gap:4px}
+.mini #go{min-width:0}
+.mini .bar{height:6px}
+.mini footer{gap:4px}
+.mini #panel{padding:6px;gap:6px;font-size:12px}
 </style>
 </head>
 <body>
-<nav><a href="/quick.html">Quay lại (Esc)</a><button type="button" id="fs">Toàn màn hình (F)</button></nav>
+<nav><a href="/quick.html">Quay lại (Esc)</a><span class="row"><button type="button" id="pop">Cửa sổ nổi (P)</button><button type="button" id="fs">Toàn màn hình (F)</button></span></nav>
 <main>
   <div class="row" id="add"></div>
   <div id="time" role="timer">00:00:00</div>
   <div class="bar" aria-hidden="true"><i id="bar"></i></div>
   <div class="row">
-    <button type="button" id="go">Bắt đầu (Space)</button>
-    <button type="button" id="reset">Xóa (R)</button>
+    <button type="button" id="go">Bắt đầu</button>
+    <button type="button" id="reset">Xóa</button>
     <input type="number" id="mins" min="1" max="600" inputmode="numeric" placeholder="Số phút" aria-label="Đặt số phút rồi nhấn Enter">
   </div>
-  <div class="row" id="themes" aria-label="Giao diện"></div>
-  <div class="row" id="sounds" aria-label="Tiếng chuông"></div>
 </main>
+<footer>
+  <button type="button" id="opts" aria-expanded="false" aria-controls="panel">Tùy chỉnh</button>
+  <div id="panel" hidden>
+    <label>Giao diện <select id="themes"></select></label>
+    <label>Chuông <select id="sounds"></select></label>
+    <button type="button" id="test">Nghe thử</button>
+  </div>
+</footer>
 <script>
 const $ = id => document.getElementById(id);
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -53,7 +77,7 @@ const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 if (!get('gv_uid')) location.replace('/login.html');
 
 const ADD = [[30, '+30s'], [60, '+1m'], [300, '+5m'], [600, '+10m'], [900, '+15m'], [1800, '+30m'], [3600, '+1h']];
-const THEMES = [['matrix', 'Matrix'], ['cyber', 'Cyber'], ['sunset', 'Hoàng hôn'], ['board', 'Bảng phấn'], ['red', 'Báo động']];
+const THEMES = [['light', 'Sáng'], ['dark', 'Tối'], ['matrix', 'Matrix'], ['sunset', 'Hoàng hôn'], ['board', 'Bảng phấn']];
 // Mỗi tiếng chuông: danh sách [tần số, lúc bắt đầu, độ dài]
 const SOUNDS = {
   'Chuông': [[880, 0, .5], [660, .4, .8]],
@@ -82,13 +106,17 @@ function draw() {
   const ms = left(), s = Math.ceil(ms / 1000), p = n => String(n).padStart(2, '0');
   if (st.end && !ms) {
     st.end = 0; st.left = 0;
-    if (!st.rang) { st.rang = true; ring(); }
+    // Đang mở cả trang lẫn cửa sổ nổi: nơi nào ghi trước thì nơi đó reo
+    let done = false;
+    try { done = JSON.parse(get('gv_timer')).rang; } catch {}
+    if (!st.rang && !done) ring();
+    st.rang = true;
     save();
   }
   const text = p(Math.floor(s / 3600)) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
   $('time').textContent = text;
   $('bar').style.width = (st.total ? ms / st.total * 100 : 0) + '%';
-  $('go').textContent = (st.end ? 'Tạm dừng' : st.left && st.left < st.total ? 'Tiếp tục' : 'Bắt đầu') + ' (Space)';
+  $('go').textContent = st.end ? 'Tạm dừng' : st.left && st.left < st.total ? 'Tiếp tục' : 'Bắt đầu';
   document.body.classList.toggle('done', st.rang);
   document.title = (s ? text : 'Hẹn giờ') + ' · BCC';
 }
@@ -109,20 +137,42 @@ function toggle() {
   st.rang = false; save(); draw();
 }
 
-function chips(box, list, current, pick) {
-  $(box).innerHTML = list.map(([k, l]) => '<button type="button" data-k="' + k + '"' + (k === current ? ' class="on"' : '') + '>' + l + '</button>').join('');
-  $(box).onclick = e => {
-    const b = e.target.closest('[data-k]'); if (!b) return;
-    [...$(box).children].forEach(x => x.classList.toggle('on', x === b));
-    pick(b.dataset.k);
-  };
+function select(id, list, current, pick) {
+  $(id).innerHTML = list.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join('');
+  $(id).value = current;
+  $(id).onchange = () => { pick($(id).value); $(id).blur(); };
 }
-const theme = k => { document.documentElement.dataset.th = k; set('gv_timer_th', k); };
-theme(THEMES.some(x => x[0] === get('gv_timer_th')) ? get('gv_timer_th') : 'matrix');
-chips('themes', THEMES, document.documentElement.dataset.th, theme);
-chips('sounds', Object.keys(SOUNDS).map(k => [k, k]), sound, k => { sound = k; set('gv_timer_snd', k); ring(); });
+const theme = k => { document.documentElement.dataset.th = k; set('gv_timer_look', k); };
+theme(THEMES.some(x => x[0] === get('gv_timer_look')) ? get('gv_timer_look') : 'light');
+select('themes', THEMES, document.documentElement.dataset.th, theme);
+select('sounds', Object.keys(SOUNDS).map(k => [k, k]), sound, k => { sound = k; set('gv_timer_snd', k); });
+$('test').onclick = ring;
+$('opts').onclick = () => { $('panel').hidden = !$('panel').hidden; $('opts').setAttribute('aria-expanded', String(!$('panel').hidden)); };
 $('add').innerHTML = ADD.map(([sec, l]) => '<button type="button" data-s="' + sec + '">' + l + '</button>').join('');
 $('add').onclick = e => { const b = e.target.closest('[data-s]'); if (b) add(Number(b.dataset.s)); };
+// Cửa sổ nổi: luôn nằm trên nếu trình duyệt hỗ trợ, không thì mở cửa sổ nhỏ
+const mini = new URLSearchParams(location.search).has('mini');
+document.body.classList.toggle('mini', mini);
+const URL_MINI = '/countdown.html?mini';
+const popup = () => window.open(URL_MINI, 'gv_timer', 'popup,width=440,height=300');
+async function float() {
+  if (mini) return;
+  if (!window.documentPictureInPicture) return popup();
+  try {
+    const w = await documentPictureInPicture.requestWindow({ width: 440, height: 300 });
+    w.document.body.style.margin = '0';
+    const f = w.document.createElement('iframe');
+    f.src = URL_MINI; f.allow = 'autoplay'; f.style.cssText = 'border:0;width:100vw;height:100vh';
+    w.document.body.append(f);
+  } catch { popup(); }
+}
+$('pop').onclick = float;
+// Đồng bộ giữa trang chính và cửa sổ nổi
+window.addEventListener('storage', e => {
+  if (e.key === 'gv_timer') { try { st = JSON.parse(e.newValue) || st; } catch {} draw(); }
+  else if (e.key === 'gv_timer_look' && e.newValue) { document.documentElement.dataset.th = e.newValue; $('themes').value = e.newValue; }
+  else if (e.key === 'gv_timer_snd' && SOUNDS[e.newValue]) { sound = e.newValue; $('sounds').value = sound; }
+});
 $('go').onclick = toggle;
 $('reset').onclick = reset;
 $('mins').onkeydown = e => {
@@ -135,13 +185,14 @@ const full = () => (document.fullscreenElement ? document.exitFullscreen() : doc
 $('fs').onclick = full;
 document.addEventListener('fullscreenchange', () => document.body.classList.toggle('full', !!document.fullscreenElement));
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); toggle(); }
+  if (k === 'p') float();
+  else if (k === ' ') { e.preventDefault(); toggle(); }
   else if (k === 'r') reset();
   else if (k === 'f') full();
   else if (ADD[k - 1]) add(ADD[k - 1][0]);
-  else if (k === 'escape' && !document.fullscreenElement) location.href = '/quick.html';
+  else if (k === 'escape' && !mini && !document.fullscreenElement) location.href = '/quick.html';
 });
 draw();
 setInterval(draw, 200);
