@@ -930,6 +930,28 @@ function fillList() {
   el.innerHTML = list.length ? listHtml(list) : (up.length ? '<div class="empty"><b>Chưa có ca đã diễn ra</b></div>' : emptyHtml());
 }
 
+// Bấm ô Hẹn giờ là bật cửa sổ nổi luôn. Trình duyệt không hỗ trợ thì mở cửa sổ nhỏ.
+function openSmall() {
+  const w = window.open('/countdown.html?mini', 'gv_timer', 'popup,width=440,height=320,left=' + Math.max(0, screen.availWidth - 470) + ',top=80');
+  if (w) w.focus(); else location.href = 'countdown.html'; // bị chặn thì mở cả trang
+}
+async function openTimer() {
+  if (!window.documentPictureInPicture) return openSmall();
+  try {
+    const w = await documentPictureInPicture.requestWindow({ width: 440, height: 300 });
+    w.document.body.style.margin = '0';
+    const f = w.document.createElement('iframe');
+    f.src = location.origin + '/countdown.html?mini'; f.allow = 'autoplay'; f.style.cssText = 'border:0;width:100vw;height:100vh';
+    w.document.body.append(f);
+  } catch { openSmall(); }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.ql-tile[href="countdown.html"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  openTimer();
+});
+
 function vQuick() {
   const tile = (icon, label, url, ext) => `<a class="ql-tile" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="ql-ic" aria-hidden="true">${esc(icon || label.trim().charAt(0).toUpperCase())}</span><b>${esc(label)}</b></a>`;
   const items = LINKS.map(x => ({ ...x, url: safeUrl(x.url) })).filter(x => x.url && x.label);
