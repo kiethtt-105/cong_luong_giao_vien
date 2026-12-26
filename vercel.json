@@ -14,7 +14,8 @@
     { "source": "/recon.html",    "destination": "/app/recon.html" },
     { "source": "/login.html",    "destination": "/app/login.html" },
     { "source": "/settings.html", "destination": "/app/settings.html" },
-    { "source": "/stats.html",    "destination": "/app/stats.html" }
+    { "source": "/stats.html",    "destination": "/app/stats.html" },
+    { "source": "/lop.html",      "destination": "/app/lop.html" }
   ],
   "functions": {
     "api/*.js": {

@@ -929,8 +929,7 @@ function fillList() {
 
 function linksCard() {
   const items = LINKS.map(x => ({ ...x, url: safeUrl(x.url) })).filter(x => x.url && x.label);
-  if (!items.length) return '';
-  return `<section class="card"><div class="head"><h3>Chức năng nhanh</h3></div><div style="display:flex;flex-wrap:wrap;gap:8px">${items.map(x => `<a class="btn sm" style="text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.label)}</a>`).join('')}</div></section>`;
+  return `<section class="card"><div class="head"><h3>Chức năng nhanh</h3></div><div style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn sm" style="text-decoration:none" href="lop.html">📚 Lớp của tôi</a>${items.map(x => `<a class="btn sm" style="text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.label)}</a>`).join('')}</div></section>`;
 }
 
 function typeCard(list) {

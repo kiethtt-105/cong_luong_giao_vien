@@ -34,6 +34,19 @@ const ACTIONS = {
     return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, links: cat.links, cfg: prof.config, rows, uid };
   },
   catalog: () => db.catalog(true),
+  // Lớp của tôi: mọi truy vấn đều lọc theo user_id của phiên đăng nhập
+  classList: async (b, uid) => (await db.sbq('GET', 'teacher_classes?select=data&user_id=eq.' + q(uid) + '&order=updated_at.desc')).map(x => x.data),
+  classSave: async (b, uid) => {
+    const c = b.cls;
+    if (!c || !/^[a-z0-9]{1,40}$/.test(c.id) || !Array.isArray(c.students) || !Array.isArray(c.sessions)) throw bad('Dữ liệu lớp không hợp lệ');
+    if (JSON.stringify(c).length > 500000) throw bad('Dữ liệu lớp quá lớn');
+    await db.sbq('POST', 'teacher_classes?on_conflict=user_id,id', { body: { user_id: uid, id: c.id, data: c, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
+    return { saved: true };
+  },
+  classDelete: async (b, uid) => {
+    await db.sbq('DELETE', 'teacher_classes?user_id=eq.' + q(uid) + '&id=eq.' + q(str(b.id, 40)), { prefer: 'return=minimal' });
+    return { deleted: true };
+  },
   // Ca nhập tay (chưa có trong bảng shift): thêm vào catalog_shifts rồi trả lại danh sách shift mới
   shiftAdd: async (b, uid) => {
     const r = await db.catalogShiftAdd(str(b.start, 5), str(b.end, 5));

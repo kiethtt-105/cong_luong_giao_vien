@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lớp của tôi</title>
+<script>try{if(!localStorage.getItem("gv_uid"))location.replace("login.html")}catch(e){}</script>
+<script src="/shared/ui.js"></script>
+<link rel="stylesheet" href="/shared/app.css">
+<style>
+.lp{max-width:900px;margin:auto;padding:16px 16px 48px;color:var(--ink)}
+.lp .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.lp h1{margin:0 auto 0 0;font-size:24px}
+.lp section,.st-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.lp input,.lp select,.lp textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1}
+.lp textarea{width:100%;box-sizing:border-box}
+.lp .on{background:var(--pri);color:var(--on-pri)}
+#board{position:fixed;inset:0;z-index:99;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
+#board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+#board .st-card{text-align:center}
+#board b{display:block;font-size:28px}
+#board strong{display:block;font-size:44px;margin:8px 0}
+</style>
+</head>
+<body>
+<main class="lp">
+<div class="bar"><h1>Lớp của tôi</h1><span id="state"></span><a class="btn sm" href="index.html">Về Tổng quan</a></div>
+<div id="out">Đang tải…</div>
+</main>
+<div id="board" hidden></div>
+<div id="toast" role="status"></div>
+<script src="/shared/core.js"></script>
+<script>
+(() => {
+const el = id => document.getElementById(id);
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const TYPES = { LOP: 'Lớp học', OH: 'OH', TRIAL: 'Trial' };
+let list = [], cur = null, tab = 'hv', date = today(), shifts = [], timer = 0, chain = Promise.resolve(), pending = 0;
+const dirty = new Set();
+
+function save(c) {
+  dirty.add(c); el('state').textContent = 'Chưa lưu…';
+  clearTimeout(timer); timer = setTimeout(flush, 800);
+}
+function flush() {
+  const items = [...dirty]; dirty.clear();
+  items.forEach(c => {
+    pending++;
+    chain = chain.then(() => Api.classSave(c))
+      .then(() => { el('state').textContent = 'Đã lưu'; })
+      .catch(e => { dirty.add(c); el('state').textContent = 'Lưu lỗi: ' + e.message; })
+      .finally(() => pending--);
+  });
+}
+addEventListener('beforeunload', e => { if (dirty.size || pending) { flush(); e.preventDefault(); e.returnValue = ''; } });
+
+const session = d => cur.sessions.find(s => s.date === d);
+function sessionFor(d) {
+  let s = session(d);
+  if (!s) { s = { date: d, note: '', notes: {}, stars: {} }; cur.sessions.push(s); }
+  return s;
+}
+const total = id => cur.sessions.reduce((n, s) => n + (s.stars[id] || 0), 0);
+const btn = (act, label, extra = '', on = false) => `<button type="button" class="btn sm${on ? ' on' : ''}" data-a="${act}" ${extra}>${label}</button>`;
+const field = (k, ph) => `<input data-f="${k}" placeholder="${ph}" value="${h(cur[k])}">`;
+
+function render() {
+  let x = `<div class="bar">${list.map(c => btn('pick', h(c.code || 'Lớp mới'), `data-id="${h(c.id)}"`, c === cur)).join('')}${btn('new', '+ Thêm lớp')}</div>`;
+  if (!cur) { el('out').innerHTML = x + '<section>Chưa có lớp nào. Bấm “+ Thêm lớp” để bắt đầu.</section>'; return; }
+  x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
+    <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao (chiếu cho lớp)')}${btn('delClass', 'Xoá lớp')}</div></section>`;
+  if (tab === 'hv') {
+    x += `<section>${cur.students.map((s, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${s.id}" data-k="name" placeholder="Tên học viên" value="${h(s.name)}">
+      <select data-s="${s.id}" data-k="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${s.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      <span>⭐ ${total(s.id)}</span>${btn('delSt', '✕', `data-id="${s.id}"`)}</div>`).join('')}${btn('addSt', '+ Thêm học viên')}</section>`;
+  } else {
+    const s = session(date) || { note: '', notes: {}, stars: {} };
+    const days = [...new Set([...cur.sessions.map(v => v.date), ...shifts.filter(r => cur.code && String(r.classCode).trim().toLowerCase() === cur.code.trim().toLowerCase()).map(r => r.date)])].sort().reverse().slice(0, 12);
+    x += `<section><div class="bar"><input type="date" id="date" value="${date}"></div>
+      <div class="bar">${days.map(d => btn('day', d.split('-').reverse().join('/'), `data-id="${d}"`, d === date)).join('')}</div>
+      <textarea data-note="" rows="3" placeholder="Ghi chú chung của buổi">${h(s.note)}</textarea></section>`;
+    x += cur.students.map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${v.id}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${v.id}"`)}</div>
+      <textarea data-note="${v.id}" rows="2" placeholder="Ghi chú riêng">${h(s.notes[v.id])}</textarea></section>`).join('') || '<section>Thêm học viên ở tab “Học viên” trước.</section>';
+  }
+  el('out').innerHTML = x;
+}
+// Màn hình chiếu: chỉ hiện tên và số sao
+function board() {
+  const rank = [...cur.students].sort((a, b) => total(b.id) - total(a.id));
+  el('board').innerHTML = `<p><b>${h(cur.code)}</b>${btn('close', 'Đóng')}</p><div class="grid">${rank.map((s, i) => `<div class="st-card">
+    <b>${['🥇 ', '🥈 ', '🥉 '][i] && total(s.id) ? ['🥇 ', '🥈 ', '🥉 '][i] : ''}${h(s.name)}</b><strong>⭐ ${total(s.id)}</strong>${btn('minus', '−', `data-id="${s.id}"`)} ${btn('plus', '+', `data-id="${s.id}"`)}</div>`).join('')}</div>`;
+  el('board').hidden = false;
+}
+
+addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id, onBoard = !el('board').hidden;
+  if (a === 'new') { cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); tab = 'hv'; save(cur); }
+  else if (a === 'pick') cur = list.find(c => c.id === id);
+  else if (a === 'tab') tab = id;
+  else if (a === 'day') date = id;
+  else if (a === 'board') return board();
+  else if (a === 'close') el('board').hidden = true;
+  else if (a === 'addSt') { cur.students.push({ id: uid(), name: '', type: 'LOP' }); save(cur); }
+  else if (a === 'delSt') {
+    const s = cur.students.find(v => v.id === id);
+    if (!confirm('Xoá học viên ' + (s.name || '') + '?')) return;
+    cur.students = cur.students.filter(v => v !== s); save(cur);
+  } else if (a === 'plus' || a === 'minus') {
+    // Bảng chiếu cộng sao cho buổi hôm nay
+    const s = sessionFor(onBoard ? today() : date);
+    const n = (s.stars[id] || 0) + (a === 'plus' ? 1 : -1);
+    if (total(id) + (a === 'plus' ? 1 : -1) < 0) return;
+    s.stars[id] = n; save(cur);
+    if (onBoard) board();
+  } else if (a === 'delClass') {
+    if (!confirm('Xoá lớp ' + (cur.code || '') + ' cùng toàn bộ học viên, ghi chú và sao?')) return;
+    const gone = cur;
+    dirty.delete(gone);
+    chain = chain.then(() => Api.classDelete(gone.id)).then(() => { list = list.filter(c => c !== gone); cur = list[0] || null; render(); })
+      .catch(err => { el('state').textContent = 'Xoá lỗi: ' + err.message; });
+    return;
+  }
+  render();
+});
+addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'date') { if (t.value) { date = t.value; render(); } return; }
+  if (!cur) return;
+  if (d.f) cur[d.f] = t.value;
+  else if (d.s) cur.students.find(v => v.id === d.s)[d.k] = t.value;
+  else if (d.note !== undefined) { const s = sessionFor(date); if (d.note) s.notes[d.note] = t.value; else s.note = t.value; }
+  else return;
+  save(cur);
+});
+
+Api.onExpired(() => location.replace('login.html'));
+(async () => {
+  try {
+    list = await Api.classList();
+    cur = list[0] || null;
+    render();
+    const d = await Api.bootstrap(new Date().getFullYear()).catch(() => null);
+    shifts = (d && d.rows) || [];
+  } catch (e) { el('out').textContent = 'Không tải được: ' + e.message + ' (đã chạy lop.sql chưa?)'; }
+})();
+})();
+</script>
+</body>
+</html>
