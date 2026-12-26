@@ -100,6 +100,7 @@
     .tbl td.act{display:flex;gap:6px;flex-wrap:wrap;white-space:normal}
     [data-ct] .scroll-x{max-height:60vh;max-height:60dvh;overflow:auto}
     [data-ct] .tbl thead th{position:sticky;top:0;z-index:1;background:var(--card)}
+    .set-sec[hidden],[data-ct][hidden],#verHost[hidden]{display:none!important}
     .adm-jump{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
     .set-sec{scroll-margin-top:80px;margin-bottom:12px}
     .set-sec>h3{margin:0 0 10px;font-size:calc(17px*var(--fs,1));font-weight:800}
@@ -890,6 +891,7 @@
     });
   });
 
+  let setSec = 'acc', catTab = 'ranks';
   function drawSettings() {
     if (tab !== 'settings' || !data) return;
     const D = {
@@ -920,10 +922,16 @@
       ['sys', 'Hệ thống', card('Giới hạn kỹ thuật', grid(['MAX_BATCH']))]
     ];
     pane.innerHTML = intro('Cài đặt hệ thống', 'Áp dụng cho toàn bộ người dùng, có hiệu lực sau tối đa khoảng 30 giây.')
-      + '<div class="adm-jump" aria-label="Nhóm cài đặt">' + SECS.map(x => '<button type="button" class="btn sm" data-sec="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>'
+      + '<div class="adm-chips adm-jump" aria-label="Nhóm cài đặt">' + SECS.map(x => '<button type="button" class="chip" data-sec="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>'
       + SECS.map(x => '<section class="set-sec" id="set-' + x[0] + '"><h3>' + x[1] + '</h3><div>' + x[2] + '</div></section>').join('')
       + '<div class="set-save" hidden><span id="setCount" role="status"></span><button type="button" class="btn" id="setUndo">Bỏ thay đổi</button><button type="button" class="btn primary" id="setSave">Lưu cài đặt</button></div>';
-    pane.querySelectorAll('[data-sec]').forEach(x => { x.onclick = () => $('set-' + x.dataset.sec).scrollIntoView({ behavior: 'smooth' }); });
+    const pick = id => {
+      setSec = id;
+      SECS.forEach(x => { $('set-' + x[0]).hidden = x[0] !== id; });
+      pane.querySelectorAll('[data-sec]').forEach(x => x.classList.toggle('on', x.dataset.sec === id));
+    };
+    pane.querySelectorAll('[data-sec]').forEach(x => { x.onclick = () => pick(x.dataset.sec); });
+    pick(setSec);
     const fields = [...pane.querySelectorAll('[data-k],[data-b],[data-mo]')];
     const count = () => {
       const n = fields.filter(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue).length;
@@ -948,7 +956,7 @@
         if (!/^\d+$/.test(v) || Number(v) < 1) { if (!bad) bad = i; i.classList.add('bad'); }
         values[i.dataset.k] = String(Number(v));
       });
-      if (bad) { bad.focus(); return toast('"' + bad.parentElement.querySelector('span').textContent + '" phải là số nguyên từ 1 trở lên'); }
+      if (bad) { pick(bad.closest('.set-sec').id.slice(4)); bad.focus(); return toast('"' + bad.parentElement.querySelector('span').textContent + '" phải là số nguyên từ 1 trở lên'); }
       await api('settingsSave', { values }); await loadUsers(); drawSettings(); toast('Đã lưu cài đặt');
     });
   }
@@ -998,9 +1006,19 @@
       '<p class="hint">Thứ tự dòng là thứ tự hiển thị. Lưu sẽ thay toàn bộ bảng này; dòng để trống bị bỏ qua.</p></div>';
   function drawCatalog() {
     if (tab !== 'catalog' || !cat) return;
-    pane.innerHTML = intro('Danh mục', 'Dữ liệu tham chiếu của ứng dụng: bậc lương, cơ sở, ca và quy tắc từng loại trực. Mỗi bảng được lưu riêng.') + Object.keys(NAMES).map(cardHtml).join('') + '<div id="verHost"></div>';
+    pane.innerHTML = intro('Danh mục', 'Dữ liệu tham chiếu của ứng dụng: bậc lương, cơ sở, ca và quy tắc từng loại trực. Mỗi bảng được lưu riêng.')
+      + '<div class="adm-chips adm-jump" aria-label="Bảng danh mục">' + Object.keys(NAMES).concat('ver').map(k => '<button type="button" class="chip" data-tabct="' + k + '">' + (NAMES[k] || 'Đơn giá theo ngày') + '</button>').join('') + '</div>'
+      + Object.keys(NAMES).map(cardHtml).join('') + '<div id="verHost"></div>';
     rankFilter(pane.querySelector('[data-ct="ranks"]'));
     Ins.versions();
+    const pick = id => {
+      catTab = id;
+      pane.querySelectorAll('[data-ct]').forEach(c => { c.hidden = c.dataset.ct !== id; });
+      $('verHost').hidden = id !== 'ver';
+      pane.querySelectorAll('[data-tabct]').forEach(x => x.classList.toggle('on', x.dataset.tabct === id));
+    };
+    pane.querySelectorAll('[data-tabct]').forEach(x => { x.onclick = () => pick(x.dataset.tabct); });
+    pick(catTab);
   }
   pane.addEventListener('click', e => {
     if (tab !== 'catalog') return;
