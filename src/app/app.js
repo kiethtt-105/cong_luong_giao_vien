@@ -945,6 +945,14 @@ async function openTimer() {
     w.document.body.append(f);
   } catch { openSmall(); }
 }
+// Ghi nhật ký mỗi lần mở một ô trong Chức năng nhanh
+document.addEventListener('click', e => {
+  const t = e.target.closest('a.ql-tile b');
+  const a = t ? t.parentElement : e.target.closest('a.ql-tile');
+  if (!a) return;
+  fetch('/api/data', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'linkClick', uid: UID, label: a.querySelector('b').textContent }) }).catch(() => {});
+}, true);
+
 document.addEventListener('click', e => {
   const a = e.target.closest('a.ql-tile[href="countdown.html"]');
   // Điện thoại không có cửa sổ nổi: mở thẳng cả trang hẹn giờ
@@ -2210,6 +2218,7 @@ function openForm(id = null, preset = null, isDup = false) {
   renderQuick();
   setType(r.type);
   renderCo();
+  formClean($('dlg'));
   if (!$('dlg').open) $('dlg').showModal();
   $('dlg').querySelector('.sh-body').scrollTop = 0;
 }

@@ -1,4 +1,4 @@
-const { str, HttpError, session, sessions, limiter, regLimiter, route, readBody, cfg, settingsReady, hashPassword, logVisit, missing, db } = require('./_lib');
+const { str, HttpError, session, sessions, limiter, regLimiter, route, readBody, cfg, settingsReady, hashPassword, logVisit, missing, db, userLog } = require('./_lib');
 const M = require('./_mfa');
 const Mail = require('./_mail');
 const crypto = require('crypto');
@@ -182,6 +182,7 @@ const ACTIONS = {
     // đổi mật khẩu thì đăng xuất các thiết bị khác (bỏ qua nếu chưa chạy migrate)
     await sessions.revokeAll(uid, req.session.sid).catch(e => console.error('[revoke]', e.detail || e.message));
     await Mail.notify(req, uid, 'password_changed');
+    await userLog(req, uid, 'u_password', '');
     return true;
   }),
 
@@ -253,6 +254,7 @@ const ACTIONS = {
     await db.sbq('DELETE', 'email_codes?user_id=eq.' + q(uid) + '&purpose=in.(register,email)', { prefer: 'return=minimal' });
     if (prev.email_verified_at && prev.email && prev.email !== row.email) await Mail.notify(req, uid, 'email_changed', { to: prev.email, newEmail: row.email });
     else if (!prev.email_verified_at) await Mail.welcomeOnce(req, uid);
+    await userLog(req, uid, 'u_email', maskMail(row.email));
     return { email: maskMail(row.email) };
   }),
 
@@ -291,10 +293,14 @@ const ACTIONS = {
       if (missing(e)) throw new HttpError(503, 'NEED_MIGRATION', 'Cơ sở dữ liệu chưa được nâng cấp (thiếu cột mail_off), hãy báo quản trị viên');
       throw e;
     }
+    await userLog(req, req.session.uid, 'u_mailPrefs', '', { off });
     return { off };
   }),
 
   logout: route(['POST'], async (req, res) => {
+    // Lấy mã người dùng trước khi hủy phiên; phiên đã hết hạn thì bỏ qua
+    const who = await session.require(req).catch(() => null);
+    if (who) await userLog(req, who.uid, 'u_logout', '');
     await session.end(req, res);
     return true;
   }, { auth: false }),
@@ -309,12 +315,14 @@ const ACTIONS = {
     if (sid === req.session.sid) throw new HttpError(400, 'BAD_REQUEST', 'Dùng nút Đăng xuất để thoát thiết bị này');
     const done = await sessions.revokeOne(req.session.uid, sid);
     if (done) await Mail.notify(req, req.session.uid, 'sessions_revoked', { scope: 'Một thiết bị vừa bị đăng xuất khỏi tài khoản' });
+    if (done) await userLog(req, req.session.uid, 'u_revoke', 'một thiết bị');
     return { done };
   }),
 
   revokeOthers: route(['POST'], async req => {
     const r = await sessions.revokeAll(req.session.uid, req.session.sid);
     await Mail.notify(req, req.session.uid, 'sessions_revoked', { scope: 'Tất cả thiết bị khác vừa bị đăng xuất khỏi tài khoản' });
+    await userLog(req, req.session.uid, 'u_revoke', 'các thiết bị khác');
     return r;
   }),
 
@@ -322,6 +330,7 @@ const ACTIONS = {
     await sessions.revokeAll(req.session.uid);
     await Mail.notify(req, req.session.uid, 'sessions_revoked', { scope: 'Mọi thiết bị vừa bị đăng xuất khỏi tài khoản' });
     await session.end(req, res);
+    await userLog(req, req.session.uid, 'u_revoke', 'mọi thiết bị');
     return true;
   })
 };

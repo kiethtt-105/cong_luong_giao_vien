@@ -1,8 +1,29 @@
 const { route, readBody, HttpError, parseYear, cleanRows, cleanIds, cleanConfig, touchSeen, db } = require('./_lib');
 const Mail = require('./_mail');
-const { str, bad, q } = require('./_lib');
+const { str, bad, q, userLog } = require('./_lib');
 
 const statBox = new Map();
+
+// Thêm, sửa, xóa mềm, khôi phục ca đã có trigger ghi vào shift_log. Ở đây ghi phần còn lại.
+const LOGGED = {
+  classSave: b => b.cls.name || b.cls.id,
+  classDelete: b => b.id,
+  saveProfile: () => '',
+  feedbackSend: b => b.kind,
+  purge: b => (b.ids || []).length + ' ca',
+  emptyTrash: () => 'thùng rác',
+  linkClick: b => str(b.label, 60)
+};
+// Lớp tự lưu liên tục khi đang gõ: mỗi lớp chỉ ghi một dòng trong 10 phút
+const classSeen = new Map();
+const skipLog = (b, uid) => {
+  if (b.action !== 'classSave') return false;
+  const k = uid + '|' + b.cls.id, at = classSeen.get(k) || 0;
+  if (Date.now() - at < 600000) return true;
+  if (classSeen.size > 500) classSeen.clear();
+  classSeen.set(k, Date.now());
+  return false;
+};
 
 async function assertActive(uid) {
   const h = statBox.get(uid);
@@ -53,6 +74,7 @@ const ACTIONS = {
     if (r.added) await db.sbq('POST', 'admin_log', { body: { actor: uid, action: 'shiftAdd', target: r.shift, detail: {} }, prefer: 'return=minimal' }).catch(() => {});
     return { shift: r.shift, added: r.added, shifts: (await db.catalog(true)).shifts };
   },
+  linkClick: () => true,
   list: (b, uid) => db.sbList(uid, parseYear(b.year)),
   save: async (b, uid) => {
     const rows = cleanRows(b.rows);
@@ -105,5 +127,7 @@ module.exports = route(['POST'], async req => {
   assertSameUser(b, uid);
   await assertActive(uid);
   await touchSeen(uid);
-  return fn(b, uid, req);
+  const out = await fn(b, uid, req);
+  if (Object.hasOwn(LOGGED, b.action) && !skipLog(b, uid)) await userLog(req, uid, 'u_' + b.action, LOGGED[b.action](b));
+  return out;
 });

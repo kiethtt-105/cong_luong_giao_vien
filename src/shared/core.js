@@ -906,6 +906,48 @@ const PAGE = { home: 'index.html', cal: 'cal.html', profile: 'profile.html', rec
 const navTo = url => { try { sessionStorage.setItem('gv_nav', '1'); } catch {} location.href = url; };
 const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };
 
+// Form đang sửa dở: hỏi lại trước khi đóng bằng nút X, Hủy, phím Esc hoặc bấm ra ngoài
+(function () {
+  const FORMS = ['dlg', 'rowDlg', 'shDlg'], CLOSERS = '#fClose, #rowX, #shX, #shNo';
+  const snaps = new WeakMap();
+  const read = d => JSON.stringify([
+    [...d.querySelectorAll('input, select, textarea')].map(i => (i.type === 'checkbox' || i.type === 'radio' ? i.checked : i.value)),
+    [...d.querySelectorAll('.on, [aria-pressed="true"]')].map(x => x.textContent)
+  ]);
+  const formOf = t => { const d = t && t.closest && t.closest('dialog'); return d && d.open && FORMS.includes(d.id) ? d : null; };
+  const changed = d => snaps.has(d) && snaps.get(d) !== read(d);
+  // Chụp giá trị ngay trước thao tác đầu tiên trong form
+  const remember = e => { const d = formOf(e.target); if (d && !snaps.has(d)) snaps.set(d, read(d)); };
+  window.addEventListener('pointerdown', remember, true);
+  window.addEventListener('keydown', remember, true);
+  window.addEventListener('close', e => { if (e.target.tagName === 'DIALOG') snaps.delete(e.target); }, true);
+  window.formClean = d => snaps.delete(d);
+
+  function confirmDiscard(d) {
+    const c = document.createElement('dialog');
+    c.className = 'sheet small';
+    c.innerHTML = '<div class="sh-head"><h2>Chưa lưu</h2></div><div class="sh-body"><p>Bạn đã sửa nhưng chưa bấm Lưu. Đóng và bỏ thay đổi?</p></div><div class="sh-foot end"><button type="button" class="btn" autofocus>Sửa tiếp</button><button type="button" class="btn danger">Bỏ thay đổi</button></div>';
+    const [stay, drop] = c.querySelectorAll('button');
+    stay.onclick = () => c.close();
+    drop.onclick = () => { c.close(); snaps.delete(d); d.close(); };
+    c.addEventListener('close', () => c.remove());
+    document.body.appendChild(c);
+    c.showModal();
+  }
+  const stop = (e, d) => { e.preventDefault(); e.stopImmediatePropagation(); confirmDiscard(d); };
+  let down = null;
+  window.addEventListener('pointerdown', e => { down = e.target; }, true);
+  window.addEventListener('click', e => {
+    const d = formOf(e.target);
+    if (d && changed(d) && ((e.target === d && down === d) || e.target.closest(CLOSERS))) stop(e, d);
+  }, true);
+  window.addEventListener('keydown', e => { const d = e.key === 'Escape' && formOf(e.target); if (d && changed(d)) stop(e, d); }, true);
+  window.addEventListener('cancel', e => { const d = formOf(e.target); if (d && changed(d)) stop(e, d); }, true);
+  window.addEventListener('beforeunload', e => {
+    if (FORMS.some(id => { const d = document.getElementById(id); return d && d.open && changed(d); })) { e.preventDefault(); e.returnValue = ''; }
+  });
+})();
+
 let bdDown = null;
 document.addEventListener('pointerdown', e => { bdDown = e.target; }, true);
 document.addEventListener('click', e => {

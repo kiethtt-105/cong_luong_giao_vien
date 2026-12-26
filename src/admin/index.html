@@ -374,7 +374,7 @@
     catalog_shifts: ['Danh mục: ca', 'Danh sách ca và khung giờ để chọn khi thêm ca.'],
     quick_links: ['Thẻ chức năng nhanh', 'Các nút liên kết trong mục Chức năng nhanh của giáo viên.'],
     app_settings: ['Cài đặt hệ thống', 'Giá trị cấu hình (mở đăng ký, thời gian phiên, giới hạn đăng nhập...).'],
-    admin_log: ['Nhật ký quản trị', 'Ghi lại mỗi thao tác của admin: khóa/mở khóa, đổi quyền, xóa tài khoản, sửa dữ liệu.'],
+    admin_log: ['Nhật ký thao tác', 'Ghi lại thao tác của admin và giáo viên: khóa/mở khóa, đổi quyền, sửa dữ liệu, đổi mật khẩu, mở liên kết.'],
     shift_log: ['Lịch sử ca', 'Giáo viên thêm, sửa, check, xóa, khôi phục ca. Database tự ghi.'],
     visit_log: ['Nhật ký truy cập', 'Ghi lại các lượt đăng nhập và truy cập vào ứng dụng.']
   };
@@ -423,6 +423,19 @@
   };
   const OPN = { lock: 'khóa', unlock: 'mở khóa', clearFails: 'xóa lần sai', logout: 'đăng xuất thiết bị' };
   const ADM_VERB = {
+    u_classSave: t => 'lưu lớp ' + t,
+    u_classDelete: t => 'xóa lớp ' + t,
+    u_saveProfile: () => 'lưu hồ sơ / cài đặt cá nhân',
+    u_feedbackSend: () => 'gửi phản hồi',
+    u_purge: t => 'xóa vĩnh viễn ' + t,
+    u_emptyTrash: () => 'dọn sạch thùng rác',
+    u_linkClick: t => 'mở liên kết “' + t + '”',
+    u_password: () => 'đổi mật khẩu',
+    u_email: t => 'xác thực email ' + t,
+    u_mailPrefs: () => 'đổi loại email nhận',
+    u_revoke: t => 'đăng xuất ' + t,
+    u_logout: () => 'đăng xuất',
+    u_mfa: t => ({ totpConfirm: 'bật xác thực 2 lớp', totpOff: 'tắt xác thực 2 lớp', passkeyAdd: 'thêm passkey', passkeyRemove: 'gỡ passkey', recoveryNew: 'tạo mã dự phòng mới' })[t] || 'đổi bảo mật 2 lớp',
     userSet: (t, d) => d.role ? (d.role === 'admin' ? 'cấp quyền admin cho ' : 'hạ quyền admin của ') + t : d.status ? (d.status === 'DISABLED' ? 'khóa tài khoản ' : 'mở khóa tài khoản ') + t : 'đổi trạng thái hoặc quyền của ' + t,
     userReset: t => 'đặt lại mật khẩu của ' + t,
     userUnlock: t => 'xóa số lần nhập sai của ' + t,
@@ -501,7 +514,7 @@
       + '<section class="card" id="payCard"><div class="head"><h3>Lương tháng này</h3><button type="button" class="btn sm" data-hv="report">Xem báo cáo đầy đủ</button></div><div id="payBox" class="hint">Đang tải…</div></section>'
       + '<div class="adm-grid"><section class="card"><div class="head"><h3>Cần chú ý</h3></div><div class="al-list">'
       + pr.map(p => '<div class="al-it ' + p[0] + '">' + ico(p[1]) + '<span>' + esc(p[2]) + '</span>' + (p[3] ? '<button type="button" class="btn sm" data-go="' + p[3] + '">Xem</button>' : '') + '</div>').join('') + '</div></section>'
-      + '<section class="card"><div class="head"><h3>Thao tác quản trị gần đây</h3><button type="button" class="btn sm" data-go="log">Mở nhật ký</button></div><div id="feedA" class="hint">Đang tải…</div></section>'
+      + '<section class="card"><div class="head"><h3>Thao tác gần đây</h3><button type="button" class="btn sm" data-go="log">Mở nhật ký</button></div><div id="feedA" class="hint">Đang tải…</div></section>'
       + '<section class="card"><div class="head"><h3>Lượt truy cập gần đây</h3><button type="button" class="btn sm" data-go="log">Mở nhật ký</button></div><div id="feedV" class="hint">Đang tải…</div></section></div>';
     const fill = async (id, name, empty) => {
       const r = await recentLog(name);
@@ -932,6 +945,7 @@
           await api('dbSave', Object.assign({ table: 'quick_links', values: v }, id ? { key: { id: Number(id) } } : {}));
           freshApp();
           if (!id) { await quickLinks(); return toast('Đã thêm'); }
+          el.querySelectorAll('[data-q]').forEach(i => { i.defaultValue = i.value; });
           toast('Đã lưu');
         } finally { b.disabled = false; }
       });
@@ -970,7 +984,7 @@
       MAX_BATCH: ['Số ca tối đa mỗi lần lưu', 'Giới hạn gửi lên cùng lúc để tránh quá tải.'],
       TRASH_DAYS: ['Số ngày giữ thùng rác (ca)', 'Ca đã xóa được giữ bấy nhiêu ngày trước khi bị dọn.'],
       ACCOUNT_TRASH_DAYS: ['Số ngày giữ tài khoản đã xóa', 'Tài khoản trong thùng rác tự xóa vĩnh viễn sau bấy nhiêu ngày.'],
-      LOG_DAYS: ['Số ngày giữ nhật ký', 'Nhật ký quản trị và nhật ký truy cập cũ hơn sẽ bị dọn.']
+      LOG_DAYS: ['Số ngày giữ nhật ký', 'Nhật ký thao tác và nhật ký truy cập cũ hơn sẽ bị dọn.']
     };
     const val = k => (data.settings[k] != null && data.settings[k] !== '' ? data.settings[k] : String(data.effective[k]));
     const on = k => String(val(k)).toUpperCase() !== 'FALSE';
@@ -1147,7 +1161,7 @@
 
   let dbMeta = [], T = null, cur = null, logName = 'admin_log', rawLog = false;
   const St = { page: 0, size: 50, q: '', order: '', dir: 'desc', rows: [], total: 0, sel: new Set(), days: '', f: {} };
-  const ACTS = [['userSet', 'Khóa / đổi quyền'], ['userReset', 'Đặt lại mật khẩu'], ['userUnlock', 'Xóa lần sai'], ['userMfaOff', 'Tắt 2 lớp'], ['recShow', 'Xem mã dự phòng'], ['recIssue', 'Cấp mã dự phòng'], ['userDelete', 'Xóa tài khoản'], ['shiftOp', 'Thao tác ca'], ['purgeTrash', 'Dọn thùng rác'], ['settingsSave', 'Lưu cài đặt'], ['catalogSave', 'Lưu danh mục'], ['dbSave', 'Sửa / thêm dòng DB'], ['dbDelete', 'Xóa dòng DB'], ['userBulk', 'Thao tác hàng loạt'], ['userRestore', 'Khôi phục tài khoản'], ['userPurge', 'Xóa vĩnh viễn tài khoản'], ['sweepNow', 'Dọn dẹp'], ['userLogout', 'Đăng xuất thiết bị'], ['versionSave', 'Lưu đơn giá theo ngày'], ['versionDelete', 'Xóa đơn giá theo ngày'], ['backupCreate', 'Tạo sao lưu'], ['backupRestore', 'Khôi phục sao lưu'], ['userCreate', 'Tạo tài khoản'], ['userRename', 'Đổi mã giáo viên'], ['userSessionRevoke', 'Thu hồi thiết bị'], ['shiftSave', 'Sửa ca']];
+  const ACTS = [['u_linkClick', 'GV: mở liên kết'], ['u_saveProfile', 'GV: lưu hồ sơ'], ['u_classSave', 'GV: lưu lớp'], ['u_classDelete', 'GV: xóa lớp'], ['u_purge', 'GV: xóa vĩnh viễn ca'], ['u_password', 'GV: đổi mật khẩu'], ['u_mfa', 'GV: bảo mật 2 lớp'], ['u_revoke', 'GV: đăng xuất thiết bị'], ['u_logout', 'GV: đăng xuất'], ['userSet', 'Khóa / đổi quyền'], ['userReset', 'Đặt lại mật khẩu'], ['userUnlock', 'Xóa lần sai'], ['userMfaOff', 'Tắt 2 lớp'], ['recShow', 'Xem mã dự phòng'], ['recIssue', 'Cấp mã dự phòng'], ['userDelete', 'Xóa tài khoản'], ['shiftOp', 'Thao tác ca'], ['purgeTrash', 'Dọn thùng rác'], ['settingsSave', 'Lưu cài đặt'], ['catalogSave', 'Lưu danh mục'], ['dbSave', 'Sửa / thêm dòng DB'], ['dbDelete', 'Xóa dòng DB'], ['userBulk', 'Thao tác hàng loạt'], ['userRestore', 'Khôi phục tài khoản'], ['userPurge', 'Xóa vĩnh viễn tài khoản'], ['sweepNow', 'Dọn dẹp'], ['userLogout', 'Đăng xuất thiết bị'], ['versionSave', 'Lưu đơn giá theo ngày'], ['versionDelete', 'Xóa đơn giá theo ngày'], ['backupCreate', 'Tạo sao lưu'], ['backupRestore', 'Khôi phục sao lưu'], ['userCreate', 'Tạo tài khoản'], ['userRename', 'Đổi mã giáo viên'], ['userSessionRevoke', 'Thu hồi thiết bị'], ['shiftSave', 'Sửa ca']];
   const logFilters = () => {
     let x = '';
     if (T.cols.some(c => c.n === 'at')) x += '<select id="lgDays" aria-label="Khoảng thời gian"><option value="">Mọi lúc</option><option value="1">24 giờ qua</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option></select>';
@@ -1319,10 +1333,16 @@
     dbOpen(logName, true);
   }
 
+  const linksDirty = () => [...document.querySelectorAll('.ql-row input:not([type="checkbox"])')].some(i => i.value !== i.defaultValue);
+  window.addEventListener('beforeunload', e => { if (tab === 'settings' && linksDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
   async function show(t, soft) {
     if (tab === 'catalog' && dirty.size) {
       if (!await ask({ title: 'Thay đổi chưa lưu', msg: 'Danh mục đang sửa dở (' + [...dirty].map(k => NAMES[k]).join(', ') + ') chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;
       dirty.clear();
+    }
+    if (tab === 'settings' && linksDirty()) {
+      if (!await ask({ title: 'Liên kết chưa lưu', msg: 'Có liên kết đang sửa mà chưa bấm Lưu. Rời đi và bỏ thay đổi?', ok: 'Bỏ thay đổi', danger: true })) return;
     }
     const sv = tab === 'settings' && pane.querySelector('.set-save');
     if (sv && !sv.hidden && !await ask({ title: 'Thay đổi chưa lưu', msg: 'Cài đặt đang sửa chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;

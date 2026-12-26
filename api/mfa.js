@@ -1,4 +1,5 @@
 const { route, readBody, HttpError, str, db } = require('./_lib');
+const { userLog } = require('./_lib');
 const M = require('./_mfa');
 const Mail = require('./_mail');
 const q = encodeURIComponent;
@@ -73,5 +74,7 @@ module.exports = route(['POST'], async req => {
   const b = readBody(req);
   const fn = Object.hasOwn(ACTIONS, b.action) ? ACTIONS[b.action] : null;
   if (!fn) throw new HttpError(400, 'UNKNOWN_ACTION', 'Hành động không hợp lệ');
-  return fn(b, req.session.uid, req);
+  const out = await fn(b, req.session.uid, req);
+  if (['totpConfirm', 'totpOff', 'passkeyAdd', 'passkeyRemove', 'recoveryNew'].includes(b.action)) await userLog(req, req.session.uid, 'u_mfa', b.action);
+  return out;
 });

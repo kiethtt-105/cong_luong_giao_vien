@@ -913,8 +913,16 @@ const db = {
   calcSalary, ranksAt
 };
 
+// Ghi thao tác của người dùng vào cùng bảng nhật ký với admin. Lỗi ghi log không được làm hỏng thao tác.
+function userLog(req, uid, action, target, detail = {}) {
+  const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim().slice(0, 64);
+  const ua = String(req.headers['user-agent'] || '').slice(0, 160);
+  return db.sbq('POST', 'admin_log', { body: { actor: uid, action, target: String(target || '').slice(0, 200), detail: { ...detail, ip, ua } }, prefer: 'return=minimal' })
+    .catch(e => console.error('[admin_log]', e.detail || e.message));
+}
+
 module.exports = {
-  str, HttpError, getEnv, session, sessions, limiter, regLimiter, route, readBody, sb, getAll,
+  userLog, str, HttpError, getEnv, session, sessions, limiter, regLimiter, route, readBody, sb, getAll,
   cfg, loadSettings, settingsReady, REQUIRE_BASE, hashPassword, checkPassword, logVisit, touchSeen,
   parseYear, cleanRows, cleanIds, cleanConfig, bad, q, missing, PAY, isFixedType, db
 };
