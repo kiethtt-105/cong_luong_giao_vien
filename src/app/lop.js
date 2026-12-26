@@ -55,7 +55,6 @@ style.textContent = `
 .lp{color:var(--ink)}
 .lp .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .lp h1{display:none;margin:0 auto 0 0;font-size:26px}
-@media(min-width:1024px){.lp h1{display:block}}
 .lp .state{margin-left:auto;color:var(--mut);font-size:13px}
 .lp section,.lp-board .st-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .lp input,.lp select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1}
@@ -78,10 +77,10 @@ style.textContent = `
 .lp .tg{font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px;white-space:nowrap}
 .lp .code{font-size:18px;font-weight:700;user-select:all;overflow-wrap:anywhere;min-width:0}
 .lp>main,.lp>aside{min-width:0}
-.lp .sh-list{max-height:300px;overflow:auto}
+.lp .sh-list{max-height:min(60vh,520px);overflow:auto}
 .lp .sh-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid transparent}
 .lp .sh-row+.sh-row{margin-top:4px}
-.lp .sh-row.on{border-color:var(--pri);background:var(--off)}
+.lp .sh-row.on{border-color:var(--pri);background:var(--off);color:var(--ink)}
 .lp .sh-row>div{flex:1 1 200px}
 .lp .sh-row span{display:block;color:var(--mut);font-size:13px}
 .lp .sh-row em{font-style:normal;font-weight:700;font-size:13px;color:var(--mut)}
@@ -91,7 +90,7 @@ style.textContent = `
 .lp>aside{position:sticky;top:88px}
 .lp>aside .bar>*,.lp>aside select.kind{flex:1 1 100%}
 .lp>aside .cb{flex-direction:column}
-.lp>aside .cb .dd,.lp>aside .cb .dd[hidden]{display:block;position:static;max-height:52vh;margin-top:6px;overflow:auto}
+.lp>aside .cb .dd,.lp>aside .cb .dd[hidden]{display:block!important;position:static;max-height:52vh;margin-top:6px;overflow:auto}
 }
 .lp-board{position:fixed;inset:0;z-index:2000;overflow:auto;padding:20px;background:var(--card);color:var(--ink)}
 .lp-board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
@@ -334,7 +333,9 @@ const field = (k, ph) => `<input data-f="${k}" placeholder="${ph}" value="${h(cu
 const fold = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9 ]/g, '');
 const nameOf = c => c ? c.code || 'Lớp mới' : '';
 const words = c => [...c.students.map(s => s.name), ...fixedShifts(c).flatMap(r => coList(r).flatMap(v => [v.candidate, v.stuClass]))].filter(Boolean).join(' ');
-const picker = shown => `<div class="cb"><input type="text" data-find role="combobox" aria-expanded="false" aria-label="Chọn lớp" placeholder="Tìm mã lớp, tên học viên…" autocomplete="off" spellcheck="false" value="${h(nameOf(cur))}">
+// Máy tính: danh sách lớp luôn mở nên ô tìm để trống, không lặp lại mã lớp
+const findText = () => matchMedia('(min-width:1024px)').matches ? '' : nameOf(cur);
+const picker = shown => `<div class="cb"><input type="text" data-find role="combobox" aria-expanded="false" aria-label="Chọn lớp" placeholder="Tìm mã lớp, tên học viên…" autocomplete="off" spellcheck="false" value="${h(findText())}">
   <div class="dd" role="listbox" hidden>${shown.map(c => {
     const t = list_(typesOf(c.code))[0];
     return `<button type="button" role="option" class="dd-o${c === cur ? ' on' : ''}" data-lp="choose" data-id="${h(c.id)}" data-q="${h(words(c))}"${t ? ` style="border-left:6px solid ${colorOf(t)}"` : ''}>${h(nameOf(c))}</button>`;
@@ -361,13 +362,14 @@ function onBlur(e) {
   const cb = e.target.closest('.cb');
   if (!cb || cb.contains(e.relatedTarget)) return;
   openList(cb, false);
-  cb.querySelector('input').value = nameOf(cur); // chưa chọn gì thì trả lại mã cũ
+  cb.querySelector('input').value = findText(); // chưa chọn gì thì trả lại như cũ
+  filter(cb, '');
 }
 function onKey(e) {
   const cb = e.target.closest('.cb');
   if (!cb || e.isComposing) return;
   const input = cb.querySelector('input'), all = options(cb), i = all.indexOf(e.target);
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); input.value = nameOf(cur); openList(cb, false); input.blur(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); input.value = findText(); openList(cb, false); input.blur(); }
   else if (e.key === 'Enter' && e.target === input) { e.preventDefault(); if (all[0]) all[0].click(); }
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
@@ -403,7 +405,7 @@ function refilter() {
 
 // Mọi ca của lớp: check, sửa (ngày giờ, loại, cancel, xoá, nhân đôi) đều làm tại đây
 function shiftsHtml() {
-  const all = fixedShifts(cur).filter(passes).reverse();
+  const all = fixedShifts(cur).filter(passes).sort((a, b) => gap(a) - gap(b)); // ca đang dạy / gần nhất lên đầu
   return `<section><div class="bar"><b style="margin-right:auto">Ca dạy (${all.length})</b>${btn('addShift', '+ Thêm ca')}</div><div class="sh-list">${all.map(r => {
     const d = `data-row="${h(r.id)}"`;
     return `<div class="sh-row${r.id === focusId ? ' on' : ''}"><div><b>${h(THU[new Date(r.date + 'T00:00').getDay()] + ' ' + r.date.split('-').reverse().join('/'))}</b><span>${h([[r.start, r.end].filter(Boolean).join('–'), r.type, r.bu, countOf(r) + ' HV'].filter(Boolean).join(' · '))}</span></div>
@@ -449,7 +451,7 @@ function draw() {
   else {
     if (cur.code) x += `<div class="bar"><span class="code">${h(cur.code)}</span>${btn('copy', 'Chép mã')}${tags(cur.code)}</div>`;
     x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
-      <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}${btn('delClass', 'Xoá lớp')}</div></section>`;
+      <div class="bar">${btn('tab', 'Học viên', 'data-id="hv"', tab === 'hv')}${btn('tab', 'Buổi học', 'data-id="buoi"', tab === 'buoi')}${btn('board', '⭐ Bảng sao')}</div></section>`;
     x += shiftsHtml();
     if (tab === 'hv' && !isFixed(cur)) x += isMkClass(cur) ? mkHtml() : lmsSection(cur);
     if (tab === 'hv' && isFixed(cur)) x += fixedHtml();
@@ -465,6 +467,7 @@ function draw() {
       x += studentsOf(cur, date).map(v => `<section><div class="bar"><b style="margin-right:auto">${h(v.name || 'Chưa đặt tên')}</b>${btn('minus', '−', `data-id="${h(v.id)}"`)}<span>⭐ ${s.stars[v.id] || 0}</span>${btn('plus', '+', `data-id="${h(v.id)}"`)}</div></section>`).join('') || '<section>Chưa có học viên.</section>';
     }
   }
+  if (cur) x += `<div class="bar" style="justify-content:flex-end;margin-top:24px">${btn('delClass', 'Xoá lớp')}</div>`;
   const at = document.activeElement, typing = at && box.contains(at) && 'find' in at.dataset ? at.value : null;
   box.innerHTML = `<div class="lp">${x}</main></div>`;
   box.querySelector('.sh-row.on')?.scrollIntoView({ block: 'nearest' });
@@ -524,7 +527,10 @@ function onClick(e) {
     if (a === 'edit') return openForm(r.id);
     setChecked([r.id], !r.check);
   }
-  else if (a === 'addShift') return openForm(null, { classCode: cur.code, date: today() });
+  else if (a === 'addShift') {
+    const last = fixedShifts(cur).filter(r => !r.cancel).sort((a, b) => gap(a) - gap(b))[0];
+    return openForm(null, { classCode: cur.code, date: today(), ...(last && { type: last.type, bu: last.bu }) });
+  }
   else if (a === 'copyId') {
     const v = b.parentElement.querySelector('input').value.trim();
     if (!v) return toast('Chưa có ID');
@@ -585,6 +591,13 @@ return {
     Object.assign(lf, { month: '', bu: '' });
   },
   hide,
+  // Màu loại ca đổi ra sắc độ để Tổng quan, Lịch dùng chung bảng màu với trang Lớp
+  hueOf(t) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(colorOf(t).slice(i, i + 2), 16)), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    if (d < 60) return null; // xám (loại chưa đặt màu): để app.js tự chọn
+    const x = max === r ? (g - b) / d + 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return Math.round(x * 60) % 360;
+  },
   render(v) {
     if (box !== v) { box = v; }
     // app.js dùng chung #view cho mọi thẻ nên chỉ xử lý sự kiện của phần tử nằm trong .lp

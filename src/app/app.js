@@ -26,7 +26,7 @@ const CONFIG = {
   }
 };
 const PAY = CONFIG.PAY;
-const hue = t => CONFIG.TYPE_HUES[t] ?? CONFIG.HUE_POOL[[...String(t || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) % CONFIG.HUE_POOL.length];
+const hue = t => Lop.hueOf(t) ?? CONFIG.TYPE_HUES[t] ?? CONFIG.HUE_POOL[[...String(t || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) % CONFIG.HUE_POOL.length];
 
 const SEED_FROM = '2000-01-01';
 const MAX_REPEAT = 120;
@@ -1191,7 +1191,7 @@ function vHome() {
     + noRankHtml()
     + alertsHtml()
    
-    + `<section class="tps-card"><div class="tps-head"><div><h2>Công đã check của bạn</h2><p>${flt.all ? 'Tất cả các tháng' : esc(monthLabel(month))}</p></div>`
+    + `<section class="tps-card"><div class="tps-head"><div><h2>Công của bạn</h2><p>${flt.all ? 'Tất cả các tháng' : esc(monthLabel(month))}</p></div>`
     + `<div class="tps-ctl"><div class="seg">${seg}</div><select id="typeSel" aria-label="Loại dữ liệu">${typeOpts}</select></div></div>`
     + '<div id="hStats"></div>'
     + `<div class="tools"><label class="search">${ico('search')}<input type="search" id="q" placeholder="Tìm ca, học viên, tư vấn" value="${esc(flt.q)}" autocomplete="off" /></label><button type="button" class="btn sm${fltCount() ? ' primary' : ''}" data-act="openFlt">${ico('filter')}Lọc${fltCount() ? ' · ' + fltCount() : ''}</button><button type="button" class="btn sm${selMode ? ' primary' : ''}" data-act="selMode">Chọn</button></div>`
@@ -1713,6 +1713,14 @@ function renderChrome() {
   const v = $('view');
 }
 
+// Màn hẹp: cuộn lịch Tuần tới ngày đang chọn (mặc định là hôm nay)
+function showSelDay() {
+  const box = document.querySelector('#view .tg-scroll'), day = box?.querySelector('.tg-d.sel');
+  if (!day) return;
+  const a = day.getBoundingClientRect(), b = box.getBoundingClientRect();
+  box.scrollLeft += a.left - b.left - (box.clientWidth - a.width) / 2;
+}
+
 function renderView() {
   const v = $('view');
   const ae = document.activeElement;
@@ -1737,7 +1745,7 @@ function renderView() {
     if ($('hList')) $('hList').scrollTop = lt;
   }
   if (cur === 'recon') fillRc();
-  if (cur === 'cal') fitCal();
+  if (cur === 'cal') { fitCal(); showSelDay(); }
   window.scrollTo(0, y);
 }
 
