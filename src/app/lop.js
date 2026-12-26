@@ -8,7 +8,7 @@ const norm = s => String(s || '').trim().toLowerCase();
 const isClass = r => !r.cancel && ['TA', 'LEC', 'SUPPLY', 'MAKEUP', 'JUDGE', 'FIXED'].includes(String(r.type).toUpperCase());
 // Mã lớp của ca. Ca FIXED chưa nhập mã thì tự đặt FIXED-{cơ sở}-{dd-mm-yy}, ví dụ FIXED-TK-12-12-26
 const codeOf = r => String(r.classCode || '').trim() || (String(r.type).trim().toUpperCase() === 'FIXED'
-  ? ['FIXED', (String(r.bu || '').trim().match(/\p{L}+$/u) || [String(r.bu || '').trim()])[0], r.date.split('-').reverse().join('-').replace(/-20(\d\d)$/, '-$1')].filter(Boolean).join('-') : '');
+  ? ['FIXED', (String(r.bu || '').normalize('NFC').match(/\p{L}+/gu) || []).pop(), r.date.split('-').reverse().join('-').replace(/-20(\d\d)$/, '-$1')].filter(Boolean).join('-') : '');
 // Nhãn loại ca của một lớp (TA, LEC, Judge, FIXED…), có date thì chỉ tính buổi đó
 const typesOf = (code, date) => [...new Set(rows.filter(r => isClass(r) && norm(code) && norm(codeOf(r)) === norm(code) && (!date || r.date === date)).map(r => String(r.type).trim()))].sort().join(', ');
 const tag = t => (t ? `<small class="tg">${h(t)}</small>` : '');
