@@ -98,6 +98,13 @@
     .bulk[hidden]{display:none}
     tr.gone td{color:var(--mut)}
     .tbl td.act{display:flex;gap:6px;flex-wrap:wrap;white-space:normal}
+    .set-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+    .set-sec{scroll-margin-top:80px;margin-bottom:12px}
+    .set-sec>h3{margin:0 0 10px;font-size:calc(17px*var(--fs,1));font-weight:800}
+    @media(min-width:900px){.set-sec{display:grid;grid-template-columns:160px minmax(0,1fr);gap:20px;align-items:start}}
+    .set-save{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;padding:10px 12px;border:1px solid var(--mut);border-radius:14px;background:var(--card);color:var(--ink)}
+    .set-save[hidden]{display:none}
+    .set-save span{margin-right:auto;font-weight:700}
     .set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
     .set-grid .f small{font-weight:500;color:var(--mut);line-height:1.4}
     .tbl.edit td{padding:6px 6px}
@@ -892,34 +899,45 @@
       LOG_DAYS: ['Số ngày giữ nhật ký', 'Nhật ký quản trị và nhật ký truy cập cũ hơn sẽ bị dọn.']
     };
     const val = k => (data.settings[k] != null && data.settings[k] !== '' ? data.settings[k] : String(data.effective[k]));
-    const reg = String(val('REGISTER_ENABLED')).toUpperCase() !== 'FALSE';
+    const on = k => String(val(k)).toUpperCase() !== 'FALSE';
     const mailOff = data.settings.MAIL_OFF != null ? String(data.settings.MAIL_OFF).split(',').map(x => x.trim()).filter(Boolean) : (data.effective.MAIL_OFF || []);
     const mev = data.mailEvents || [];
-    const mailCard = '<div class="card"><div class="head"><h3>Email thông báo</h3><span class="rk ' + (mailOff.length ? 'warn' : 'ok') + '">' + (mev.length - mev.filter(e => mailOff.includes(e.id)).length) + '/' + mev.length + ' đang bật</span></div>'
-      + mev.map(e => '<div class="mfa-st"><div><b>' + esc(e.label) + '</b><span>' + esc(e.when) + '</span></div><label class="switch"><input type="checkbox" data-mo="' + esc(e.id) + '"' + (mailOff.includes(e.id) ? '' : ' checked') + ' aria-label="' + esc(e.label) + '" /><i></i></label></div>').join('')
-      + '<div class="rg"><label class="f"><span>Gửi thử tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label>'
-      + '<button type="button" class="btn" id="mailTestGo">Gửi thử</button></div></div>';
-    pane.innerHTML = intro('Cài đặt hệ thống', 'Các thông số áp dụng cho toàn bộ người dùng. Máy chủ làm mới cài đặt mỗi 30 giây nên thay đổi có thể chậm một chút.')
-      + '<div class="card"><div class="head"><h3>Đăng ký tài khoản</h3></div>'
-      + '<label class="switch"><input type="checkbox" id="setReg"' + (reg ? ' checked' : '') + ' /><i></i><span>Cho phép người lạ tự đăng ký tài khoản mới</span></label>'
-      + '<p class="hint">Tắt sau khi mọi giáo viên đã có tài khoản để tránh người ngoài tạo tài khoản.</p></div>'
-      + '<div class="card"><div class="head"><h3>Giới hạn và thời gian</h3></div><div class="set-grid">'
-      + Object.keys(D).map(k => '<label class="f"><span>' + esc(D[k][0]) + '</span><input type="number" min="1" step="1" inputmode="numeric" data-k="' + k + '" value="' + esc(val(k)) + '" /><small>' + esc(D[k][1]) + '</small></label>').join('') + '</div>'
-      + '<div><button class="btn primary" id="setSave">Lưu cài đặt</button></div></div>'
-      + mailCard
-      + '<div class="card"><div class="head"><h3>Dọn dẹp</h3></div><p class="hint">Hằng ngày máy chủ tự dọn ca trong thùng rác, tài khoản đã xóa và nhật ký quá hạn (cần cấu hình cron, xem hướng dẫn kèm theo). Bạn cũng có thể dọn ngay bằng nút dưới đây.</p><div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div></div>';
+    const num = k => '<label class="f"><span>' + esc(D[k][0]) + '</span><input type="number" min="1" step="1" inputmode="numeric" data-k="' + k + '" value="' + esc(val(k)) + '" /><small>' + esc(D[k][1]) + '</small></label>';
+    const grid = ks => '<div class="set-grid">' + ks.map(num).join('') + '</div>';
+    const sw = (k, label, hint) => '<div><label class="switch"><input type="checkbox" data-b="' + k + '"' + (on(k) ? ' checked' : '') + ' /><i></i><span>' + label + '</span></label><p class="hint">' + hint + '</p></div>';
+    const card = (title, body) => '<div class="card"><div class="head"><h3>' + title + '</h3></div>' + body + '</div>';
+    const SECS = [
+      ['acc', 'Tài khoản', card('Đăng ký tài khoản', sw('REGISTER_ENABLED', 'Cho phép người lạ tự đăng ký', 'Nên tắt khi mọi giáo viên đã có tài khoản.'))
+        + card('Đăng nhập và bảo mật', grid(['SESSION_DAYS', 'LOGIN_MAX_FAILS', 'LOGIN_WINDOW_MIN']))],
+      ['mail', 'Email', card('Loại email được gửi', mev.map(e => '<div class="mfa-st"><div><b>' + esc(e.label) + '</b><span>' + esc(e.when) + '</span></div><label class="switch"><input type="checkbox" data-mo="' + esc(e.id) + '"' + (mailOff.includes(e.id) ? '' : ' checked') + ' aria-label="' + esc(e.label) + '" /><i></i></label></div>').join('')
+          + sw('MAIL_USER_OPTOUT', 'Cho phép giáo viên tự tắt email tùy chọn', 'Khi tắt mục này, lựa chọn riêng của từng người không còn được áp dụng.'))
+        + card('Gửi thử', '<div class="rg"><label class="f"><span>Gửi tới email của bạn</span><select id="mailTestSel">' + mev.map(e => '<option value="' + esc(e.id) + '">' + esc(e.label) + '</option>').join('') + '</select></label><button type="button" class="btn" id="mailTestGo">Gửi thử</button></div>')],
+      ['data', 'Lưu trữ', card('Thời gian giữ dữ liệu', grid(['TRASH_DAYS', 'ACCOUNT_TRASH_DAYS', 'LOG_DAYS']))
+        + card('Dọn dẹp', '<p class="hint">Máy chủ tự dọn dữ liệu quá hạn mỗi ngày (cần cấu hình cron). Dọn ngay sẽ xóa vĩnh viễn theo thời hạn đã lưu.</p><div><button type="button" class="btn" id="setSweep">Dọn ngay</button></div>')],
+      ['sys', 'Hệ thống', card('Giới hạn kỹ thuật', grid(['MAX_BATCH']))]
+    ];
+    pane.innerHTML = intro('Cài đặt hệ thống', 'Áp dụng cho toàn bộ người dùng, có hiệu lực sau tối đa khoảng 30 giây.')
+      + '<nav class="set-nav" aria-label="Nhóm cài đặt">' + SECS.map(x => '<button type="button" class="btn sm" data-sec="' + x[0] + '">' + x[1] + '</button>').join('') + '</nav>'
+      + SECS.map(x => '<section class="set-sec" id="set-' + x[0] + '"><h3>' + x[1] + '</h3><div>' + x[2] + '</div></section>').join('')
+      + '<div class="set-save" hidden><span id="setCount" role="status"></span><button type="button" class="btn" id="setUndo">Bỏ thay đổi</button><button type="button" class="btn primary" id="setSave">Lưu cài đặt</button></div>';
+    pane.querySelectorAll('[data-sec]').forEach(x => { x.onclick = () => $('set-' + x.dataset.sec).scrollIntoView({ behavior: 'smooth' }); });
+    const fields = [...pane.querySelectorAll('[data-k],[data-b],[data-mo]')];
+    const count = () => {
+      const n = fields.filter(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue).length;
+      pane.querySelector('.set-save').hidden = !n;
+      $('setCount').textContent = n + ' thay đổi chưa lưu';
+    };
+    fields.forEach(i => { i.oninput = i.onchange = count; });
+    $('setUndo').onclick = () => drawSettings();
     $('setSweep').onclick = () => run(async () => {
       if (!await ask({ title: 'Dọn dẹp', msg: 'Xóa vĩnh viễn ca trong thùng rác quá ' + val('TRASH_DAYS') + ' ngày, tài khoản đã xóa quá ' + val('ACCOUNT_TRASH_DAYS') + ' ngày và nhật ký cũ hơn ' + val('LOG_DAYS') + ' ngày?', ok: 'Dọn ngay', danger: true })) return;
       const r = await api('sweepNow');
       toast('Đã dọn ' + r.shifts + ' ca, ' + r.accounts + ' tài khoản, ' + r.logs + ' dòng nhật ký');
     });
-    pane.querySelectorAll('[data-mo]').forEach(i => { i.onchange = () => { const b = $('setSave'); if (b) b.click(); }; });
-    $('mailTestGo').onclick = () => run(async () => { await api('mailTest', { event: $('mailTestSel').value }); }, 'Đã gửi email thử, kiểm tra hộp thư của bạn');
+    $('mailTestGo').onclick = () => run(async () => { await api('mailTest', { event: $('mailTestSel').value }); toast('Đã gửi email thử, kiểm tra hộp thư của bạn'); });
     $('setSave').onclick = () => run(async () => {
-      const values = {
-        REGISTER_ENABLED: $('setReg').checked ? 'TRUE' : 'FALSE',
-        MAIL_OFF: [...pane.querySelectorAll('[data-mo]')].filter(i => !i.checked).map(i => i.dataset.mo).join(',')
-      };
+      const values = { MAIL_OFF: [...pane.querySelectorAll('[data-mo]')].filter(i => !i.checked).map(i => i.dataset.mo).join(',') };
+      pane.querySelectorAll('[data-b]').forEach(i => { values[i.dataset.b] = i.checked ? 'TRUE' : 'FALSE'; });
       let bad = null;
       pane.querySelectorAll('[data-k]').forEach(i => {
         i.classList.remove('bad');
@@ -928,8 +946,8 @@
         values[i.dataset.k] = String(Number(v));
       });
       if (bad) { bad.focus(); return toast('"' + bad.parentElement.querySelector('span').textContent + '" phải là số nguyên từ 1 trở lên'); }
-      await api('settingsSave', { values }); await loadUsers();
-    }, 'Đã lưu cài đặt');
+      await api('settingsSave', { values }); await loadUsers(); drawSettings(); toast('Đã lưu cài đặt');
+    });
   }
 
   const NAMES = { ranks: 'Bậc lương', bus: 'Cơ sở', shifts: 'Ca', types: 'Quy tắc loại trực' };
@@ -1194,6 +1212,8 @@
       if (!await ask({ title: 'Thay đổi chưa lưu', msg: 'Danh mục đang sửa dở (' + [...dirty].map(k => NAMES[k]).join(', ') + ') chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;
       dirty.clear();
     }
+    const sv = tab === 'settings' && pane.querySelector('.set-save');
+    if (sv && !sv.hidden && !await ask({ title: 'Thay đổi chưa lưu', msg: 'Cài đặt đang sửa chưa được lưu. Rời đi và bỏ các thay đổi này?', ok: 'Bỏ thay đổi', danger: true })) return;
     tab = t;
     T = null;
     drawTabs();
