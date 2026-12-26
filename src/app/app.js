@@ -712,7 +712,7 @@ function item(r) {
     <div class="it-body">
       <div class="it-top"><span class="tag">${esc(r.type)}</span>${r.cancel ? '<span class="tag cancel">Cancel</span>' : ''}${fut ? '<span class="tag fut">Sắp tới</span>' : ''}${isOpened(r) ? '<span class="tag opened-tag">Vừa mở LMS</span>' : ''}<span class="it-bu">${esc(r.bu)}</span></div>
       ${sub ? `<div class="it-sub">${esc(sub)}</div>` : ''}
-      ${url ? `<div class="it-sub"><a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a></div>` : ''}
+      ${lopA(r) ? `<div class="it-sub">${lopA(r)}</div>` : ''}
       ${r.note ? `<div class="it-note">${esc(r.note)}</div>` : ''}
       ${rsHtml(r.id)}
     </div>
@@ -726,7 +726,7 @@ function cvShift(r) {
   const warn = '';
   const shiftTxt = r.shift && r.shift.replace(/\s/g, '') !== (r.start || '') + '-' + (r.end || '') ? r.shift : '';
   const f = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
-  const cls = r.classCode ? esc(r.classCode) + (url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : '') : (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : '');
+  const cls = [esc(r.classCode || ''), lopA(r)].filter(Boolean).join(' ');
   const grid = f('Lớp / OH', cls) + f('Học viên', r.students ? esc(r.students) + ' HV' : '') + f('Cơ sở', esc(r.bu)) + f('Ca', esc(shiftTxt)) + f('Checkout', esc(coStat(r) || ''));
   return `<div class="rw cv-sh${r.cancel ? ' is-cancel' : ''}${sel.has(r.id) ? ' picked' : ''}${isOpened(r) ? ' opened' : ''}" data-id="${esc(r.id)}" style="--th:${hue(r.type)}">
     <div class="cv-sh-h"><span class="pick-box" role="checkbox" aria-checked="${sel.has(r.id)}" aria-label="Chọn ca">${ico('check')}</span>
@@ -817,6 +817,21 @@ const ohOf = r => r.classCode || (String(r.type).toUpperCase() === 'FIXED' ? 'Tr
 const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('.', ',');
 const byTps = (a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCompare(a.start || '');
 
+// Link “Lớp ↗” ở danh sách ca: chỉ hiện với ca có thẻ Lớp, mở tab mới
+function lopA(r, cls = '') {
+  const code = Lop.codeOf(r);
+  if (code === null) return '';
+  return code
+    ? `<a class="${cls}" href="lop.html?code=${encodeURIComponent(code)}" target="_blank" rel="noopener">Lớp ↗</a>`
+    : `<a class="${cls}" href="#" data-nocode>Lớp ↗</a>`;
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest?.('[data-nocode]')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  toast('Ca này chưa có mã lớp. Mở ca và nhập mã lớp trước.', { kind: 'err' });
+}, true);
+
 function tRow(r) {
   const url = safeUrl(r.link);
   const exp = calcSalary(r);
@@ -825,7 +840,7 @@ function tRow(r) {
     + `<td class="c ic-c"><span class="pick-box" role="checkbox" aria-checked="${sel.has(r.id)}" aria-label="Chọn ca">${ico('check')}</span></td>`
     + `<td class="tm">${esc(r.start) || '—'} ${fmtFull(r.date)}${rsHtml(r.id)}</td>`
     + `<td>${kindVi(r)}</td><td>${esc(roleOf(r))}</td>`
-    + `<td>${esc(ohOf(r))}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : ''}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}${coHits(r) ? `<small class="rw-note"><b>${esc(coHits(r))}</b></small>` : ''}</td>`
+    + `<td>${esc(ohOf(r))} ${lopA(r)}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}${coHits(r) ? `<small class="rw-note"><b>${esc(coHits(r))}</b></small>` : ''}</td>`
     + `<td>${esc(r.bu) || '—'}</td><td class="c">${r.cancel ? 0 : Number(r.students) || 0}</td><td class="c">${congOf(r)}</td>`
     + `<td class="sal">${mny(r.salary)}${warn}</td>`
     + `<td class="c"><button type="button" class="st-pill ${r.check ? 'ok' : 'no'}" data-act="chk" aria-pressed="${r.check ? 'true' : 'false'}">${r.check ? 'Đã check' : 'Chưa check'}</button>${r.cancel ? ' <span class="tag cancel">Cancel</span>' : ''}</td></tr>`;
@@ -845,7 +860,7 @@ function qvHtml(r) {
     <div class="qv-facts">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
     ${list.length ? `<h4>${mk ? 'Học viên học bù' : 'Checkout'} <small>${mk ? '' : esc(coStat(r))}</small></h4><ul class="qv-hv">${people}</ul>` : `<p class="qv-n">${n} học viên</p>`}
     ${r.note ? `<p class="qv-note">${esc(r.note)}</p>` : ''}
-    <div class="qv-act">${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : ''}${r.classCode ? `<a class="btn" href="lop.html?code=${encodeURIComponent(r.classCode)}">Xem lớp</a>` : ''}<button type="button" class="btn" data-qv="chk">${r.check ? 'Bỏ check' : 'Check ca'}</button><button type="button" class="btn primary" data-qv="edit">Sửa ca</button></div></div>`;
+    <div class="qv-act">${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : ''}${lopA(r, 'btn')}<button type="button" class="btn" data-qv="chk">${r.check ? 'Bỏ check' : 'Check ca'}</button><button type="button" class="btn primary" data-qv="edit">Sửa ca</button></div></div>`;
 }
 
 function showRowInfo(id) {

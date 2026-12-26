@@ -538,6 +538,8 @@ function onInput(e) {
 }
 
 return {
+  // Ca được tạo lớp tự động thì trả về mã lớp ('' nếu chưa có), loại khác trả về null
+  codeOf: r => (isClass(r) ? codeOf(r) : null),
   hide,
   render(v) {
     if (box !== v) { box = v; }
