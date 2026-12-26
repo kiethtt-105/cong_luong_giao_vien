@@ -598,7 +598,7 @@ let rcRestored = false;
 let hrText = '', rcTps = [], rcFilter = '', rcResult = [], lastViewKey = '', lpT = 0, lpFired = false, booting = false;
 const skBlock = (h, w = '100%') => `<div class="sk" style="height:${h}px;width:${w}"></div>`;
 const skeleton = () => '<div class="col-a">' + skBlock(40) + skBlock(138) + skBlock(76) + '</div><div class="col-b">' + skBlock(38) + '<div class="sk-list">' + Array.from({ length: 6 }, () => skBlock(56)).join('') + '</div></div>';
-const TITLES = { home: 'Tổng quan', cal: 'Lịch', recon: 'Đối soát', profile: 'Hồ sơ & Rank', lop: 'Lớp' };
+const TITLES = { home: 'Tổng quan', cal: 'Lịch', recon: 'Đối soát', profile: 'Hồ sơ & Rank', lop: 'Lớp', quick: 'Chức năng nhanh' };
 const SUB = {};
 (function restoreNav() {
   try {
@@ -638,8 +638,8 @@ const bootAdd = () => {
   const pg = document.body.dataset.page;
   if (pg && Object.hasOwn(TITLES, pg)) cur = pg;
 })();
-const SPA_TABS = ['home', 'cal', 'profile', 'recon', 'lop'];
-const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên', lop: 'Lớp · Bảng Công Giáo Viên' };
+const SPA_TABS = ['home', 'cal', 'profile', 'recon', 'lop', 'quick'];
+const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên', lop: 'Lớp · Bảng Công Giáo Viên', quick: 'Chức năng nhanh · Bảng Công Giáo Viên' };
 const goPage = tab => {
   if (SPA_TABS.includes(tab)) { if (tab !== cur) go(tab); return; }
   saveNav();
@@ -930,9 +930,10 @@ function fillList() {
   el.innerHTML = list.length ? listHtml(list) : (up.length ? '<div class="empty"><b>Chưa có ca đã diễn ra</b></div>' : emptyHtml());
 }
 
-function linksCard() {
+function vQuick() {
+  const tile = (icon, label, url, ext) => `<a class="ql-tile" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="ql-ic" aria-hidden="true">${esc(icon || label.trim().charAt(0).toUpperCase())}</span><b>${esc(label)}</b></a>`;
   const items = LINKS.map(x => ({ ...x, url: safeUrl(x.url) })).filter(x => x.url && x.label);
-  return `<section class="card"><div class="head"><h3>Chức năng nhanh</h3></div><div style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn sm" style="text-decoration:none" href="lop.html">📚 Lớp của tôi</a>${items.map(x => `<a class="btn sm" style="text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.label)}</a>`).join('')}</div></section>`;
+  return `<div class="ql-tiles">${tile('📚', 'Lớp của tôi', 'lop.html')}${items.map(x => tile(x.icon, x.label, x.url, true)).join('')}</div>`;
 }
 
 function typeCard(list) {
@@ -1135,7 +1136,7 @@ function vHome() {
     + '<section class="next" id="nx" hidden></section>'
     + noRankHtml()
     + alertsHtml()
-    + linksCard()
+   
     + `<section class="tps-card"><div class="tps-head"><div><h2>Công đã check của bạn</h2><p>${flt.all ? 'Tất cả các tháng' : esc(monthLabel(month))}</p></div>`
     + `<div class="tps-ctl"><div class="seg">${seg}</div><select id="typeSel" aria-label="Loại dữ liệu">${typeOpts}</select></div></div>`
     + '<div id="hStats"></div>'
@@ -1677,7 +1678,7 @@ function renderView() {
   Pk.close();
   if (cur !== 'profile') { pfUntil = 0; pfShow = false; }
   if (cur === 'lop') { Lop.render(v); return; }
-  v.innerHTML = ({ home: vHome, cal: vCal, recon: vRecon, profile: vProfile })[cur]();
+  v.innerHTML = ({ home: vHome, cal: vCal, recon: vRecon, profile: vProfile, quick: vQuick })[cur]();
   Pk.init(v);
   if (cur === 'profile') syncCfgBtn();
   if (cur === 'home') {
@@ -2559,6 +2560,7 @@ const KEY_ACT = {
   profile: () => goPage('profile'),
   recon: () => goPage('recon'),
   lop: () => goPage('lop'),
+  quick: () => goPage('quick'),
   set: () => goPage('set'),
   add: () => openForm(),
   prev: () => { if (['home', 'cal', 'recon'].includes(cur)) navPeriod(-1); },

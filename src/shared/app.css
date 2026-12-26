@@ -2327,7 +2327,10 @@ kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border:1px solid var(--
   .gc .tg-scroll{min-height:0}
 }
 
-/* Trang quản trị có 7 mục + nút về ứng dụng */
-body.adm .tabbar{grid-template-columns:repeat(3,minmax(0,1fr)) 54px repeat(4,minmax(0,1fr))!important}
-@media(max-width:1023px){.tabbar .q-more{display:none!important}}
-@media(max-width:600px){body.adm .tabbar button:not(.tab-add){font-size:9.5px!important;min-width:0;padding:0!important}body.adm .tabbar button:not(.tab-add)>span{display:block!important;max-width:100%;text-align:center;line-height:1.15;white-space:normal}}
+/* Trang Chức năng nhanh */
+.ql-tiles{grid-column:1/-1;column-span:all;flex:1 1 100%;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.ql-tile{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.ql-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--tint);color:var(--pri);font-size:24px;font-weight:700}
+.ql-tile:hover,.ql-tile:focus-visible{border-color:var(--pri)}
+body:not(.adm) .tabbar{grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat(5,minmax(0,1fr))!important}
+#view:has(>.ql-tiles){display:block!important;box-sizing:border-box;width:100%!important;max-width:1100px!important;margin-inline:auto!important}

@@ -15,6 +15,7 @@
     { "source": "/login.html",    "destination": "/app/login.html" },
     { "source": "/settings.html", "destination": "/app/settings.html" },
     { "source": "/stats.html",    "destination": "/app/stats.html" },
+    { "source": "/quick.html",    "destination": "/app/quick.html" },
     { "source": "/lop.html",      "destination": "/app/lop.html" }
   ],
   "functions": {
