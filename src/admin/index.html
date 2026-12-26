@@ -104,7 +104,10 @@
     .adm-jump{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
     .set-sec{scroll-margin-top:80px;margin-bottom:12px}
     .set-sec>h3{margin:0 0 10px;font-size:calc(17px*var(--fs,1));font-weight:800}
-    @media(min-width:900px){.set-sec{display:grid;grid-template-columns:160px minmax(0,1fr);gap:20px;align-items:start}}
+    .set-sec>h3{display:none}
+    .ql-row{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,2fr) 72px 96px 76px 68px;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}
+    .ql-row>.switch,.ql-row>.btn{height:44px;justify-content:center}
+    @media(max-width:899px){.ql-row{grid-template-columns:repeat(3,minmax(0,1fr))}.ql-row>:nth-child(2){grid-column:span 2}.ql-row>:nth-child(3){grid-column:span 2}}
     .set-save{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;padding:10px 12px;border:1px solid var(--mut);border-radius:14px;background:var(--card);color:var(--ink)}
     .set-save[hidden]{display:none}
     .set-save span{margin-right:auto;font-weight:700}
@@ -894,8 +897,8 @@
   let setSec = 'acc', catTab = 'ranks';
   async function quickLinks() {
     const box = $('qlBox'); if (!box) return;
-    const inp = (k, label, v, w) => '<label class="f" style="flex:' + w + '"><span>' + label + '</span><input data-q="' + k + '" value="' + esc(v) + '" /></label>';
-    const row = r => '<div class="rg ql-row" data-id="' + esc(r.id || '') + '">' + inp('icon', 'Emoji', r.icon || '', '0 1 80px') + inp('label', 'Tên nút', r.label || '', '1 1 160px') + inp('url', 'Đường dẫn', r.url || '', '3 1 240px') + inp('sort', 'Thứ tự', r.sort == null ? 0 : r.sort, '0 1 80px')
+    const inp = (k, label, v) => '<label class="f"><span>' + label + '</span><input data-q="' + k + '" value="' + esc(v) + '" /></label>';
+    const row = r => '<div class="ql-row" data-id="' + esc(r.id || '') + '">' + inp('icon', 'Emoji', r.icon || '') + inp('label', 'Tên nút', r.label || '') + inp('url', 'Đường dẫn', r.url || '') + inp('sort', 'Thứ tự', r.sort == null ? 0 : r.sort)
       + '<label class="switch"><input type="checkbox" data-q="active"' + (r.active !== false ? ' checked' : '') + ' /><i></i><span>Hiện</span></label>'
       + '<button type="button" class="btn sm primary" data-ql="save">' + (r.id ? 'Lưu' : 'Thêm') + '</button>'
       + (r.id ? '<button type="button" class="btn sm danger" data-ql="del">Xóa</button>' : '') + '</div>';
