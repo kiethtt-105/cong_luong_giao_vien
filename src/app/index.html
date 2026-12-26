@@ -97,7 +97,7 @@ window.GVUI=(function(){
     <form id="f" novalidate>
       <div class="sh-head"><h2 id="dTitle">Thêm ca</h2><button type="button" class="icon-btn" id="fClose" data-ic="close" aria-label="Đóng"></button></div>
       <div class="sh-body">
-        <div class="sal-strip"><span>Lương dự kiến</span><strong id="fSal"></strong></div>
+        <div class="sal-strip"><span>Lương dự kiến</span><strong id="fSal"></strong><input type="number" id="fEvent" min="0" step="10000" placeholder="300000" aria-label="Sửa lương Event" hidden /></div>
         <div class="f" id="mailBox"><span>Dán mail Office Hour</span><textarea id="fMail" rows="3"></textarea><em class="mail-msg" id="mailMsg"></em></div>
         <div class="f" id="quickBox" hidden><span>Dùng lại</span><div class="chips" id="quickChips"></div></div>
         <section class="grp"><h3 class="grp-t">Thời gian &amp; địa điểm</h3>

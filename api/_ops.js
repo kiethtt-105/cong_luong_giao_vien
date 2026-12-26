@@ -253,8 +253,10 @@ function rankOf(config, date) {
 }
 function expected(r, config, cat) {
   if (isFixedType(r.type)) return db.calcSalary(r);
+  if (String(r.type).toUpperCase() === 'EVENT') return null;
   const rank = rankOf(config, r.date);
   const k = db.ranksAt(cat, r.date).find(x => x.rank === rank && x.type === r.type);
+  if (k && k.flat) return k.rate;
   const hours = hoursOf(r);
   if (!k || !hours) return null;
   if (r.type === 'MAKEUP') return db.calcSalary(r, k.rate, hours);

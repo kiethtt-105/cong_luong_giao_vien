@@ -8,18 +8,26 @@ const SRC = path.join(ROOT, 'src');
 const API = path.join(ROOT, 'api');
 const PORT = Number(process.env.PORT) || 3000;
 
-// Đọc .env.local (không cần thư viện dotenv)
-try {
-  for (const line of fs.readFileSync(path.join(ROOT, '.env.local'), 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (!m || line.trim().startsWith('#')) continue;
+// Đọc .env.local rồi .env (không cần thư viện dotenv)
+let envFile = '';
+for (const name of ['.env.local', '.env']) {
+  let buf;
+  try { buf = fs.readFileSync(path.join(ROOT, name)); } catch { continue; }
+  // PowerShell hay lưu file dạng UTF-16
+  const text = buf[0] === 0xff && buf[1] === 0xfe ? buf.toString('utf16le') : buf.toString('utf8');
+  for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!m) continue;
     let v = m[2];
     if (/^(".*"|'.*')$/.test(v)) v = v.slice(1, -1);
-    if (!(m[1] in process.env)) process.env[m[1]] = v;
+    if (!process.env[m[1]]) process.env[m[1]] = v;
   }
-} catch {
-  console.warn('Không đọc được .env.local');
+  envFile = envFile || name;
 }
+const missing = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SESSION_SECRET', 'PASSWORD_PEPPER', 'TOTP_ENC_KEY'].filter(k => !process.env[k]);
+if (!envFile) console.warn('⚠ Không thấy .env.local hoặc .env trong ' + ROOT);
+if (missing.length) console.warn('⚠ Thiếu biến: ' + missing.join(', ') + ' → đăng nhập và lưu dữ liệu sẽ lỗi');
+try { require.resolve('nodemailer'); } catch { console.warn('⚠ Chưa cài thư viện, chạy: npm install'); }
 if (process.env.NODE_ENV === 'production') delete process.env.NODE_ENV; // tránh cookie Secure trên http
 
 const MIME = {
@@ -63,6 +71,10 @@ async function runApi(req, res, u) {
   }
 }
 
+// Chạy local thì tắt cache của service worker để sửa code là thấy ngay
+const DEV_SW = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.map(n => caches.delete(n)))).then(() => clients.claim())));`;
+
 function serveStatic(res, u) {
   let p;
   try { p = decodeURIComponent(u.pathname); } catch { return notFound(res); }
@@ -81,6 +93,13 @@ function serveStatic(res, u) {
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
   if (u.pathname.startsWith('/api/')) return runApi(req, res, u);
+  if (u.pathname === '/sw.js') { res.setHeader('Content-Type', MIME['.js']); res.setHeader('Cache-Control', 'no-store'); return res.end(DEV_SW); }
+  if (u.pathname.startsWith('/mail/')) { res.statusCode = 302; res.setHeader('Location', '/'); return res.end(); }
   if (u.pathname === '/admin' || u.pathname === '/admin.html') { res.statusCode = 301; res.setHeader('Location', '/admin/'); return res.end(); }
   serveStatic(res, u);
-}).listen(PORT, () => console.log('Local: http://localhost:' + PORT));
+})
+  .on('error', e => {
+    console.error(e.code === 'EADDRINUSE' ? 'Cổng ' + PORT + ' đang bận. Tắt server cũ hoặc đặt PORT khác.' : e);
+    process.exit(1);
+  })
+  .listen(PORT, () => console.log('Local: http://localhost:' + PORT + '  |  Admin: http://localhost:' + PORT + '/admin/'));

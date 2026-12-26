@@ -311,6 +311,8 @@ function ping() {
 const isMakeupFull = r => (Number(r.students) || 0) > PAY.MAKEUP.moreThan;
 const pctOf = r => (r.type === 'MAKEUP' ? (isMakeupFull(r) ? PAY.MAKEUP.fullPct : PAY.MAKEUP.partialPct) : (r.pct === '' || r.pct == null ? '' : r.pct));
 
+const EVENT_PAY = 300000;
+const isEvent = r => String(r.type).toUpperCase() === 'EVENT';
 function calcSalary(r) {
   const hours = stOf(r.start, r.end);
   const students = Number(r.students) || 0;
@@ -318,14 +320,17 @@ function calcSalary(r) {
     if (r.cancel) return PAY.FIXED.cancel;
     return Math.min(PAY.FIXED.base + students * PAY.FIXED.perStudent, PAY.FIXED.cap);
   }
+  if (isEvent(r)) return Number(r.salary) > 0 ? Number(r.salary) : EVENT_PAY;
   const k = ranksAt(r.date).find(x => x.rank === rankAt(r.date) && x.type === r.type);
   if (!k) return 0;
+  if (k.flat) return k.rate;
   if (r.type === 'MAKEUP') return Math.round(k.rate * hours * (pctOf(r) / 100));
   if (k.usePct) return Math.round(k.rate * hours * ((r.pct === '' || r.pct == null ? 100 : Number(r.pct)) / 100));
   return Math.round(k.rate * hours);
 }
 
 function salaryFor(r, old) {
+  if (isEvent(r)) return calcSalary(r);
   const same = old && old.salary > 0 && r.type !== 'FIXED' &&
     ['date', 'type', 'start', 'end'].every(k => String(old[k] ?? '') === String(r[k] ?? '')) &&
     (Number(old.students) || 0) === (Number(r.students) || 0) && !!old.cancel === !!r.cancel;
@@ -786,8 +791,8 @@ function fillNext() {
     + `<div class="nx-r"><span class="nx-left">${live ? 'Đang trực' : leftTxt(when, nxt.date)}</span><b>${mny(nxt.salary)}</b>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS</a>` : ''}${nav}</div>`;
 }
 
-const kindOf = r => (['TA', 'LEC'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
-const kindVi = r => (kindOf(r) === 'CLASS' ? 'Lớp học' : 'Office hour');
+const kindOf = r => (isEvent(r) ? 'EVENT' : ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
+const kindVi = r => ({ CLASS: 'Lớp học', EVENT: 'Event' }[kindOf(r)] || 'Office hour');
 const roleOf = r => ({ FIXED: 'Fixed', MAKEUP: 'Makeup' }[String(r.type).toUpperCase()] || r.type);
 const ohOf = r => r.classCode || (String(r.type).toUpperCase() === 'FIXED' ? 'Trực trải nghiệm' : '—');
 const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('.', ',');
@@ -1394,7 +1399,7 @@ function parseHrMail(text) {
     const kind = String(c[ix.kind] || '').toUpperCase();
     return {
       date: m[4] + '-' + pad(mo) + '-' + pad(m[3]), start: hmS(m[5], m[6]), end: '',
-      kind: kind === 'CLASS' || kind === 'OFFICE_HOURS' ? kind : (normS(role) === 'ta' || normS(role) === 'lec' ? 'CLASS' : 'OFFICE_HOURS'),
+      kind: kind === 'CLASS' || kind === 'OFFICE_HOURS' ? kind : (['ta', 'lec', 'supply', 'judge'].includes(normS(role)) ? 'CLASS' : 'OFFICE_HOURS'),
       role, lop: c[ix.lop] || (normS(role) === 'fixed' ? 'Trực trải nghiệm' : ''), bu: c[ix.bu] || '',
       students: Number(c[ix.stu]) || 0, cong: Number(String(c[ix.dur] || '').replace(',', '.')) || 0,
       tps: st === 'checked' ? 'checked' : st ? 'unchecked' : '', salary: hrMoney(c[ix.total]), salTxt: ''
@@ -1879,19 +1884,33 @@ function renderCo() {
     const v = { ...coBlank(), ...(coVals[i] || {}) };
     const id = coId(v.link);
     const opts = CO_ST.map(x => `<option value="${x}"${x === v.status ? ' selected' : ''}>${x}</option>`).join('');
-    h += `<div class="co-row"><b class="co-n">HV ${i + 1}</b><div class="co-f">`
+    h += `<div class="co-row"><b class="co-n">HV ${i + 1}</b><button type="button" class="btn sm danger co-del" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button><div class="co-f">`
       + `<div class="row3">${txt('co-cand', 'Candidate', v.candidate)}${txt('co-course', 'Course', v.course, 'ROB4B')}`
       + `<label class="co-fl"><span>Status</span><select class="co-st st-${v.status.toLowerCase()}">${opts}</select></label></div>`
       + `<label class="co-fl"><span>ID checkout</span><div class="lnk-row"><input type="text" class="co-id" inputmode="numeric" autocomplete="off" value="${esc(id)}" /><a class="btn sm co-open" target="_blank" rel="noopener"${id ? ` href="${esc(coUrl(id))}"` : ' hidden'}>Mở ↗</a></div></label>`
       + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2" placeholder="Chỉ cho học viên này">${esc(v.note)}</textarea></label>`
       + `</div></div>`;
   }
+  const lost = coVals.slice(n).filter(coFilled).length;
+  if (lost) h += `<p class="co-warn">${lost} HV đã nhập thông tin sẽ bị bỏ khi lưu. Tăng lại số HV, rồi dùng ✕ để xoá đúng người.</p>`;
   $('coList').innerHTML = h;
 }
-function coOut() {
-  const n = coCount();
-  if (!n) return [];
+const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
+function coDel(i) {
   coRead();
+  if (coFilled(coVals[i]) && !confirm('Xoá thông tin HV ' + (i + 1) + (coVals[i].candidate ? ' (' + coVals[i].candidate + ')' : '') + '?')) return;
+  const n = coCount();
+  coVals.splice(i, 1);
+  $('coList').innerHTML = '';
+  $('fStudents').value = n - 1;
+  renderCo();
+  updateSalaryPreview();
+}
+function coOut() {
+  coRead();
+  const hidden = formType !== 'FIXED' || $('fCancelled').checked;
+  const n = hidden ? coVals.length : coCount();
+  if (!n) return [];
   const out = [];
   for (let i = 0; i < n; i++) {
     const v = { ...coBlank(), ...(coVals[i] || {}) };
@@ -1928,6 +1947,7 @@ function readForm() {
     pct: old ? old.pct : '',
     salary: 0
   };
+  if (isEvent(r)) r.salary = Number($('fEvent').value) || 0;
   r.pct = pctOf(r);
   return r;
 }
@@ -1935,6 +1955,7 @@ function updateSalaryPreview() {
   const r = readForm();
   const v = salaryFor(r, editId ? findRow(editId) : null);
   $('fSal').textContent = v ? mny(v) : '—';
+  $('fEvent').hidden = !isEvent(r);
   $('fSt').textContent = 'ST: ' + fmtSt(stOf(r.start, r.end)) + ' giờ';
   const badTime = r.start && r.end && r.end <= r.start;
   const clash = r.date && r.start && r.end ? rows.find(x => x.id !== editId && x.date === r.date && !x.cancel && x.start && x.end && x.start < r.end && r.start < x.end) : null;
@@ -2115,6 +2136,7 @@ function openForm(id = null, preset = null, isDup = false) {
   $('fCheck').checked = !!(id && r.check);
   $('chkWrap').hidden = !id;
   coVals = (r.checkouts || []).map((x, i) => ({ ...coBlank(), title: x.title || '', createdAt: x.createdAt || '', crm: x.crm || '', tpsOwn: x.tps && x.link && x.tps !== x.link ? x.tps : '', candidate: x.candidate || '', course: x.course || '', status: CO_ST.includes(x.status) ? x.status : 'WAITING', link: coUrl(coId(x.link || (i === 0 ? x.tps : '') || '')), note: x.note || '' }));
+  $('fEvent').value = isEvent(r) && r.salary > 0 ? r.salary : '';
   $('coList').innerHTML = '';
   $('fDel').hidden = !id;
   $('fDup').hidden = !id;
@@ -2673,6 +2695,8 @@ $('fMail').addEventListener('input', applyMail);
 $('fLink').addEventListener('input', syncOpen);
 $('fOpen').addEventListener('click', () => { if (editId) markOpened(editId); });
 $('fStudents').addEventListener('input', renderCo);
+$('fEvent').addEventListener('input', updateSalaryPreview);
+$('coList').addEventListener('click', e => { const b = e.target.closest('.co-del'); if (b) coDel(Number(b.dataset.i)); });
 $('fCancelled').addEventListener('change', renderCo);
 $('coList').addEventListener('input', e => {
   if (!e.target.classList.contains('co-id')) return;
