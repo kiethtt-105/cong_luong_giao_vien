@@ -220,14 +220,9 @@ function profileCard() {
 
 function overviewCard() {
   const rk = rankAt(today());
-  const on = mfa ? mfaOn() : null;
-  const nPk = mfa ? mfa.passkeys.length : 0;
-  const mfaSub = mfa ? [mfa.totp ? 'Ứng dụng xác thực' : '', nPk ? nPk + ' passkey' : ''].filter(Boolean).join(' · ') || 'Chưa bật' : 'Đang kiểm tra…';
   const tile = (tag, attrs, lb, val, sub, cls = '') => `<${tag} class="ov-t ${cls}" ${attrs}><span>${lb}</span><b>${val}</b><em>${sub}</em></${tag}>`;
   return '<section class="set-ov">'
     + tile('a', 'href="profile.html"', 'Rank hiện tại', rk ? esc(rk) : 'Chưa chọn', rk ? 'Xem đơn giá' : 'Chọn trong Hồ sơ', rk ? '' : 'is-warn')
-    + tile('button', 'type="button" data-act="go" data-v="mfa"', 'Bảo mật 2 lớp', on === null ? '…' : on ? 'Đã bật' : 'Chưa bật', mfaSub, on === false ? 'is-warn' : on ? 'ok' : '')
-    + tile('button', 'type="button" data-act="go" data-v="dev"', 'Thiết bị đăng nhập', devList ? devList.length : '…', devList ? 'Xem và đăng xuất' : 'Đang tải…')
     + '</section>';
 }
 

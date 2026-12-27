@@ -1588,7 +1588,7 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .menu-t{padding:12px 16px 6px;font-size:calc(11.5px*var(--fs,1));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .menu-t+button{border-top:0}
 
-.set-ov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.set-ov{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
 .ov-t{display:grid;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh);color:inherit;text-align:left;text-decoration:none;font:inherit;cursor:pointer;min-width:0}
 .ov-t:hover{background:var(--tint)}
 .ov-t span{font-size:calc(11px*var(--fs,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}

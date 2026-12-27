@@ -585,7 +585,7 @@ let cur = 'home', month = ymOf(new Date()), calSel = today(), rcYm = month;
 let selMode = false;
 const sel = new Set();
 const flt = { q: '', type: '', st: '', bu: '', nolink: false, diff: false, all: false };
-const fltCount = () => (flt.all ? 1 : 0) + (flt.bu ? 1 : 0) + (flt.nolink ? 1 : 0) + (flt.diff ? 1 : 0) + (flt.type ? 1 : 0) + (flt.st ? 1 : 0);
+const fltCount = () => (flt.all ? 1 : 0) + (flt.bu ? 1 : 0) + (flt.nolink ? 1 : 0) + (flt.diff ? 1 : 0) + (flt.type ? 1 : 0);
 const resetFlt = () => Object.assign(flt, { q: '', type: '', st: '', bu: '', nolink: false, diff: false, all: false });
 const saveNav = () => { try { sessionStorage.setItem(NAV_KEY, JSON.stringify({ cur, month, calSel, rcYm, flt })); } catch {} };
 let editId = null, editBase = '', formType = '', repeatDows = new Set();
@@ -997,7 +997,6 @@ function fltHtml() {
   const flags = (nNoLink || flt.nolink ? chip('fflag', 'nolink', 'Thiếu link LMS · ' + nNoLink, flt.nolink) : '') + (nDiff || flt.diff ? chip('fflag', 'diff', 'Lương lệch đơn giá · ' + nDiff, flt.diff) : '');
   return `<div class="f"><span>Phạm vi</span><div class="chips">${chip('fscope', 'm', 'Tháng đang xem', !flt.all)}${chip('fscope', 'a', 'Tất cả các tháng', flt.all)}</div></div>`
     + (types.length ? `<div class="f"><span>Loại trực</span><div class="chips">${chip('fftype', '', 'Tất cả', !flt.type)}${types.map(t => chip('fftype', t, t, flt.type === t)).join('')}</div></div>` : '')
-    + `<div class="f"><span>Trạng thái</span><div class="chips">${chip('ffst', '', 'Tất cả', !flt.st)}${chip('ffst', 'da', 'Đã check', flt.st === 'da')}${chip('ffst', 'chua', 'Chưa check', flt.st === 'chua')}</div></div>`
     + (bus.length ? `<div class="f"><span>Cơ sở</span><div class="chips">${chip('fbu', '', 'Tất cả', !flt.bu)}${bus.map(b => chip('fbu', b, b, flt.bu === b)).join('')}</div></div>` : '')
     + (flags ? `<div class="f"><span>Cần xử lý</span><div class="chips">${flags}</div></div>` : '')
     + fixBtn();
@@ -1173,7 +1172,7 @@ function vHome() {
   const typeOpts = '<option value="">Tất cả dữ liệu</option>' + TYPES.map(t => `<option value="${esc(t)}"${flt.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const tab = (act, v, ic, label, on) => `<button type="button" class="ptab${on ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${ico(ic)}${label}</button>`;
   return '<div class="tps">'
-    + `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(String(nm).trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.maLms || UID)}</span></div><button type="button" class="btn sm pf-up" data-act="rkReload">Cập nhật</button></div>`
+    + `<section class="pf-card"><div class="pf-ban"><span class="pf-av">${esc(String(nm).trim().charAt(0).toUpperCase() || 'G')}</span><div class="pf-nm"><b>${esc(nm.toUpperCase())}</b><span>${esc(cfg.maLms || UID)}</span></div><button type="button" class="btn sm pf-up" data-act="rkReload">Tải rank</button></div>`
     + `<div class="pf-bar"><div class="pf-tabs">${tab('', '', 'recon', 'Kiểm tra công &amp; lương', true)}${tab('closeOpen', '', 'check', 'Chốt công', false)}${tab('tsOpen', '', 'list', 'Xuất bảng công', false)}</div>`
     + periodBar(monthLabel(month), { today: 'Tháng này' }).replace('class="period"', 'class="period pf-period"') + '</div></section>'
     + '<section class="next" id="nx" hidden></section>'
@@ -2590,7 +2589,6 @@ const ACT = {
   fscope: b => { flt.all = b.dataset.v === 'a'; refreshFlt(); },
   fbu: b => { flt.bu = flt.bu === b.dataset.v ? '' : b.dataset.v; refreshFlt(); },
   fftype: b => { flt.type = flt.type === b.dataset.v ? '' : b.dataset.v; refreshFlt(); },
-  ffst: b => { flt.st = flt.st === b.dataset.v ? '' : b.dataset.v; refreshFlt(); },
   fltClear: () => { resetFlt(); const q = $('q'); if (q) q.value = ''; refreshFlt(); },
   fflag: b => { flt[b.dataset.v] = !flt[b.dataset.v]; refreshFlt(); },
   selMode: () => { selMode = !selMode; if (!selMode) sel.clear(); renderAll(); },
