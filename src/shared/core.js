@@ -521,19 +521,6 @@ const DEFAULT_KEYS = [
 ];
 const keyOf = id => (DEFAULT_KEYS.find(x => x[0] === id) || [])[2] || '';
 
-function keyHints() {
-  document.querySelectorAll('#tabbar button').forEach(b => {
-    if (b.querySelector('.kh')) return;
-    const id = b.id === 'tabAdd' ? 'add' : (b.dataset.tab || '');
-    const k = keyOf(id);
-    if (!k) return;
-    const el = document.createElement('kbd');
-    el.className = 'kh';
-    el.textContent = k;
-    b.appendChild(el);
-    b.title = (b.textContent.replace(k, '').trim() || id) + ' (' + k + ')';
-  });
-}
 const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'profile', 'recon', 'lop', 'set', 'quick']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
 const keysBody = () => ''
   + KEY_GROUPS.map(([title, ids]) => '<div class="keys-sec"><h4>' + title + '</h4><div class="keys-grid">'
@@ -567,36 +554,18 @@ document.addEventListener('keydown', e => {
   if (k && k.open) k.close(); else showKeys();
 });
 
-function kbButton() {
-  const bar = document.querySelector('#app .appbar');
-  if (!bar || document.getElementById('kbBtn')) return;
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.id = 'kbBtn';
-  b.className = 'kb-btn';
-  b.title = 'Phím tắt (?)';
-  b.setAttribute('aria-label', 'Xem phím tắt');
-  b.innerHTML = ico('kbd') + '<span>Phím tắt</span><kbd class="kh on">?</kbd>';
-  b.onclick = showKeys;
-  bar.appendChild(b);
-}
-function keyFootHint() {
-  document.querySelectorAll('.pg-by .kb-hint').forEach(el => { if (el.previousSibling && el.previousSibling.nodeName === 'BR') el.previousSibling.remove(); el.remove(); });
-}
-
 function dockTools() {
   const bar = document.getElementById('tabbar'), ab = document.querySelector('#app .appbar'), app = document.getElementById('app');
   if (!bar || !ab || !app) return;
   const wide = matchMedia('(min-width:1024px)').matches;
-  [['sync', bar, ab], ['fbFab', bar, ab], ['kbBtn', bar, ab], ['admBtn', bar, app]].forEach(([id, onWide, onNarrow]) => {
+  [['sync', bar, ab], ['fbFab', bar, ab], ['admBtn', bar, app]].forEach(([id, onWide, onNarrow]) => {
     const el = id === 'admBtn' ? document.querySelector('.adm-btn') : document.getElementById(id);
     const to = wide ? onWide : onNarrow;
     if (el && el.parentNode !== to) to.appendChild(el);
   });
 }
 matchMedia('(min-width:1024px)').addEventListener('change', dockTools);
-const initHints = () => { keyHints(); keyFootHint(); kbButton(); dockTools(); };
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHints); else initHints();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dockTools); else dockTools();
 const normKey = e => {
   if (e.key === 'ArrowLeft') return '←';
   if (e.key === 'ArrowRight') return '→';
@@ -909,11 +878,6 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
 (() => {
   const set = document.querySelector('#tabbar [data-tab="set"]');
   if (!set) return;
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.dataset.tab = 'lop';
-  b.innerHTML = ico('list') + '<span>Lớp</span>';
-  set.before(b);
   const q = document.createElement('button');
   q.type = 'button';
   q.dataset.tab = 'quick';
