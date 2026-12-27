@@ -1,5 +1,3 @@
-// Thẻ “Lớp”: chọn nhanh lớp và buổi, cộng sao cho học viên. Không check, không sửa ca ở đây (làm ở Tổng quan).
-// Chỉ cho ca CLASS (TA, LEC, SUPPLY, JUDGE). Vẽ vào #view của app.js nên chuyển thẻ không phải tải lại trang
 const Lop = (() => {
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -8,7 +6,6 @@ const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ
 const norm = s => String(s || '').trim().toLowerCase();
 const isClass = r => ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase());
 const codeOf = r => String(r.classCode || '').trim();
-// Màu thẻ: lấy từ Admin (catalog_types.color), chưa đặt thì dùng màu mặc định
 const DEF_COLOR = { TA: '#2563eb', LEC: '#7c3aed', SUPPLY: '#ea580c', MAKEUP: '#0d9488', JUDGE: '#db2777', FIXED: '#16a34a' };
 const colorOf = t => {
   const c = String(ruleOf(t).color || '');
@@ -17,12 +14,10 @@ const colorOf = t => {
 const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
 
 
-let box = null, list = null, cur = null, date = '', editing = false, query = '', timer = 0, chain = Promise.resolve(), pending = 0, loading = false, error = '', state = '', board = null;
+let box = null, list = null, cur = null, date = '', editing = false, planning = false, query = '', timer = 0, chain = Promise.resolve(), pending = 0, loading = false, error = '', state = '', board = null;
 const params = new URLSearchParams(location.search);
-// Lớp đang mở nằm trên URL nên F5 không mất
 let want = norm(params.get('code')), wantId = params.get('id') || '';
-let chosen = false; // false: chưa tự chọn lớp nào, app chọn theo ca gần nhất
-// Khoảng cách từ bây giờ tới ca, ca đang diễn ra tính là 0
+let chosen = false;
 const gap = r => {
   const at = t => new Date(r.date + 'T' + (t || '00:00')).getTime(), now = Date.now();
   return Math.max(at(r.start) - now, now - at(r.end || r.start), 0);
@@ -42,6 +37,7 @@ style.textContent = `
 .lp input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1 1 140px}
 .lp section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .lp .state{color:var(--mut);font-size:13px;margin-right:auto}
+.lp .plan span{min-width:34px;align-self:center;font-weight:700}
 .lp .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:12px}
 .st-card{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:12px 10px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px}
 .st-card b{font-size:18px;line-height:1.2;overflow-wrap:anywhere}
@@ -77,7 +73,6 @@ function flush() {
 }
 addEventListener('beforeunload', e => { if (dirty.size || pending) { flush(); e.preventDefault(); e.returnValue = ''; } });
 
-// Lớp lấy sẵn từ ca dạy có mã lớp; chỉ lưu vào database khi bạn sửa gì đó
 function fromShifts() {
   const by = {};
   rows.filter(r => isClass(r) && codeOf(r)).sort((a, b) => b.date.localeCompare(a.date))
@@ -88,16 +83,28 @@ function fromShifts() {
     list.push({ id: idOf(key), code: codeOf(last), course: '', bu: last.bu || '', schedule: THU[new Date(last.date + 'T00:00').getDay()] + ' ' + [last.start, last.end].filter(Boolean).join('–'), students: [], sessions: [] });
   });
 }
-// Các buổi của lớp: ngày có ca, cộng ngày cũ đã lỡ cho sao
 function daysOf(c) {
   const d = [...new Set([
+    ...(c.plan || []).map(p => p.date),
     ...shiftsOf(c.code).filter(r => !r.cancel).map(r => r.date),
     ...c.sessions.filter(s => Object.values(s.stars || {}).some(Boolean)).map(s => s.date)
   ])].sort();
-  return d.length ? d : [today()]; // lớp tự tạo chưa có ca nào
+  return d.length ? d : [today()];
 }
 const nearestDay = days => { const far = d => Math.abs(new Date(d) - new Date(today())); return [...days].sort((a, b) => far(a) - far(b))[0]; };
 
+const addDays = (d, n) => {
+  const x = new Date(d + 'T00:00Z');
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
+function planHtml() {
+  const plan = cur.plan || [], last = shiftsOf(cur.code).sort((a, b) => b.date.localeCompare(a.date))[0] || {};
+  const inp = (type, attr, label, value) => `<input type="${type}" ${attr} aria-label="${label}" value="${h(value || '')}">`;
+  return `<section><div class="bar">${inp('number', 'data-gen="n" min="1" max="100"', 'Số buổi', plan.length || 14)}${inp('date', 'data-gen="date"', 'Ngày bắt đầu', plan[0]?.date || date)}${inp('time', 'data-gen="start"', 'Giờ bắt đầu', plan[0]?.start || last.start)}${inp('time', 'data-gen="end"', 'Giờ kết thúc', plan[0]?.end || last.end)}${btn('gen', 'Tạo lịch')}</div>
+    ${plan.map((p, i) => `<div class="bar plan"><span>#${i + 1}</span>${inp('date', `data-p="${h(p.id)}" data-k="date"`, 'Ngày buổi ' + (i + 1), p.date)}${inp('time', `data-p="${h(p.id)}" data-k="start"`, 'Giờ bắt đầu buổi ' + (i + 1), p.start)}${inp('time', `data-p="${h(p.id)}" data-k="end"`, 'Giờ kết thúc buổi ' + (i + 1), p.end)}${btn('delDay', '✕', `data-id="${h(p.id)}" aria-label="Xoá buổi ${i + 1}"`)}</div>`).join('')}
+    <div class="bar">${btn('addDay', '+ Thêm buổi')}</div></section>`;
+}
 const session = d => cur.sessions.find(s => s.date === d);
 function sessionFor(d) {
   let s = session(d);
@@ -113,13 +120,11 @@ function title() {
   document.getElementById('abTitle').textContent = 'Lớp';
   document.title = (cur?.code || 'Lớp') + ' · Bảng Công Giáo Viên';
 }
-// Tìm theo mã lớp hoặc tên học viên: chỉ ẩn/hiện nút, không vẽ lại để khỏi mất con trỏ
 function filter() {
   const words = fold(query).split(' ').filter(Boolean);
   box.querySelectorAll('.cls').forEach(b => { const t = fold(b.dataset.q); b.hidden = !words.every(w => t.includes(w)); });
 }
 
-// Lớp đã lưu từ ca Office hour trước đây: chỉ ẩn đi, không xoá dữ liệu
 const ohOnly = code => {
   const k = norm(code);
   if (!k || rows.some(r => isClass(r) && norm(codeOf(r)) === k)) return false;
@@ -133,8 +138,7 @@ function draw() {
     return;
   }
   fromShifts();
-  if (want && ohOnly(want)) want = ''; // link cũ tới lớp Office hour
-  // Lớp có ca gần bây giờ nhất đứng đầu để bấm cho nhanh
+  if (want && ohOnly(want)) want = '';
   const near = c => Math.min(...shiftsOf(c.code).filter(r => !r.cancel).map(gap), 9e15);
   const classes = mine().sort((a, b) => near(a) - near(b) || String(a.code).localeCompare(String(b.code), 'vi', { numeric: true }));
   if (want || wantId) {
@@ -155,19 +159,19 @@ function draw() {
     const days = daysOf(cur);
     if (!days.includes(date)) date = nearestDay(days);
     x += `<div class="strip days">${days.map(d => btn('day', d.split('-').reverse().slice(0, 2).join('/'), `data-id="${d}" title="${d.split('-').reverse().join('/')}"`, d === date)).join('')}</div>`;
-    x += `<div class="bar"><span class="state">${h(state)}</span>${cur.students.length ? btn('board', '⭐ Chiếu bảng sao') : ''}${btn('edit', editing ? 'Xong' : 'Sửa danh sách')}</div>`;
-    if (editing) {
+    x += `<div class="bar"><span class="state">${h(state)}</span>${cur.students.length ? btn('board', '⭐ Chiếu bảng sao') : ''}${btn('new', '+ Thêm lớp')}${btn('plan', 'Lịch học', '', planning)}${btn('edit', editing ? 'Xong' : 'Sửa danh sách')}</div>`;
+    if (planning) x += planHtml();
+    else if (editing) {
       x += `<section><div class="bar">${field('code', 'Mã lớp')}${field('course', 'Khoá')}${field('bu', 'Cơ sở')}${field('schedule', 'Lịch học')}</div>
         ${cur.students.map((v, i) => `<div class="bar"><span>${i + 1}.</span><input data-s="${h(v.id)}" placeholder="Tên học viên" value="${h(v.name)}">${btn('delSt', '✕', `data-id="${h(v.id)}" aria-label="Xoá học viên"`)}</div>`).join('')}
         <div class="bar">${btn('addSt', '+ Thêm học viên')}</div></section>
-        <div class="bar">${btn('new', '+ Thêm lớp')}<span style="margin-right:auto"></span>${btn('delClass', 'Xoá lớp')}</div>`;
+        <div class="bar"><span style="margin-right:auto"></span>${btn('delClass', 'Xoá lớp')}</div>`;
     } else {
       x += cur.students.length ? `<div class="grid">${cards()}</div>` : `<section>Lớp này chưa có học viên.</section>${btn('addSt', '+ Thêm học viên')}`;
     }
   }
   const finding = box.contains(document.activeElement) && 'find' in (document.activeElement.dataset || {});
   box.innerHTML = `<div class="lp">${x}</div>`;
-  // Đưa lớp và buổi đang chọn vào tầm nhìn
   box.querySelectorAll('.strip').forEach(el => {
     const on = el.querySelector('.on');
     if (on) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - on.offsetWidth) / 2;
@@ -178,7 +182,7 @@ function draw() {
   syncUrl();
 }
 function syncUrl() {
-  if (!cur || !chosen || want || wantId) return; // chưa tìm thấy lớp trên URL thì giữ nguyên, chờ dữ liệu về
+  if (!cur || !chosen || want || wantId) return;
   const q = new URLSearchParams(cur.code ? { code: cur.code } : { id: cur.id });
   try { history.replaceState(history.state, '', 'lop.html?' + q); } catch {}
 }
@@ -191,15 +195,12 @@ async function load() {
   if (box && box.isConnected && document.body.dataset.page === 'lop') draw();
 }
 
-// Bảng sao: màn hình chiếu cho học viên. Chỉ có tên và sao, cộng trừ ngay tại đây.
-// Thẻ giữ nguyên thứ tự để không nhảy chỗ khi bấm và không xếp bạn ít sao xuống cuối
 function hide() {
   if (!board) return;
   board.remove(); board = null;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
-// Thẻ sao dùng chung cho trang và màn hình chiếu
 function cards() {
   const kids = cur.students, top = [...new Set(kids.map(v => total(v.id)).filter(n => n > 0))].sort((a, b) => b - a);
   const now = (session(date) || { stars: {} }).stars;
@@ -246,9 +247,24 @@ async function onClick(e) {
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'choose') { cur = list.find(c => c.id === id) || cur; date = want = wantId = ''; editing = false; }
   else if (a === 'day') date = id;
-  else if (a === 'edit') editing = !editing;
+  else if (a === 'edit') { editing = planning || !editing; planning = false; }
+  else if (a === 'plan') { planning = !planning; editing = false; }
+  else if (a === 'gen') {
+    const c = cur, v = k => box.querySelector(`[data-gen="${k}"]`).value;
+    const n = Math.min(100, Math.floor(Number(v('n')))), from = v('date'), start = v('start'), end = v('end');
+    if (!(n > 0) || !from) return;
+    if (c.plan?.length && !(await showConfirm('Lịch hiện tại của lớp sẽ được thay bằng lịch mới.', 'Tạo lại lịch', 'Tạo lại'))) return;
+    c.plan = Array.from({ length: n }, (_, i) => ({ id: uid(), date: addDays(from, i * 7), start, end }));
+    save(c);
+  }
+  else if (a === 'addDay') {
+    const plan = cur.plan || (cur.plan = []), p = plan[plan.length - 1];
+    plan.push({ id: uid(), date: p ? addDays(p.date, 7) : date, start: p?.start || '', end: p?.end || '' });
+    save(cur);
+  }
+  else if (a === 'delDay') { cur.plan = cur.plan.filter(p => p.id !== id); save(cur); }
   else if (a === 'board') return showBoard();
-  else if (a === 'new') { want = wantId = query = ''; cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); editing = true; save(cur); }
+  else if (a === 'new') { want = wantId = query = ''; planning = false; cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); editing = true; save(cur); }
   else if (a === 'addSt') { cur.students.push({ id: uid(), name: '' }); editing = true; save(cur); draw(); [...box.querySelectorAll('[data-s]')].pop()?.focus(); return; }
   else if (a === 'delSt') {
     const s = cur.students.find(v => v.id === id);
@@ -271,6 +287,17 @@ function onInput(e) {
   if ('find' in d) { query = e.target.value; filter(); return; }
   if (!cur) return;
   chosen = true;
+  if (d.p) {
+    const p = cur.plan.find(v => v.id === d.p), v = e.target.value;
+    if (d.k === 'date') {
+      if (!v) return;
+      const old = session(p.date);
+      if (old && !session(v)) old.date = v;
+    }
+    p[d.k] = v;
+    save(cur);
+    return;
+  }
   if (d.f) cur[d.f] = e.target.value;
   else if (d.s) cur.students.find(v => v.id === d.s).name = e.target.value;
   else return;
@@ -279,21 +306,17 @@ function onInput(e) {
 }
 
 return {
-  // Ca được tạo lớp thì trả về mã lớp ('' nếu chưa có), loại khác trả về null
   codeOf: r => (isClass(r) ? codeOf(r) : null),
-  // Bấm link Class ở Tổng quan, Lịch: mở đúng lớp và đúng buổi của ca đó
   focus(r) { want = norm(codeOf(r)); wantId = query = ''; date = r.date; editing = false; chosen = false; },
   hide,
-  // Màu loại ca đổi ra sắc độ để Tổng quan, Lịch dùng chung bảng màu với trang Lớp
   hueOf(t) {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(colorOf(t).slice(i, i + 2), 16)), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
-    if (d < 60) return null; // xám (loại chưa đặt màu): để app.js tự chọn
+    if (d < 60) return null;
     const x = max === r ? (g - b) / d + 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
     return Math.round(x * 60) % 360;
   },
   render(v) {
     if (box !== v) { box = v; }
-    // app.js dùng chung #view cho mọi thẻ nên chỉ xử lý sự kiện của phần tử nằm trong .lp
     if (!v.dataset.lpBound) {
       v.dataset.lpBound = '1';
       v.addEventListener('click', e => { if (e.target.closest('.lp')) onClick(e); });
