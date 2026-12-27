@@ -5,7 +5,11 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 const THU = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const norm = s => String(s || '').trim().toLowerCase();
 const isClass = r => ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase());
-const codeOf = r => String(r.classCode || '').trim();
+// Thẻ Class: ca TA/LEC/SUPPLY/JUDGE. Thẻ OH: các ca còn lại (Fixed, Makeup…). Event không thuộc thẻ nào.
+const isEv = r => /^EN?VENT$/i.test(String(r.type).trim());
+const kindTab = r => (isClass(r) ? 'class' : 'oh');
+const codeOf = r => String(r.classCode || '').trim() || (String(r.type).toUpperCase() === 'FIXED' ? 'Trực trải nghiệm' : '');
+const TABS = { class: ['📚', 'Class', 'Lớp chính khóa'], oh: ['🧑‍🏫', 'OH', 'Office Hour'] };
 const DEF_COLOR = { TA: '#2563eb', LEC: '#7c3aed', SUPPLY: '#ea580c', MAKEUP: '#0d9488', JUDGE: '#db2777', FIXED: '#16a34a' };
 const colorOf = t => {
   const c = String(ruleOf(t).color || '');
@@ -22,7 +26,8 @@ const gap = r => {
   const at = t => new Date(r.date + 'T' + (t || '00:00')).getTime(), now = Date.now();
   return Math.max(at(r.start) - now, now - at(r.end || r.start), 0);
 };
-const shiftsOf = code => rows.filter(r => isClass(r) && norm(code) && norm(codeOf(r)) === norm(code));
+let tab = params.get('tab') === 'oh' ? 'oh' : 'class';
+const shiftsOf = (code, t = tab) => rows.filter(r => !isEv(r) && kindTab(r) === t && norm(code) && norm(codeOf(r)) === norm(code));
 const dirty = new Set(), gone = new Set();
 
 const style = document.createElement('style');
@@ -30,6 +35,15 @@ style.textContent = `
 .view:has(>.lp),.view>.lp{display:block!important;max-width:1180px!important;width:100%;margin-inline:auto}
 .lp{color:var(--ink)}
 .lp .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.lp .kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.lp .kind{display:flex;align-items:center;gap:12px;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:18px;cursor:pointer}
+.lp .kind.on{background:var(--tint);border-color:var(--pri);color:var(--ink)}
+.lp .kind i{font-style:normal;font-size:26px}
+.lp .kind span{display:grid;min-width:0;margin-right:auto}
+.lp .kind b{font-size:18px}
+.lp .kind em{font-style:normal;font-size:13px;color:var(--mut)}
+.lp .kind strong{font-size:24px}
+@media(max-width:420px){.lp .kind{gap:8px;padding:10px}.lp .kind i{display:none}}
 .lp .strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin-bottom:10px}
 .lp .strip>button{flex:none}
 .lp .cls{font:inherit;font-weight:700;font-size:16px;padding:10px 16px;border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer}
@@ -82,7 +96,7 @@ addEventListener('beforeunload', e => { if (dirty.size || pending) { flush(); e.
 
 function fromShifts() {
   const by = {};
-  rows.filter(r => isClass(r) && codeOf(r)).sort((a, b) => b.date.localeCompare(a.date))
+  rows.filter(r => !isEv(r) && codeOf(r)).sort((a, b) => b.date.localeCompare(a.date))
     .forEach(r => { (by[norm(codeOf(r))] = by[norm(codeOf(r))] || []).push(r); });
   Object.entries(by).forEach(([key, rs]) => {
     if (gone.has(key) || list.some(c => norm(c.code) === key)) return;
@@ -144,12 +158,14 @@ function filter() {
   box.querySelectorAll('.cls').forEach(b => { const t = fold(b.dataset.q); b.hidden = !words.every(w => t.includes(w)); });
 }
 
-const ohOnly = code => {
-  const k = norm(code);
-  if (!k || rows.some(r => isClass(r) && norm(codeOf(r)) === k)) return false;
-  return /(^|-)fixed-/.test(k) || rows.some(r => norm(codeOf(r)) === k);
-};
-const mine = () => list.filter(c => !ohOnly(c.code));
+// Lớp chưa có ca nào (thêm tay) nằm ở thẻ đã tạo ra nó
+function inTab(c, t) {
+  if (shiftsOf(c.code, t).length) return true;
+  if (shiftsOf(c.code, t === 'class' ? 'oh' : 'class').length) return false;
+  const oh = c.kind === 'oh' || /(^|-)fixed-/.test(norm(c.code));
+  return t === 'oh' ? oh : !oh;
+}
+const inCur = t => list.filter(c => inTab(c, t));
 
 function draw() {
   if (!list) {
@@ -157,9 +173,13 @@ function draw() {
     return;
   }
   fromShifts();
-  if (want && ohOnly(want)) want = '';
+  const hitBy = c => (want ? norm(c.code) === want : c.id === wantId);
+  if ((want || wantId) && !inCur(tab).some(hitBy)) {
+    const other = tab === 'class' ? 'oh' : 'class';
+    if (inCur(other).some(hitBy)) tab = other;
+  }
   const near = c => Math.min(...shiftsOf(c.code).filter(r => !r.cancel).map(gap), 9e15);
-  const classes = mine().sort((a, b) => near(a) - near(b) || String(a.code).localeCompare(String(b.code), 'vi', { numeric: true }));
+  const classes = inCur(tab).sort((a, b) => near(a) - near(b) || String(a.code).localeCompare(String(b.code), 'vi', { numeric: true }));
   if (want || wantId) {
     const hit = classes.find(c => (want ? norm(c.code) === want : c.id === wantId));
     if (hit) { cur = hit; chosen = true; want = wantId = ''; }
@@ -171,9 +191,10 @@ function draw() {
     const type = shiftsOf(c.code)[0]?.type;
     return `<button type="button" class="cls${c === cur ? ' on' : ''}" style="--c:${type ? colorOf(type) : 'var(--line)'}" data-lp="choose" data-id="${h(c.id)}" data-q="${h([c.code, ...c.students.map(v => v.name)].join(' '))}">${h(c.code || 'Lớp mới')}</button>`;
   }).join('');
-  let x = classes.length > 6 ? `<div class="bar"><input type="search" data-find placeholder="Tìm mã lớp, tên học viên…" aria-label="Tìm lớp" autocomplete="off" value="${h(query)}"></div>` : '';
+  let x = `<div class="kinds">${Object.entries(TABS).map(([k, [icon, name, sub]]) => `<button type="button" class="kind${tab === k ? ' on' : ''}" data-lp="tab" data-id="${k}" aria-pressed="${tab === k}"><i>${icon}</i><span><b>${name}</b><em>${sub}</em></span><strong>${inCur(k).length}</strong></button>`).join('')}</div>`;
+  x += classes.length > 6 ? `<div class="bar"><input type="search" data-find placeholder="Tìm mã lớp, tên học viên…" aria-label="Tìm lớp" autocomplete="off" value="${h(query)}"></div>` : '';
   x += `<div class="strip">${chips}</div>`;
-  if (!cur) x += `<section>Chưa có lớp nào.</section>${btn('new', '+ Thêm lớp')}`;
+  if (!cur) x += `<section>${tab === 'oh' ? 'Chưa có lớp Office Hour nào.' : 'Chưa có lớp nào.'}</section>${btn('new', '+ Thêm lớp')}`;
   else {
     const days = daysOf(cur);
     if (!days.includes(date)) date = nearestDay(days);
@@ -202,7 +223,7 @@ function draw() {
 }
 function syncUrl() {
   if (!cur || !chosen || want || wantId) return;
-  const q = new URLSearchParams(cur.code ? { code: cur.code } : { id: cur.id });
+  const q = new URLSearchParams({ tab, ...(cur.code ? { code: cur.code } : { id: cur.id }) });
   try { history.replaceState(history.state, '', 'lop.html?' + q); } catch {}
 }
 
@@ -265,6 +286,7 @@ async function onClick(e) {
   chosen = true;
   if (a === 'retry') { error = ''; load(); }
   else if (a === 'choose') { cur = list.find(c => c.id === id) || cur; date = want = wantId = ''; editing = false; }
+  else if (a === 'tab') { if (tab === id) return; tab = id; cur = null; chosen = false; date = query = want = wantId = ''; editing = planning = false; try { history.replaceState(history.state, '', 'lop.html?tab=' + tab); } catch {} }
   else if (a === 'day') date = id;
   else if (a === 'edit') { editing = planning || !editing; planning = false; }
   else if (a === 'plan') { planning = !planning; editing = false; }
@@ -289,6 +311,23 @@ async function onClick(e) {
     save(cur);
   }
   else if (a === 'delDay') { cur.plan = (cur.plan || []).filter(p => p.date !== id); save(cur); }
+  else if (a === 'board') return showBoard();
+  else if (a === 'new') { want = wantId = query = ''; planning = false; cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [], kind: tab }; list.push(cur); chosen = true; editing = true; save(cur); }
+  else if (a === 'addSt') { cur.students.push({ id: uid(), name: '' }); editing = true; save(cur); draw(); [...box.querySelectorAll('[data-s]')].pop()?.focus(); return; }
+  else if (a === 'delSt') {
+    const s = cur.students.find(v => v.id === id);
+    const c = cur;
+    if (!(await showConfirm('Xoá ' + (s.name || 'học viên này') + ' khỏi lớp ' + (c.code || '') + '?', 'Xoá học viên', 'Xoá'))) return;
+    c.students = c.students.filter(v => v !== s); save(c);
+  } else if (a === 'delClass') {
+    const old = cur;
+    if (!(await showConfirm('Lớp ' + (old.code || 'mới') + ' cùng toàn bộ học viên và sao sẽ bị xoá.', 'Xoá lớp', 'Xoá lớp'))) return;
+    dirty.delete(old);
+    chain = chain.then(() => Api.classDelete(old.id))
+      .then(() => { gone.add(norm(old.code)); list = list.filter(c => c !== old); cur = null; editing = false; draw(); })
+      .catch(err => setState('Xoá lỗi: ' + err.message));
+    return;
+  }
   draw();
 }
 function onInput(e) {
@@ -319,8 +358,8 @@ function onInput(e) {
 }
 
 return {
-  codeOf: r => (isClass(r) ? codeOf(r) : null),
-  focus(r) { want = norm(codeOf(r)); wantId = query = ''; date = r.date; editing = false; chosen = false; },
+  codeOf: r => (isEv(r) ? null : codeOf(r)),
+  focus(r) { tab = kindTab(r); want = norm(codeOf(r)); wantId = query = ''; date = r.date; editing = planning = false; chosen = false; },
   hide,
   hueOf(t) {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(colorOf(t).slice(i, i + 2), 16)), max = Math.max(r, g, b), d = max - Math.min(r, g, b);

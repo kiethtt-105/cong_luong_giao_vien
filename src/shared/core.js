@@ -521,6 +521,19 @@ const DEFAULT_KEYS = [
 ];
 const keyOf = id => (DEFAULT_KEYS.find(x => x[0] === id) || [])[2] || '';
 
+function keyHints() {
+  document.querySelectorAll('#tabbar button').forEach(b => {
+    if (b.querySelector('.kh')) return;
+    const id = b.id === 'tabAdd' ? 'add' : (b.dataset.tab || '');
+    const k = keyOf(id);
+    if (!k) return;
+    const el = document.createElement('kbd');
+    el.className = 'kh';
+    el.textContent = k;
+    b.appendChild(el);
+    b.title = (b.textContent.replace(k, '').trim() || 'Thêm ca') + ' (' + k + ')';
+  });
+}
 const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'profile', 'recon', 'lop', 'set', 'quick']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
 const keysBody = () => ''
   + KEY_GROUPS.map(([title, ids]) => '<div class="keys-sec"><h4>' + title + '</h4><div class="keys-grid">'
@@ -565,7 +578,8 @@ function dockTools() {
   });
 }
 matchMedia('(min-width:1024px)').addEventListener('change', dockTools);
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dockTools); else dockTools();
+const initBar = () => { keyHints(); dockTools(); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initBar); else initBar();
 const normKey = e => {
   if (e.key === 'ArrowLeft') return '←';
   if (e.key === 'ArrowRight') return '→';
@@ -878,6 +892,11 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
 (() => {
   const set = document.querySelector('#tabbar [data-tab="set"]');
   if (!set) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.tab = 'lop';
+  b.innerHTML = ico('list') + '<span>Lớp</span>';
+  set.before(b);
   const q = document.createElement('button');
   q.type = 'button';
   q.dataset.tab = 'quick';
