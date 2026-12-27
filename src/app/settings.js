@@ -612,7 +612,7 @@ const ACT = {
   }
 };
 
-const NAV_TABS = ['home', 'cal', 'profile', 'recon', 'lop', 'quick'];
+const NAV_TABS = ['home', 'cal', 'profile', 'recon', 'lop', 'oh', 'quick'];
 const KEY_ACT = Object.fromEntries(NAV_TABS.map(t => [t, () => { navTo(PAGE[t]); }]));
 KEY_ACT.add = () => navTo('index.html#add');
 KEY_ACT.home = () => navTo(PAGE.home);

@@ -595,7 +595,7 @@ let rcRestored = false;
 let hrText = '', rcTps = [], rcFilter = '', rcResult = [], lastViewKey = '', lpT = 0, lpFired = false, booting = false;
 const skBlock = (h, w = '100%') => `<div class="sk" style="height:${h}px;width:${w}"></div>`;
 const skeleton = () => '<div class="col-a">' + skBlock(40) + skBlock(138) + skBlock(76) + '</div><div class="col-b">' + skBlock(38) + '<div class="sk-list">' + Array.from({ length: 6 }, () => skBlock(56)).join('') + '</div></div>';
-const TITLES = { home: 'Tổng quan', cal: 'Lịch', recon: 'Đối soát', profile: 'Hồ sơ & Rank', lop: 'Lớp', quick: 'Chức năng nhanh' };
+const TITLES = { home: 'Tổng quan', cal: 'Lịch', recon: 'Đối soát', profile: 'Hồ sơ & Rank', lop: 'Lớp', oh: 'OH', quick: 'Chức năng nhanh' };
 const SUB = {};
 (function restoreNav() {
   try {
@@ -635,8 +635,8 @@ const bootAdd = () => {
   const pg = document.body.dataset.page;
   if (pg && Object.hasOwn(TITLES, pg)) cur = pg;
 })();
-const SPA_TABS = ['home', 'cal', 'profile', 'recon', 'lop', 'quick'];
-const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên', lop: 'Lớp · Bảng Công Giáo Viên', quick: 'Chức năng nhanh · Bảng Công Giáo Viên' };
+const SPA_TABS = ['home', 'cal', 'profile', 'recon', 'lop', 'oh', 'quick'];
+const PAGE_TITLE = { home: 'Bảng Công Giáo Viên', cal: 'Lịch · Bảng Công Giáo Viên', recon: 'Đối soát · Bảng Công Giáo Viên', profile: 'Hồ sơ · Bảng Công Giáo Viên', lop: 'Lớp · Bảng Công Giáo Viên', oh: 'Office Hour · Bảng Công Giáo Viên', quick: 'Chức năng nhanh · Bảng Công Giáo Viên' };
 const goPage = tab => {
   if (SPA_TABS.includes(tab)) { if (tab !== cur) go(tab); return; }
   saveNav();
@@ -812,9 +812,10 @@ const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('
 const byTps = (a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCompare(a.start || '');
 
 function lopA(r, cls = '') {
+  if (['FIXED', 'MAKEUP'].includes(String(r.type).toUpperCase())) return `<a class="${cls}" href="oh.html?id=${encodeURIComponent(r.id)}" data-oh-go="${esc(r.id)}">OH →</a>`;
   const code = Lop.codeOf(r);
   if (code === null) return '';
-  const label = kindOf(r) === 'CLASS' ? 'Class →' : 'OH →';
+  const label = 'Lớp →';
   return code
     ? `<a class="${cls}" href="lop.html?code=${encodeURIComponent(code)}" data-lop="${esc(r.id)}">${label}</a>`
     : `<a class="${cls}" href="#" data-nocode>${label}</a>`;
@@ -824,6 +825,18 @@ document.addEventListener('click', e => {
   e.preventDefault();
   e.stopPropagation();
   toast('Ca này chưa có mã lớp. Mở ca và nhập mã lớp trước.', { kind: 'err' });
+}, true);
+
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[data-oh-go]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const r = findRow(a.dataset.ohGo);
+  if (!r) return;
+  e.preventDefault();
+  e.stopPropagation();
+  $('infoDlg')?.close();
+  OH.focus(r);
+  goPage('oh');
 }, true);
 
 function tRow(r) {
@@ -976,7 +989,7 @@ document.addEventListener('click', e => {
 function vQuick() {
   const tile = (icon, label, url, ext) => `<a class="ql-tile" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="ql-ic" aria-hidden="true">${esc(icon || label.trim().charAt(0).toUpperCase())}</span><b>${esc(label)}</b></a>`;
   const items = LINKS.map(x => ({ ...x, url: safeUrl(x.url) })).filter(x => x.url && x.label);
-  return `<div class="ql-tiles">${tile('📚', 'Lớp của tôi', 'lop.html')}${tile('⏳', 'Hẹn giờ', 'countdown.html')}${items.map(x => tile(x.icon, x.label, x.url, true)).join('')}</div>`;
+  return `<div class="ql-tiles">${tile('📚', 'Lớp của tôi', 'lop.html')}${tile('🧑‍🏫', 'Office Hour', 'oh.html')}${tile('⏳', 'Hẹn giờ', 'countdown.html')}${items.map(x => tile(x.icon, x.label, x.url, true)).join('')}</div>`;
 }
 
 function typeCard(list) {
@@ -1695,6 +1708,7 @@ function movePill() {
 
 function renderChrome() {
   if (cur !== 'lop') Lop.hide();
+  Stage.visible(cur === 'lop' || cur === 'oh');
   $('abTitle').textContent = TITLES[cur];
   $('back').hidden = !SUB[cur];
   const hl = SUB[cur] || cur;
@@ -1735,6 +1749,7 @@ function renderView() {
   if (!$('dlg').open) { Dd.close(); Pk.close(); }
   if (cur !== 'profile') { pfUntil = 0; pfShow = false; }
   if (cur === 'lop') { Lop.render(v); return; }
+  if (cur === 'oh') { OH.render(v); return; }
   v.innerHTML = ({ home: vHome, cal: vCal, recon: vRecon, profile: vProfile, quick: vQuick })[cur]();
   Pk.init(v);
   if (cur === 'profile') syncCfgBtn();
@@ -1944,7 +1959,7 @@ const coId = v => {
   return (m ? m[1] : t).replace(/[^\w-]/g, '');
 };
 const coUrl = id => (!id ? '' : /^https?:\/\//i.test(id) ? id : CO_BASE + id);
-const coBlank = () => ({ candidate: '', course: '', status: 'WAITING', link: '', note: '', consultant: '', lms: false, done: false, stuClass: '', lesson: '' });
+const coBlank = () => ({ candidate: '', course: '', status: 'WAITING', link: '', note: '', consultant: '', lms: false, done: false, stuClass: '', lesson: '', present: false });
 function isMk(t) { return String(t || '').trim().toUpperCase() === 'MAKEUP'; }
 const mkPast = () => rows.filter(r => isMk(r.type)).sort((a, b) => b.date.localeCompare(a.date)).flatMap(r => r.checkouts || []).filter(Boolean);
 function mkSuggest() {
@@ -2013,7 +2028,7 @@ function renderCo() {
   if (lost) h += `<p class="co-warn">${lost} HV đã nhập thông tin sẽ bị bỏ khi lưu. Tăng lại số HV, rồi dùng ✕ để xoá đúng người.</p>`;
   $('coList').innerHTML = h;
 }
-const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
+const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done', 'stuClass', 'lesson', 'present'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
 async function coDel(i) {
   coRead();
   if (coFilled(coVals[i]) && !(await showConfirm('Xoá thông tin HV ' + (i + 1) + (coVals[i].candidate ? ' (' + coVals[i].candidate + ')' : '') + '?', 'Xoá học viên', 'Xoá'))) return;
@@ -2032,9 +2047,9 @@ function coOut() {
   const out = [];
   for (let i = 0; i < n; i++) {
     const v = { ...coBlank(), ...(coVals[i] || {}) };
-    out.push({ title: v.title || '', createdAt: v.createdAt || '', candidate: v.candidate, course: v.course, status: CO_ST.includes(v.status) ? v.status : 'WAITING', link: v.link, note: v.note, crm: v.crm || '', tps: v.tpsOwn || v.link, consultant: v.consultant || '', lms: !v.done && !!v.lms, done: !!(v.done && v.link), stuClass: v.stuClass || '', lesson: v.lesson || '' });
+    out.push({ title: v.title || '', createdAt: v.createdAt || '', candidate: v.candidate, course: v.course, status: CO_ST.includes(v.status) ? v.status : 'WAITING', link: v.link, note: v.note, crm: v.crm || '', tps: v.tpsOwn || v.link, consultant: v.consultant || '', lms: !v.done && !!v.lms, done: !!(v.done && v.link), stuClass: v.stuClass || '', lesson: v.lesson || '', present: !!v.present });
   }
-  while (out.length && !['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => out[out.length - 1][k]) && out[out.length - 1].status === 'WAITING') out.pop();
+  while (out.length && !['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps', 'consultant', 'lms', 'done', 'stuClass', 'lesson', 'present'].some(k => out[out.length - 1][k]) && out[out.length - 1].status === 'WAITING') out.pop();
   return out;
 }
 function syncOpen() {
@@ -2271,7 +2286,7 @@ function openForm(id = null, preset = null, isDup = false) {
   $('fNote').value = r.note || '';
   $('fCheck').checked = !!(id && r.check);
   $('chkWrap').hidden = !id;
-  coVals = (r.checkouts || []).map((x, i) => ({ ...coBlank(), title: x.title || '', createdAt: x.createdAt || '', crm: x.crm || '', tpsOwn: x.tps && x.link && x.tps !== x.link ? x.tps : '', candidate: x.candidate || '', course: x.course || '', status: CO_ST.includes(x.status) ? x.status : 'WAITING', link: coUrl(coId(x.link || (i === 0 ? x.tps : '') || '')), note: x.note || '', consultant: x.consultant || '', lms: !!x.lms, done: !!x.done, stuClass: x.stuClass || '', lesson: x.lesson || '' }));
+  coVals = (r.checkouts || []).map((x, i) => ({ ...coBlank(), title: x.title || '', createdAt: x.createdAt || '', crm: x.crm || '', tpsOwn: x.tps && x.link && x.tps !== x.link ? x.tps : '', candidate: x.candidate || '', course: x.course || '', status: CO_ST.includes(x.status) ? x.status : 'WAITING', link: coUrl(coId(x.link || (i === 0 ? x.tps : '') || '')), note: x.note || '', consultant: x.consultant || '', lms: !!x.lms, done: !!x.done, stuClass: x.stuClass || '', lesson: x.lesson || '', present: !!x.present }));
   $('fEvent').value = isEvent(r) && r.salary > 0 ? r.salary : '';
   $('coList').innerHTML = '';
   $('fDel').hidden = !id;
@@ -2709,6 +2724,7 @@ const KEY_ACT = {
   profile: () => goPage('profile'),
   recon: () => goPage('recon'),
   lop: () => goPage('lop'),
+  oh: () => goPage('oh'),
   quick: () => goPage('quick'),
   set: () => goPage('set'),
   add: () => openForm(),

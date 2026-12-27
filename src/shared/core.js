@@ -515,7 +515,7 @@ function rankAt(date) {
 }
 
 const DEFAULT_KEYS = [
-  ['home', 'Tổng quan', '1'], ['cal', 'Lịch', '2'], ['profile', 'Hồ sơ', '3'], ['recon', 'Đối soát', '4'], ['lop', 'Lớp', '5'], ['set', 'Cài đặt', '6'], ['quick', 'Chức năng nhanh', '7'],
+  ['home', 'Tổng quan', '1'], ['cal', 'Lịch', '2'], ['profile', 'Hồ sơ', '3'], ['recon', 'Đối soát', '4'], ['lop', 'Lớp', '5'], ['oh', 'Office Hour', '8'], ['set', 'Cài đặt', '6'], ['quick', 'Chức năng nhanh', '7'],
   ['add', 'Thêm ca', 'N'], ['prev', 'Tháng / năm trước', '←'], ['next', 'Tháng / năm sau', '→'], ['sal', 'Xem / ẩn lương', 'S'], ['find', 'Tìm kiếm', 'F'],
   ['all', 'Chọn tất cả', 'A'], ['check', 'Check / bỏ check', 'C'], ['dup', 'Nhân đôi', 'D'], ['del', 'Xóa', 'Del']
 ];
@@ -534,7 +534,7 @@ function keyHints() {
     b.title = (b.textContent.replace(k, '').trim() || 'Thêm ca') + ' (' + k + ')';
   });
 }
-const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'profile', 'recon', 'lop', 'set', 'quick']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
+const KEY_GROUPS = [['Chuyển trang', ['home', 'cal', 'profile', 'recon', 'lop', 'oh', 'set', 'quick']], ['Thao tác chung', ['add', 'prev', 'next', 'sal', 'find']], ['Với ca làm', ['all', 'check', 'dup', 'del']]];
 const keysBody = () => ''
   + KEY_GROUPS.map(([title, ids]) => '<div class="keys-sec"><h4>' + title + '</h4><div class="keys-grid">'
     + DEFAULT_KEYS.filter(x => ids.includes(x[0])).map(([, name, k]) => '<div class="keys-it"><span>' + esc(name) + '</span><kbd class="kh on">' + esc(k) + '</kbd></div>').join('')
@@ -897,6 +897,11 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
   b.dataset.tab = 'lop';
   b.innerHTML = ico('list') + '<span>Lớp</span>';
   set.before(b);
+  const o = document.createElement('button');
+  o.type = 'button';
+  o.dataset.tab = 'oh';
+  o.innerHTML = ico('me') + '<span>OH</span>';
+  set.before(o);
   const q = document.createElement('button');
   q.type = 'button';
   q.dataset.tab = 'quick';
@@ -904,7 +909,7 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
   set.after(q);
 })();
 
-const PAGE = { home: 'index.html', cal: 'cal.html', profile: 'profile.html', recon: 'recon.html', lop: 'lop.html', set: 'settings.html', quick: 'quick.html' };
+const PAGE = { home: 'index.html', cal: 'cal.html', profile: 'profile.html', recon: 'recon.html', lop: 'lop.html', oh: 'oh.html', set: 'settings.html', quick: 'quick.html' };
 const navTo = url => { try { sessionStorage.setItem('gv_nav', '1'); } catch {} location.href = url; };
 const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };
 
@@ -992,7 +997,7 @@ document.addEventListener('click', e => {
 (function () {
   const app = document.getElementById('app');
   if (!app || !document.getElementById('tabbar') || !UID || location.pathname.startsWith('/admin')) return;
-  const PAGES = { home: 'Tổng quan', cal: 'Lịch', profile: 'Hồ sơ', recon: 'Đối soát', lop: 'Lớp', quick: 'Chức năng nhanh' };
+  const PAGES = { home: 'Tổng quan', cal: 'Lịch', profile: 'Hồ sơ', recon: 'Đối soát', lop: 'Lớp', oh: 'Office Hour', quick: 'Chức năng nhanh' };
   const KINDS = [['gop_y', 'Góp ý'], ['de_xuat', 'Đề xuất tính năng'], ['bao_loi', 'Báo lỗi']];
   const LV = ['', 'Rất tệ', 'Chưa tốt', 'Tạm được', 'Tốt', 'Rất tốt'];
   const MAX = 1900;
