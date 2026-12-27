@@ -1732,8 +1732,7 @@ function renderView() {
   const y = window.scrollY;
   const lt = $('hList') ? $('hList').scrollTop : 0;
   if (booting && !rows.length && ['home', 'cal'].includes(cur)) { v.innerHTML = skeleton(); return; }
-  Dd.close();
-  Pk.close();
+  if (!$('dlg').open) { Dd.close(); Pk.close(); }
   if (cur !== 'profile') { pfUntil = 0; pfShow = false; }
   if (cur === 'lop') { Lop.render(v); return; }
   v.innerHTML = ({ home: vHome, cal: vCal, recon: vRecon, profile: vProfile, quick: vQuick })[cur]();
@@ -2379,7 +2378,7 @@ function autoSave() {
   const before = queue.length;
   queue = queue.filter((o, i) => !(o.k === 'save' && o.rows.length === 1 && o.rows[0].id === r.id && !(i === 0 && (flushing || flushP))));
   if (queue.length !== before) saveQueue();
-  autoSig = sigOf(r);
+  autoSig = sigOf(readForm());
   commitRows([r]);
   formClean($('dlg'));
 }
