@@ -604,6 +604,15 @@ const normKey = e => {
   return e.key.length === 1 ? e.key.toUpperCase() : '';
 };
 
+function fixedOrigin(host) {
+  const probe = document.createElement('i');
+  probe.style.cssText = 'position:fixed;left:0;top:0';
+  host.appendChild(probe);
+  const o = probe.getBoundingClientRect();
+  probe.remove();
+  return o;
+}
+
 const Dd = (() => {
   let menu = null, cur = null;
   const fine = () => true;
@@ -611,13 +620,15 @@ const Dd = (() => {
   function place() {
     if (!menu || !cur) return;
     const r = cur.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+    const host = menu.parentNode, o = fixedOrigin(host);
+    const v = o.left || o.top ? host.getBoundingClientRect() : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const below = v.bottom - r.bottom - 12, above = r.top - v.top - 12;
     const up = below < 200 && above > below;
     const max = Math.max(140, Math.min(320, up ? above : below));
     menu.style.maxHeight = max + 'px';
     menu.style.minWidth = Math.max(r.width, 140) + 'px';
-    menu.style.left = Math.min(r.left, window.innerWidth - menu.offsetWidth - 8) + 'px';
-    menu.style.top = up ? Math.max(8, r.top - 6 - Math.min(menu.scrollHeight + 12, max)) + 'px' : r.bottom + 6 + 'px';
+    menu.style.left = Math.min(r.left, v.right - menu.offsetWidth - 8) - o.left + 'px';
+    menu.style.top = (up ? Math.max(v.top + 8, r.top - 6 - Math.min(menu.scrollHeight + 12, max)) : r.bottom + 6) - o.top + 'px';
   }
   function open(sel) {
     close();
@@ -744,8 +755,9 @@ const Pk = (() => {
       if (r.left - w - 8 >= 8) left = r.left - w - 8;
       else if (r.right + 8 + w <= window.innerWidth - 8) left = r.right + 8;
     }
-    pop.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) + 'px';
-    pop.style.top = Math.max(8, top) + 'px';
+    const o = fixedOrigin(pop.parentNode);
+    pop.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) - o.left + 'px';
+    pop.style.top = Math.max(8, top) - o.top + 'px';
   }
   function commit(v) {
     const el = cur;
