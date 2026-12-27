@@ -23,7 +23,10 @@ button:hover,a:hover{border-color:var(--c)}
 nav{display:flex;justify-content:space-between;gap:8px;width:100%}
 .row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;width:min(1100px,100%);padding:16px 0}
-#time{font-size:clamp(52px,17vw,220px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#time{font-size:clamp(52px,17vw,220px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;display:flex;justify-content:center;white-space:nowrap}
+#time span{position:relative;display:inline-block;height:1.1em;line-height:1.1;overflow:hidden;text-align:center;width:1ch}
+#time span.sep{width:.42em}
+#time span b{position:absolute;inset:0;font-weight:inherit}
 .bar{width:100%;height:10px;background:var(--line);border-radius:99px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--c)}
 #mins{width:120px;text-align:center;appearance:textfield;-moz-appearance:textfield}
@@ -38,10 +41,8 @@ body.done #time{color:#d92d3a;animation:blink .8s steps(2) infinite}
 @media(prefers-reduced-motion:reduce){body.done #time{animation:none}}
 [hidden]{display:none!important}
 .full nav,.full main>.row,.full footer{display:none}
-/* Điện thoại: bỏ nút cửa sổ, nút cộng giờ xếp 4 cột cho dễ bấm */
 @media(pointer:coarse){#pop,#pin{display:none}}
 @media(max-width:599px){body:not(.mini) #add{display:grid;grid-template-columns:repeat(4,1fr);width:100%}body:not(.mini) #add button{padding:13px 0}}
-/* Cửa sổ nổi */
 .mini{padding:8px;height:100dvh;min-height:0;overflow:hidden}
 .mini nav{display:none}
 .mini main{gap:10px;padding:0;min-height:0}
@@ -82,7 +83,6 @@ if (!get('gv_uid')) location.replace('/login.html');
 
 const ADD = [[30, '+30s'], [60, '+1m'], [300, '+5m'], [600, '+10m'], [900, '+15m'], [1800, '+30m'], [3600, '+1h']];
 const THEMES = [['light', 'Sáng'], ['dark', 'Tối'], ['matrix', 'Matrix'], ['sunset', 'Hoàng hôn'], ['board', 'Bảng phấn']];
-// Mỗi tiếng chuông: danh sách [tần số, lúc bắt đầu, độ dài]
 const SOUNDS = {
   'Chuông': [[880, 0, .5], [660, .4, .8]],
   'Bíp bíp': [[1200, 0, .12], [1200, .2, .12], [1200, .4, .12]],
@@ -90,7 +90,6 @@ const SOUNDS = {
   'Tắt tiếng': []
 };
 
-// end > 0: đang chạy; end = 0: đang dừng, còn left mili giây
 let st = { end: 0, left: 0, total: 0, rang: false };
 try { st = Object.assign(st, JSON.parse(get('gv_timer'))); } catch {}
 let sound = SOUNDS[get('gv_timer_snd')] ? get('gv_timer_snd') : 'Chuông';
@@ -110,7 +109,6 @@ function draw() {
   const ms = left(), s = Math.ceil(ms / 1000), p = n => String(n).padStart(2, '0');
   if (st.end && !ms) {
     st.end = 0; st.left = 0;
-    // Đang mở cả trang lẫn cửa sổ nổi: nơi nào ghi trước thì nơi đó reo
     let done = false;
     try { done = JSON.parse(get('gv_timer')).rang; } catch {}
     if (!st.rang && !done) ring();
@@ -118,11 +116,43 @@ function draw() {
     save();
   }
   const text = p(Math.floor(s / 3600)) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
-  $('time').textContent = text;
+  roll(text, s);
   $('bar').style.width = (st.total ? ms / st.total * 100 : 0) + '%';
   $('go').textContent = st.end ? 'Tạm dừng' : st.left && st.left < st.total ? 'Tiếp tục' : 'Bắt đầu';
   document.body.classList.toggle('done', st.rang);
   document.title = (s ? text : 'Hẹn giờ') + ' · BCC';
+}
+let shown = '', last = 0;
+function roll(text, secs) {
+  if (text === shown) return;
+  const box = $('time'), dir = secs < last ? 1 : -1;
+  const still = !shown || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (box.children.length !== text.length) {
+    box.replaceChildren(...[...text].map(ch => {
+      const cell = document.createElement('span'), digit = document.createElement('b');
+      cell.setAttribute('aria-hidden', 'true');
+      if (ch === ':') cell.className = 'sep';
+      digit.textContent = ch;
+      cell.append(digit);
+      return cell;
+    }));
+  } else {
+    [...text].forEach((ch, i) => {
+      const cell = box.children[i], old = cell.lastElementChild;
+      if (old.textContent === ch) return;
+      cell.replaceChildren(old);
+      const next = document.createElement('b');
+      next.textContent = ch;
+      cell.append(next);
+      if (still || document.hidden) return old.remove();
+      const opt = { duration: 420, easing: 'cubic-bezier(.34,1.3,.64,1)' };
+      next.animate([{ translate: '0 ' + -100 * dir + '%', opacity: 0 }, { translate: '0 0', opacity: 1 }], opt);
+      old.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 ' + 100 * dir + '%', opacity: 0 }], { ...opt, fill: 'forwards' }).onfinish = () => old.remove();
+    });
+  }
+  box.setAttribute('aria-label', text);
+  shown = text;
+  last = secs;
 }
 function reset() { st = { end: 0, left: 0, total: 0, rang: false }; save(); draw(); }
 function add(sec) {
@@ -130,7 +160,6 @@ function add(sec) {
   const ms = left() + sec * 1000;
   st.total = left() ? st.total + sec * 1000 : ms;
   st.rang = false;
-  // Bấm cộng giờ khi đang trống thì chạy luôn
   if (st.end || !left()) st.end = Date.now() + ms; else st.left = ms;
   save(); draw();
 }
@@ -154,17 +183,14 @@ $('test').onclick = ring;
 $('opts').onclick = () => { $('panel').hidden = !$('panel').hidden; $('opts').setAttribute('aria-expanded', String(!$('panel').hidden)); };
 $('add').innerHTML = ADD.map(([sec, l]) => '<button type="button" data-s="' + sec + '">' + l + '</button>').join('');
 $('add').onclick = e => { const b = e.target.closest('[data-s]'); if (b) add(Number(b.dataset.s)); };
-// Cửa sổ nổi: luôn nằm trên nếu trình duyệt hỗ trợ, không thì mở cửa sổ nhỏ
 const mini = new URLSearchParams(location.search).has('mini');
 document.body.classList.toggle('mini', mini);
 const URL_MINI = '/countdown.html?mini';
-// Cửa sổ nhỏ: cửa sổ riêng, trình duyệt nào cũng mở được
 function float() {
   if (mini) return;
   const w = window.open(URL_MINI, 'gv_timer', 'popup,width=580,height=420,left=' + Math.max(0, screen.availWidth - 610) + ',top=80');
   if (w) w.focus(); else alert('Trình duyệt đang chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên cho trang này rồi bấm lại.');
 }
-// Ghim trên cùng: luôn nằm trên các app khác, chỉ có ở trình duyệt hỗ trợ
 async function pin() {
   try {
     const w = await documentPictureInPicture.requestWindow({ width: 580, height: 400, preferInitialWindowPlacement: true });
@@ -177,7 +203,6 @@ async function pin() {
 $('pop').onclick = float;
 $('pin').onclick = pin;
 $('pin').hidden = !window.documentPictureInPicture;
-// Đồng bộ giữa trang chính và cửa sổ nổi
 window.addEventListener('storage', e => {
   if (e.key === 'gv_timer') { try { st = JSON.parse(e.newValue) || st; } catch {} draw(); }
   else if (e.key === 'gv_timer_look' && e.newValue) { document.documentElement.dataset.th = e.newValue; $('themes').value = e.newValue; }
