@@ -37,7 +37,14 @@ style.textContent = `
 .lp input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0;flex:1 1 140px}
 .lp section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .lp .state{color:var(--mut);font-size:13px;margin-right:auto}
-.lp .plan span{min-width:34px;align-self:center;font-weight:700}
+.lp .plan{max-width:680px;margin-inline:auto}
+.lp .plan .gen{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:14px}
+.lp .plan .gen label{flex:1 1 110px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+.lp .plan .gen input{flex:none;width:100%;box-sizing:border-box}
+.lp .plan .row{display:grid;grid-template-columns:36px 1.4fr 1fr 1fr 44px;gap:8px;align-items:center;margin-bottom:8px}
+.lp .plan .row input{width:100%;box-sizing:border-box}
+.lp .plan input:disabled{background:var(--off);opacity:.75}
+@media(max-width:560px){.lp .plan .row{grid-template-columns:30px 1fr 1fr 36px}.lp .plan .row input[type=date]{grid-column:2/-1}.lp .plan .row b{grid-row:span 2}}
 .lp .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:12px}
 .st-card{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:12px 10px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px}
 .st-card b{font-size:18px;line-height:1.2;overflow-wrap:anywhere}
@@ -98,11 +105,23 @@ const addDays = (d, n) => {
   x.setUTCDate(x.getUTCDate() + n);
   return x.toISOString().slice(0, 10);
 };
+function planRows() {
+  const shifts = shiftsOf(cur.code).filter(r => !r.cancel), plan = cur.plan || [];
+  const starred = cur.sessions.filter(v => v.note || Object.values(v.stars || {}).some(Boolean) || Object.values(v.notes || {}).some(Boolean));
+  return [...new Set([...shifts, ...plan, ...starred].map(v => v.date))].sort().map(d => {
+    const r = shifts.find(v => v.date === d), p = plan.find(v => v.date === d);
+    return { date: d, id: p?.id || '', start: r?.start || p?.start || '', end: r?.end || p?.end || '', lock: !!r, del: !r && !starred.some(v => v.date === d) };
+  });
+}
 function planHtml() {
-  const plan = cur.plan || [], last = shiftsOf(cur.code).sort((a, b) => b.date.localeCompare(a.date))[0] || {};
+  const all = planRows(), head = all[0] || {};
   const inp = (type, attr, label, value) => `<input type="${type}" ${attr} aria-label="${label}" value="${h(value || '')}">`;
-  return `<section><div class="bar">${inp('number', 'data-gen="n" min="1" max="100"', 'Số buổi', plan.length || 14)}${inp('date', 'data-gen="date"', 'Ngày bắt đầu', plan[0]?.date || date)}${inp('time', 'data-gen="start"', 'Giờ bắt đầu', plan[0]?.start || last.start)}${inp('time', 'data-gen="end"', 'Giờ kết thúc', plan[0]?.end || last.end)}${btn('gen', 'Tạo lịch')}</div>
-    ${plan.map((p, i) => `<div class="bar plan"><span>#${i + 1}</span>${inp('date', `data-p="${h(p.id)}" data-k="date"`, 'Ngày buổi ' + (i + 1), p.date)}${inp('time', `data-p="${h(p.id)}" data-k="start"`, 'Giờ bắt đầu buổi ' + (i + 1), p.start)}${inp('time', `data-p="${h(p.id)}" data-k="end"`, 'Giờ kết thúc buổi ' + (i + 1), p.end)}${btn('delDay', '✕', `data-id="${h(p.id)}" aria-label="Xoá buổi ${i + 1}"`)}</div>`).join('')}
+  const gen = (label, type, attr, value) => `<label>${label}${inp(type, attr, label, value)}</label>`;
+  return `<section class="plan"><div class="gen">${gen('Số buổi', 'number', 'data-gen="n" min="1" max="100"', Math.max(all.length, 14))}${gen('Ngày bắt đầu', 'date', 'data-gen="date"', head.date || date)}${gen('Bắt đầu', 'time', 'data-gen="start"', head.start)}${gen('Kết thúc', 'time', 'data-gen="end"', head.end)}${btn('gen', 'Tạo lịch')}</div>
+    ${all.map((p, i) => {
+      const at = k => `data-day="${p.date}" data-k="${k}"${p.lock ? ' disabled' : ''}`;
+      return `<div class="row"><b>#${i + 1}</b>${inp('date', at('date'), 'Ngày buổi ' + (i + 1), p.date)}${inp('time', at('start'), 'Giờ bắt đầu buổi ' + (i + 1), p.start)}${inp('time', at('end'), 'Giờ kết thúc buổi ' + (i + 1), p.end)}${p.del ? btn('delDay', '✕', `data-id="${p.date}" aria-label="Xoá buổi ${i + 1}"`) : '<span></span>'}</div>`;
+    }).join('')}
     <div class="bar">${btn('addDay', '+ Thêm buổi')}</div></section>`;
 }
 const session = d => cur.sessions.find(s => s.date === d);
@@ -254,32 +273,22 @@ async function onClick(e) {
     const n = Math.min(100, Math.floor(Number(v('n')))), from = v('date'), start = v('start'), end = v('end');
     if (!(n > 0) || !from) return;
     if (c.plan?.length && !(await showConfirm('Lịch hiện tại của lớp sẽ được thay bằng lịch mới.', 'Tạo lại lịch', 'Tạo lại'))) return;
-    c.plan = Array.from({ length: n }, (_, i) => ({ id: uid(), date: addDays(from, i * 7), start, end }));
+    const taken = new Set(shiftsOf(c.code).filter(r => !r.cancel).map(r => r.date));
+    const left = Math.max(0, n - [...taken].filter(d => d >= from).length);
+    const next = [];
+    for (let i = 0; next.length < left && i < 200; i++) {
+      const d = addDays(from, i * 7);
+      if (!taken.has(d)) next.push({ id: uid(), date: d, start, end });
+    }
+    c.plan = next;
     save(c);
   }
   else if (a === 'addDay') {
-    const plan = cur.plan || (cur.plan = []), p = plan[plan.length - 1];
+    const plan = cur.plan || (cur.plan = []), all = planRows(), p = all[all.length - 1];
     plan.push({ id: uid(), date: p ? addDays(p.date, 7) : date, start: p?.start || '', end: p?.end || '' });
     save(cur);
   }
-  else if (a === 'delDay') { cur.plan = cur.plan.filter(p => p.id !== id); save(cur); }
-  else if (a === 'board') return showBoard();
-  else if (a === 'new') { want = wantId = query = ''; planning = false; cur = { id: uid(), code: '', course: '', bu: '', schedule: '', students: [], sessions: [] }; list.push(cur); editing = true; save(cur); }
-  else if (a === 'addSt') { cur.students.push({ id: uid(), name: '' }); editing = true; save(cur); draw(); [...box.querySelectorAll('[data-s]')].pop()?.focus(); return; }
-  else if (a === 'delSt') {
-    const s = cur.students.find(v => v.id === id);
-    const c = cur;
-    if (!(await showConfirm('Xoá ' + (s.name || 'học viên này') + ' khỏi lớp ' + (c.code || '') + '?', 'Xoá học viên', 'Xoá'))) return;
-    c.students = c.students.filter(v => v !== s); save(c);
-  } else if (a === 'delClass') {
-    const old = cur;
-    if (!(await showConfirm('Lớp ' + (old.code || 'mới') + ' cùng toàn bộ học viên và sao sẽ bị xoá.', 'Xoá lớp', 'Xoá lớp'))) return;
-    dirty.delete(old);
-    chain = chain.then(() => Api.classDelete(old.id))
-      .then(() => { gone.add(norm(old.code)); list = list.filter(c => c !== old); cur = null; editing = false; draw(); })
-      .catch(err => setState('Xoá lỗi: ' + err.message));
-    return;
-  }
+  else if (a === 'delDay') { cur.plan = (cur.plan || []).filter(p => p.date !== id); save(cur); }
   draw();
 }
 function onInput(e) {
@@ -287,12 +296,16 @@ function onInput(e) {
   if ('find' in d) { query = e.target.value; filter(); return; }
   if (!cur) return;
   chosen = true;
-  if (d.p) {
-    const p = cur.plan.find(v => v.id === d.p), v = e.target.value;
+  if (d.day) {
+    const v = e.target.value, row = planRows().find(x => x.date === d.day);
+    if (!row || row.lock || (d.k === 'date' && (!v || planRows().some(x => x.date === v)))) return;
+    const plan = cur.plan || (cur.plan = []);
+    let p = plan.find(x => x.date === d.day);
+    if (!p) plan.push(p = { id: uid(), date: d.day, start: row.start, end: row.end });
     if (d.k === 'date') {
-      if (!v) return;
-      const old = session(p.date);
+      const old = session(d.day);
       if (old && !session(v)) old.date = v;
+      e.target.closest('.row').querySelectorAll('[data-day]').forEach(x => { x.dataset.day = v; });
     }
     p[d.k] = v;
     save(cur);
