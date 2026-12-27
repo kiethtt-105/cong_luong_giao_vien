@@ -599,7 +599,6 @@ function ruleMissing(r, rules, edit) {
   const m = [], rl = (rules || DEFAULT_RULES)[up(r.type)] || {};
   if (rl.needClass && !String(r.classCode || '').trim()) m.push('Mã lớp');
   if (r.cancel !== true) {
-    if (rl.needStudents && !(Number(r.students) >= 1)) m.push('Số học viên');
     if (rl.needLink && !edit && !String(r.link || '').trim()) m.push('Link LMS');
   }
   return m;

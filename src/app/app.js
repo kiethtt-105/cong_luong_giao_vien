@@ -1817,7 +1817,6 @@ function missingOf(r) {
   const ru = ruleOf(r.type);
   if (ru.needClass && !String(r.classCode || '').trim()) m.push(['Mã lớp', 'class']);
   if (ru.needLink && !String(r.link || '').trim()) m.push(['Link LMS', 'link']);
-  if (ru.needStudents && !r.cancel && !(Number(r.students) > 0)) m.push(['Số học viên', 'students']);
   return m;
 }
 const clearInvalid = () => document.querySelectorAll('#dlg .f.invalid').forEach(x => x.classList.remove('invalid'));
@@ -2306,6 +2305,7 @@ function openForm(id = null, preset = null, isDup = false) {
   formClean($('dlg'));
   if (!$('dlg').open) $('dlg').showModal();
   $('dlg').querySelector('.sh-body').scrollTop = 0;
+  if (!id && !isDup) $('fMail').focus({ preventScroll: true });
 }
 function dupForm() {
   if (!editId) return;
