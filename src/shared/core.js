@@ -933,7 +933,10 @@ const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };
     [...d.querySelectorAll('.on, [aria-pressed="true"]')].map(x => x.textContent)
   ]);
   const formOf = t => { const d = t && t.closest && t.closest('dialog'); return d && d.open && FORMS.includes(d.id) ? d : null; };
-  const changed = d => snaps.has(d) && snaps.get(d) !== read(d);
+  const changed = d => {
+    if (window.autoSaveNow) window.autoSaveNow(d);
+    return snaps.has(d) && snaps.get(d) !== read(d);
+  };
   const remember = e => { const d = formOf(e.target); if (d && !snaps.has(d)) snaps.set(d, read(d)); };
   window.addEventListener('pointerdown', remember, true);
   window.addEventListener('keydown', remember, true);
@@ -946,7 +949,7 @@ const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };
     c.innerHTML = '<div class="sh-head"><h2>Chưa lưu</h2></div><div class="sh-body"><p>Bạn đã sửa nhưng chưa bấm Lưu. Đóng và bỏ thay đổi?</p></div><div class="sh-foot end"><button type="button" class="btn" autofocus>Sửa tiếp</button><button type="button" class="btn danger">Bỏ thay đổi</button></div>';
     const [stay, drop] = c.querySelectorAll('button');
     stay.onclick = () => c.close();
-    drop.onclick = () => { c.close(); snaps.delete(d); d.close(); };
+    drop.onclick = () => { c.close(); snaps.delete(d); d.dispatchEvent(new Event('discard')); d.close(); };
     c.addEventListener('close', () => c.remove());
     document.body.appendChild(c);
     c.showModal();

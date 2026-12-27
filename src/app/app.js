@@ -2242,6 +2242,7 @@ function onRepeatToggle() {
   updateRepeatUI();
 }
 function openForm(id = null, preset = null, isDup = false) {
+  if (!id && !preset) preset = readDraft();
   syncTypes();
   syncBus();
   editId = id || null;
@@ -2292,6 +2293,8 @@ function openForm(id = null, preset = null, isDup = false) {
   setType(r.type);
   renderCo();
   formClean($('dlg'));
+  clearTimeout(autoTimer);
+  autoSig = sigOf(readForm());
   if (!$('dlg').open) $('dlg').showModal();
   $('dlg').querySelector('.sh-body').scrollTop = 0;
   if (!id && !isDup) $('fMail').focus({ preventScroll: true });
@@ -2303,6 +2306,7 @@ function dupForm() {
   openForm(null, { ...r, date: today(), cancel: false, check: false, checkouts: [] }, true);
 }
 async function saveForm(next = false) {
+  clearTimeout(autoTimer);
   const miss = missingOf(readForm());
   markInvalid(miss);
   if (miss.length) return toast('Còn thiếu: ' + miss.map(x => x[0]).join(', '), { ms: 4500 });
@@ -2343,9 +2347,49 @@ async function saveForm(next = false) {
     month = list[0].date.slice(0, 7);
     if (cur === 'cal') calSel = list[0].date;
   }
+  if (!old) lsDel(draftKey());
   commitRows(list, list.length > 1 ? 'Đã tạo ' + list.length + ' ca' : 'Đã lưu ca');
   if (again) openForm(null, keep);
 }
+let autoTimer = 0, autoSig = '';
+const draftKey = () => uk('gv_newdraft');
+const sigOf = r => JSON.stringify({ ...wire(r), updatedAt: '' });
+const readDraft = () => { try { return JSON.parse(lsGet(draftKey()) || 'null'); } catch { return null; } };
+function autoSave() {
+  clearTimeout(autoTimer);
+  if (!$('dlg').open || saving) return;
+  const r = readForm(), sig = sigOf(r);
+  if (sig === autoSig) return;
+  if (!editId) {
+    autoSig = sig;
+    lsSet(draftKey(), JSON.stringify(r));
+    return;
+  }
+  const old = findRow(editId);
+  if (!old || conf.has(editId) || missingOf(r).length || r.end <= r.start) return;
+  if (r.link && !safeUrl(r.link)) return;
+  if (coShown() && coVals.slice(coCount()).some(coFilled)) return;
+  if (!r.shift) {
+    r.shift = ensureShift(r.start, r.end);
+    syncShifts(r.shift);
+    $('fShift').value = r.shift;
+  }
+  r.salary = salaryFor(r, old);
+  syncQ();
+  const before = queue.length;
+  queue = queue.filter((o, i) => !(o.k === 'save' && o.rows.length === 1 && o.rows[0].id === r.id && !(i === 0 && (flushing || flushP))));
+  if (queue.length !== before) saveQueue();
+  autoSig = sigOf(r);
+  commitRows([r]);
+  formClean($('dlg'));
+}
+const autoLater = () => { clearTimeout(autoTimer); autoTimer = setTimeout(autoSave, 700); };
+['input', 'change', 'click'].forEach(t => $('f').addEventListener(t, autoLater));
+window.autoSaveNow = d => { if (d.id === 'dlg' && editId) autoSave(); };
+$('dlg').addEventListener('close', () => { if (autoTimer && !$('dlg').open) { clearTimeout(autoTimer); autoTimer = 0; } });
+$('dlg').addEventListener('discard', () => { clearTimeout(autoTimer); if (!editId) lsDel(draftKey()); });
+addEventListener('pagehide', autoSave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoSave(); });
 function openDup() {
   const list = [...sel].map(findRow).filter(Boolean).sort(byDateAsc);
   if (!list.length) return;
