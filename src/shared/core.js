@@ -1235,31 +1235,22 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   }
 
   function look(card) {
-    const from = card.getBoundingClientRect();
     const d = document.createElement('dialog');
-    d.className = 'fx-look st';
-    d.innerHTML = '<button type="button" class="btn sm">Đóng</button>';
+    d.className = 'sheet fx-look st';
+    d.innerHTML = '<div class="sh-head"><h2></h2><button type="button" class="icon-btn" id="lookClose" aria-label="Đóng"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sh-body"></div>';
     const copy = card.cloneNode(true);
     copy.classList.remove('fx-zoom');
     copy.removeAttribute('tabindex');
     copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-    d.append(copy);
+    const title = copy.querySelector('h2, h3');
+    d.querySelector('h2').textContent = title.textContent;
+    title.remove();
+    d.querySelector('.sh-body').append(copy);
     document.body.append(d);
     d.showModal();
-    const to = d.getBoundingClientRect();
-    const start = { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: .4 };
-    const end = { transformOrigin: '0 0', transform: 'none', opacity: 1 };
-    const time = { duration: calm() ? 0 : 230, easing: 'cubic-bezier(.4,.1,.4,1)' };
-    d.animate([start, end], time);
-    let closing = false;
-    const close = () => {
-      if (closing) return;
-      closing = true;
-      d.animate([end, start], { ...time, fill: 'forwards' }).onfinish = () => { d.close(); d.remove(); card.focus({ preventScroll: true }); };
-    };
-    d.firstChild.onclick = close;
-    d.onclick = e => { if (e.target === d) close(); };
-    d.oncancel = e => { e.preventDefault(); close(); };
+    d.querySelector('#lookClose').onclick = () => d.close();
+    d.onclick = e => { if (e.target === d) d.close(); };
+    d.onclose = () => { setTimeout(() => d.remove(), 260); card.focus({ preventScroll: true }); };
   }
 
   let queued = false;
@@ -1523,7 +1514,7 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   p.showModal = function () {
     const was = this.open;
     show.call(this);
-    if (!was && !this.classList.contains('fx-look') && !this.matches('.sheet:not(.small)')) window.__gvGrow(this);
+    if (!was && !this.matches('.sheet:not(.small)')) window.__gvGrow(this);
   };
 })();
 

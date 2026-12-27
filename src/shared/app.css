@@ -2289,10 +2289,6 @@ body{transition:padding-right .42s cubic-bezier(.32,.72,0,1)}
 .seg.fx>button.on{background:transparent;box-shadow:none}
 .fx-zoom{cursor:zoom-in}
 .fx-zoom:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
-dialog.fx-look{width:min(720px,94vw);max-height:90vh;padding:16px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);overflow:auto}
-dialog.fx-look::backdrop{background:rgba(0,0,0,.5)}
-dialog.fx-look>div{margin:0;padding:0}
-dialog.fx-look>button{display:block;margin:0 0 8px auto}
 @media (prefers-reduced-motion:reduce){.seg>.fx-hi{transition:none}.btn[aria-busy=true]::before{animation-duration:2s}}
 
 
@@ -2382,3 +2378,4 @@ dialog.sheet:not(.small) .sh-head,.pn>header{cursor:grab;touch-action:none;user-
 @media(prefers-reduced-motion:reduce){dialog.sheet:not(.small),dialog.sheet:not(.small)[open],dialog.sheet:not(.small)::backdrop,.pn,.pn.on{transition:none}}
 
 .tps-tbl .rw-note,.it-note,.qv-note{white-space:pre-line}
+dialog.fx-look .sh-body>*{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
