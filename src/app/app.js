@@ -805,7 +805,7 @@ function fillNext() {
 }
 
 const kindOf = r => (isEvent(r) ? 'EVENT' : ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
-const kindVi = r => ({ CLASS: 'Lớp học', EVENT: 'Event' }[kindOf(r)] || 'Office hour');
+const kindVi = r => ({ CLASS: 'Class', EVENT: 'Event' }[kindOf(r)] || 'Office hour');
 const roleOf = r => ({ FIXED: 'Fixed', MAKEUP: 'Makeup' }[String(r.type).toUpperCase()] || r.type);
 const ohOf = r => r.classCode || (String(r.type).toUpperCase() === 'FIXED' ? 'Trực trải nghiệm' : '—');
 const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('.', ',');
@@ -906,7 +906,7 @@ function listHtml(list) {
 }
 function tableHtml(list) {
   const LIM = 300;
-  return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Lớp/OH</th><th>Cơ sở</th><th class="c">Học viên</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
+  return '<table class="tps-tbl"><thead><tr><th class="ic-c"></th><th>Thời gian</th><th>Loại</th><th>Vai trò</th><th>Class/OH</th><th>Cơ sở</th><th class="c">Học viên</th><th class="c">Công</th><th>Lương</th><th class="c">Trạng thái</th></tr></thead><tbody>'
     + list.slice(0, LIM).map(tRow).join('') + '</tbody></table>'
     + (list.length > LIM ? `<p class="hint more">Hiển thị ${LIM}/${list.length} ca mới nhất · thu hẹp bộ lọc để xem thêm.</p>` : '');
 }
@@ -929,7 +929,7 @@ function statsHtml(list) {
     + `<div class="stat"><span>Chưa check</span><b>${n - ck.length}</b></div>`
     + `<div class="stat dim"><span>Giờ đã check</span><b class="pri">${fmtSt(sumSt(ck))}</b></div>`
     + `<div class="stat sal"><span>Lương dự tính</span><button type="button" class="eye-b" data-act="sal" aria-label="${showSal ? 'Ẩn lương' : 'Xem lương'}">${ico(showSal ? 'eye' : 'eyeOff')}</button><b class="pri">${mny(sumSal(list))}</b></div></div>`
-    + `<div class="stat-sub"><div>Lớp học: <b>${cls}</b></div><div>Office hour: <b>${oh}</b></div><div>Tỷ lệ check: <b>${n ? (ck.length / n * 100).toFixed(1).replace('.', ',') : '0,0'}%</b></div></div></div>`;
+    + `<div class="stat-sub"><div>Class: <b>${cls}</b></div><div>Office hour: <b>${oh}</b></div><div>Tỷ lệ check: <b>${n ? (ck.length / n * 100).toFixed(1).replace('.', ',') : '0,0'}%</b></div></div></div>`;
 }
 
 function fillList() {
@@ -1570,7 +1570,7 @@ const csvCell = v => {
 function rcCsv() {
   const bad = rcResult.filter(x => x.s && x.s !== 'ok');
   if (!bad.length) return toast('Không có dòng lệch nào để xuất', { kind: 'info' });
-  const head = ['Ngày', 'Bắt đầu', 'Kết thúc', 'Loại', 'Vai trò', 'Lớp/OH', 'Cơ sở', 'Số học viên', 'Công', 'Lương ' + rcNm(), 'Lương sổ', 'Chênh lệch (' + rcNm() + ' - sổ)', 'Kết quả', 'Giá trị trong sổ', 'Chi tiết'];
+  const head = ['Ngày', 'Bắt đầu', 'Kết thúc', 'Loại', 'Vai trò', 'Class/OH', 'Cơ sở', 'Số học viên', 'Công', 'Lương ' + rcNm(), 'Lương sổ', 'Chênh lệch (' + rcNm() + ' - sổ)', 'Kết quả', 'Giá trị trong sổ', 'Chi tiết'];
   const lines = bad.map(x => {
     const h = x.h, m = x.m;
     const ts = x.s === 'mine' ? 0 : h.salary || 0, ms = m ? m.salary || 0 : 0;
