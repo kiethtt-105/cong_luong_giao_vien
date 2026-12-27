@@ -2362,3 +2362,8 @@ body:not(.adm) .tabbar{grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat
 @media(max-width:800px){.gc-side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px}.gc-side>.btn,.gc-side>.gc-t{display:none}.gc-sum{display:flex;gap:8px;align-items:baseline;margin:0 0 0 auto;padding:0;border:0}.gc-sum b{font-size:calc(14px*var(--fs,1))}}
 #view tr.pn-cur td{background:var(--tint)}
 body.pn-on #view .rw.opened:not(.pn-cur) td{background:var(--card)}
+.tabbar .tab-pill{position:absolute;left:0;top:0;pointer-events:none;opacity:0;background:var(--tint);box-shadow:inset 0 0 0 1px rgba(var(--pri-rgb),.28),0 0 16px -6px rgba(var(--pri-rgb),.55)}
+.tabbar .tab-pill.ready{transition:translate .42s cubic-bezier(.34,1.3,.64,1),width .42s cubic-bezier(.34,1.3,.64,1),height .42s cubic-bezier(.34,1.3,.64,1)}
+.tabbar button{z-index:1}
+.tabbar button.on:not(.tab-add){background:transparent!important;box-shadow:none!important}
+@media(prefers-reduced-motion:reduce){.tabbar .tab-pill.ready{transition:none}}

@@ -1674,12 +1674,32 @@ function vRecon() {
     + '</div><div id="rcOut"></div></div>';
 }
 
+const tabPill = document.createElement('b');
+tabPill.className = 'tab-pill';
+tabPill.setAttribute('aria-hidden', 'true');
+function movePill() {
+  const bar = $('tabbar');
+  if (!bar) return;
+  if (tabPill.parentNode !== bar) {
+    bar.prepend(tabPill);
+    new ResizeObserver(movePill).observe(bar);
+  }
+  const b = bar.querySelector('[data-tab].on');
+  if (!b || !b.offsetWidth) { tabPill.classList.remove('ready'); tabPill.style.opacity = '0'; return; }
+  Object.assign(tabPill.style, {
+    opacity: '1', width: b.offsetWidth + 'px', height: b.offsetHeight + 'px',
+    translate: b.offsetLeft + 'px ' + b.offsetTop + 'px', borderRadius: getComputedStyle(b).borderRadius
+  });
+  if (!tabPill.classList.contains('ready')) requestAnimationFrame(() => tabPill.classList.add('ready'));
+}
+
 function renderChrome() {
   if (cur !== 'lop') Lop.hide();
   $('abTitle').textContent = TITLES[cur];
   $('back').hidden = !SUB[cur];
   const hl = SUB[cur] || cur;
   document.querySelectorAll('#tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === hl));
+  movePill();
   const canSel = ['home', 'cal'].includes(cur);
   const selOn = selMode && canSel;
   $('selBar').hidden = !selOn;
@@ -1739,9 +1759,9 @@ function renderAll() {
 
 const LOW_END = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || !!(navigator.connection && navigator.connection.saveData);
 function slideIn(dir) {
-  [...$('view').children].slice(0, 6).forEach((el, i) => el.animate(
-    [{ opacity: 0, translate: (dir * 36) + 'px 0' }, { opacity: 1, translate: '0 0' }],
-    { duration: 380, delay: i * 40, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+  $('view').animate(
+    [{ opacity: 0, translate: (dir * 8) + 'px 0' }, { opacity: 1, translate: '0 0' }],
+    { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' });
 }
 function go(v, opts = {}) {
   const was = cur;
