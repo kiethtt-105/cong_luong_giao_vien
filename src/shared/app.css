@@ -1799,7 +1799,7 @@ input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;
 @media(min-width:1024px){.fbw{right:24px}.fb-pop{max-height:min(640px,calc(100dvh - 160px))}}
 @media(max-width:480px){.fbw{right:12px}.fb-pop{width:calc(100vw - 24px)}}
 @media print{.fbw{display:none}}
-/* Đối soát: nhận dạng nguồn dán (TPS / mail HR) */
+
 .rc-lead{margin:0;font-size:calc(13.5px*var(--fs,1));color:var(--mut);line-height:1.5}
 .rc-lead b{color:var(--ink)}
 .rc-how{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:10px}
@@ -1810,7 +1810,7 @@ input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;
 .rc-how[open]>summary{margin-bottom:10px}
 .rc-src{margin-left:auto}
 
-/* Đối soát: bố cục rộng, bảng kết quả vừa khung, không phải cuộn ngang */
+
 .view:has(.rc-grid){max-width:none!important;width:100%}
 .view>.tps:has(.rc-grid){max-width:1280px!important;width:100%}
 .rc-tbl{min-width:0!important;table-layout:auto}
@@ -1822,14 +1822,14 @@ input.pk[data-pk="time"]:focus,input.pk[data-pk="time"]:focus-visible{outline:0;
   .rc-grid .card{padding:18px 20px}
   .rc-text{min-height:180px}
 }
-/* Đối soát: ghi chú nhỏ dưới ô trạng thái */
+
 .rc-tbl td.c small{display:block;margin-top:3px;font-size:calc(11px*var(--fs,1));color:var(--mut);font-weight:500;white-space:nowrap}
 
-/* Thanh tải trên cùng: dày hơn, có nền mờ, đoạn chạy rõ hơn */
+
 html::after{height:4px;background-color:rgba(var(--pri-rgb),.14);background-image:linear-gradient(90deg,transparent,var(--pri) 30%,var(--pri) 70%,transparent);background-repeat:no-repeat;background-size:40% 100%;background-position:-40% 0}
 html.is-busy::after{transition-delay:0s}
 
-/* Đối soát: mỗi ca một thẻ, mỗi cột một ô (đỏ = lệch, ✓ = khớp). Không còn bảng ngang nên không bị cắt cột */
+
 .view>.tps:has(.rc-grid){grid-template-columns:minmax(0,1fr)}
 #rcOut{min-width:0;width:100%}
 .rc-eye{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;padding:8px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:inherit;font-size:calc(13px*var(--fs,1));font-weight:600;cursor:pointer}
@@ -1859,7 +1859,7 @@ html.is-busy::after{transition-delay:0s}
 .rc-c .rc-fix{justify-self:start;margin-top:4px;padding:3px 8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:var(--bad);font:inherit;font-size:calc(11.5px*var(--fs,1));font-weight:600;cursor:pointer;white-space:nowrap}
 @media(max-width:700px){.rc-cells{grid-template-columns:repeat(2,minmax(0,1fr))}.rc-ops{margin-left:0;width:100%}}
 
-/* ===== Lịch v2 (đợt 1): nền, thẻ thống kê, lưới ngày, chip, cột tuần, panel phải ===== */
+
 :root{--cvk:26%}
 :root[data-theme=dark]{--cvk:84%}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--cvk:84%}}
@@ -1869,7 +1869,7 @@ body[data-page=cal]{background-attachment:fixed;background-image:
   radial-gradient(720px 420px at 100% 4%,rgba(124,77,255,.10),transparent 62%),
   radial-gradient(820px 520px at 62% 112%,rgba(255,138,76,.09),transparent 60%)}
 
-/* Thẻ thống kê */
+
 .cv-st{position:relative;overflow:hidden;border-radius:20px;padding:16px 18px;transition:transform .18s var(--ease),box-shadow .18s}
 .cv-st:hover{transform:translateY(-2px);box-shadow:0 14px 28px -18px rgba(var(--pri-rgb),.5),var(--sh)}
 .cv-st strong{font-size:calc(28px*var(--fs,1))}
@@ -1883,7 +1883,7 @@ body[data-page=cal]{background-attachment:fixed;background-image:
 .cv-st .dl.dn{color:var(--warn)}
 .cv-bar i{background:linear-gradient(90deg,var(--ok),#46c98a)}
 
-/* Bảng lịch */
+
 .cv-board{border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),var(--sh),0 26px 50px -30px rgba(var(--pri-rgb),.4)}
 .cv-wd span{background:linear-gradient(180deg,var(--seg),color-mix(in srgb,var(--seg) 60%,var(--card)))}
 .cv-board .cv-wd span.cv-wkh{color:var(--mut)}
@@ -1898,7 +1898,7 @@ body[data-page=cal]{background-attachment:fixed;background-image:
 .cv-h{margin-left:auto;font-size:calc(11px*var(--fs,1));font-weight:700;color:var(--pri);opacity:.9;font-variant-numeric:tabular-nums}
 .cv-board:not(.wk) .cv-n{margin-left:6px}
 
-/* Cột tổng tuần (chỉ chế độ Tháng) */
+
 @media(min-width:701px){
   .cv-board:not(.wk) .cv-wd,.cv-board:not(.wk) .cv-grid{grid-template-columns:repeat(7,minmax(0,1fr)) 104px}
   .cv-board:not(.wk) .cv-grid{grid-auto-rows:clamp(124px,calc((100dvh - 360px) / var(--cv-rows,5)),232px)}
@@ -1914,7 +1914,7 @@ body[data-page=cal]{background-attachment:fixed;background-image:
 .cv-wkb::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--p,0%);border-radius:inherit;background:linear-gradient(90deg,var(--ok),#46c98a)}
 @media(max-width:700px){.cv-wk,.cv-wkh,.cv-h{display:none}}
 
-/* Chip ca */
+
 .cv-board .cv-ev{border-radius:9px;border-left-width:3px;background:linear-gradient(90deg,hsl(var(--th,220) 72% 52%/.24),hsl(var(--th,220) 72% 52%/.08));transition:transform .15s var(--ease),box-shadow .15s}
 .cv-ev .l1 b{color:hsl(var(--th,220) 55% var(--cvk))}
 .cv-ev:hover{transform:translateY(-1px);box-shadow:0 8px 16px -10px hsl(var(--th,220) 70% 38%/.75)}
@@ -1928,11 +1928,11 @@ body[data-page=cal]{background-attachment:fixed;background-image:
 .cv-cf{flex:none;font-style:normal;font-size:12px;color:var(--warn);line-height:1}
 .cv-ev .l1 .cv-ck+.cv-lt,.cv-ev .l1 .cv-ck+.cv-cf,.cv-ev .l1 .cv-lt+.cv-cf{margin-left:3px}
 
-/* Chuyển tháng / tuần */
+
 .cv-board.anim .cv-grid{animation:cvSlide .34s var(--ease) both}
 @keyframes cvSlide{from{opacity:0;transform:translateX(var(--dx,18px))}to{opacity:1;transform:none}}
 
-/* Panel bên phải */
+
 .cv-next{position:relative;display:grid;gap:3px;text-align:left;width:100%;padding:16px 18px;overflow:hidden;border-radius:20px;color:#fff;background:linear-gradient(135deg,hsl(var(--th,220) 70% 34%),hsl(var(--th,220) 78% 52%));box-shadow:0 16px 30px -18px hsl(var(--th,220) 70% 38%);transition:transform .18s var(--ease)}
 .cv-next:hover{transform:translateY(-2px)}
 .cv-next:active{transform:scale(.985)}
@@ -1967,28 +1967,28 @@ body[data-page=cal]{background-attachment:fixed;background-image:
 @media(max-width:1023px){.cv-next{order:-1}}
 @media(prefers-reduced-motion:reduce){.cv *{animation:none!important;transition:none!important}}
 
-/* ===== Sửa lỗi hiển thị (12/12/2026) ===== */
-/* Sắp tới: hàng ca rộng hơn thẻ nên mất lương và nút check */
+
+
 .up-rows{grid-template-columns:minmax(0,1fr)}
 @media(max-width:700px){.up-day{grid-template-columns:minmax(0,1fr)}}
 
-/* Tổng quan (điện thoại): LMS đè lên Cơ sở */
+
 @media(max-width:700px){
   .tps-tbl tr{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tps-tbl td{white-space:normal}
 }
-/* Tổng quan (máy tính): cột Trạng thái bị cắt */
+
 @media(min-width:1024px) and (max-width:1599px){
   .tps-card .tps-tbl:not(.rc-tbl) th,.tps-card .tps-tbl:not(.rc-tbl) td{padding-left:8px;padding-right:8px}
 }
 
-/* Đối soát: nút "So sánh & check" tràn ra ngoài màn hình */
+
 @media(max-width:640px){
   .rc-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rc-actions .btn{min-width:0;padding-left:10px;padding-right:10px;white-space:normal}
 }
 
-/* Màn hình hẹp (320-400px): nút tháng đè chữ, bộ All/Checked tràn thẻ */
+
 @media(max-width:400px){
   .period{flex-wrap:wrap}
   .period .pm{min-width:max-content;padding:0 8px}
@@ -1996,47 +1996,47 @@ body[data-page=cal]{background-attachment:fixed;background-image:
   .tps-ctl .seg button{flex:1;min-width:0;padding-left:4px;padding-right:4px}
 }
 
-/* Lịch: thẻ "Ca tiếp theo" bị ép dẹt ở cột phải */
+
 .cv-side{grid-auto-rows:max-content}
-/* Lịch: mốc giờ đầu và cuối bị cắt */
+
 .cv-tl span:first-of-type{transform:none;margin-left:4px}
 .cv-tl span:last-of-type{transform:translateX(-100%);margin-left:-4px}
-/* Lịch: biểu tượng ngôi sao đè chữ */
+
 .cv-st .cv-lb{padding-right:36px}
-/* Lịch: ô ngày quá hẹp ở 1024-1199px nên xếp cột phải xuống dưới */
+
 @media(min-width:1024px) and (max-width:1199px){
   .cv-main{grid-template-columns:minmax(0,1fr)}
   .cv-side{position:static;max-height:none;overflow:visible}
 }
-/* Lịch: máy tính bảng, bỏ giờ kết thúc trong ô để không cắt chữ */
+
 @media(min-width:701px) and (max-width:900px){
   .cv-board:not(.wk) .cv-ev .l1 s,.cv-board:not(.wk) .cv-ev .l1 u{display:none}
   .cv-board:not(.wk) .cv-d{gap:3px}
   .cv-board:not(.wk) .cv-h{font-size:10px}
 }
 
-/* Thanh trên (máy tính): mất chấm đồng bộ và chữ báo lỗi / offline */
+
 .tabbar button.sync i{width:8px!important;height:8px!important;flex:none}
 .tabbar button.sync:not([data-s=ok]) span{display:inline!important}
-/* Sắp tới (điện thoại): ghi chú bị cắt ngang dòng, mã lớp và số HV bị che */
+
 @media(max-width:700px){
   .up-rows .it-note{display:block;-webkit-line-clamp:unset;overflow:visible}
   .up-rows .it-sub{white-space:normal;overflow-wrap:anywhere}
 }
-/* 320-400px: "24,00" bị gãy dòng, ô tìm ca quá hẹp */
+
 @media(max-width:400px){
   .stat b{font-size:calc(24px*var(--fs,1));white-space:nowrap}
   .tps-card .tools{flex-wrap:wrap}
   .tps-card .tools .search{flex:1 1 100%}
 }
-/* Sắp tới (điện thoại): xếp lương trên nút check để tên cơ sở không bị bẻ từng chữ */
+
 @media(max-width:700px){
   .up-rows .it{gap:10px;padding-right:12px}
   .up-rows .it .it-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
   .up-mrow .brk-row b{white-space:nowrap}
 }
 
-/* Tổng quan: số liệu gom thành một dải */
+
 #hStats .stat-strip{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
 #hStats .stat-grid{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:0}
 #hStats .stat-grid .stat{grid-column:auto;min-height:0;padding:8px 10px;gap:0;border:0;border-radius:0;box-shadow:none}
@@ -2055,12 +2055,12 @@ body[data-page=cal]{background-attachment:fixed;background-image:
   #hStats .stat.sal b{margin-left:auto;margin-right:8px}
   #hStats .stat.sal .eye-b{position:static;order:3}
 }
-/* Ba nút chức năng luôn nằm trên một hàng */
+
 @media(max-width:700px){
   .pf-bar .pf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;overflow:visible}
   .pf-bar .pf-tabs .ptab{flex-direction:column;justify-content:center;gap:2px;width:100%;height:auto;min-height:52px;padding:6px 4px;font-size:calc(12px*var(--fs,1));line-height:1.25;text-align:center;white-space:normal}
 }
-/* Đầu trang: nút Cập nhật nằm cạnh tên, "Tháng này" cùng hàng chọn tháng */
+
 @media(max-width:640px){
   .pf-card .pf-ban{flex-wrap:nowrap;padding:12px 14px}
   .pf-card .pf-ban .pf-nm{flex:1 1 0}
@@ -2070,21 +2070,21 @@ body[data-page=cal]{background-attachment:fixed;background-image:
   .pf-card .pf-period .btn{flex:none;padding:0 10px}
 }
 
-/* ===== Giao diện "Lighter": xanh cyan sáng. Xóa từ đây đến cuối file để quay lại giao diện cũ ===== */
+
 :root{--bg:#eef5f9;--card:#fff;--ink:#101011;--mut:#58656c;--line:#dbe7ed;--seg:#e4eff4;
   --pri:#0e7490;--pri2:#155e75;--tint:#e0f5fa;--pri-rgb:34,172,210;--on-pri:#fff;--pri-off:#a9cbd5;
   --pri-dk:#c6eef4;--hero-a:#a6e9f5;--hero-b:#7bd5eb;--r:22px;--r-lg:28px;
   --sh:0 1px 2px rgba(16,60,80,.04),0 10px 30px -18px rgba(16,60,80,.18)}
 body{background-image:radial-gradient(900px 460px at 50% -10%,rgba(85,209,225,.30),transparent 70%)}
 
-/* nút dạng viên thuốc, nút chính màu mực */
+
 .btn{border-radius:99px}
 .btn.primary{background:#101011;border-color:#101011;color:#fff}
 .btn.primary:hover{background:#155e75;border-color:#155e75}
 .btn.primary:disabled{background:#8b979d;border-color:#8b979d}
 .tabbar .tab-add{background:#101011;color:#fff;box-shadow:0 8px 20px -6px rgba(16,16,17,.5)}
 
-/* các khối màu lớn: nền cyan nhạt, chữ tối */
+
 .hero{color:#101011;background:linear-gradient(140deg,#c6eef4 0%,#a6e9f5 50%,#7bd5eb 100%);box-shadow:0 16px 34px -20px rgba(34,172,210,.8)}
 .hero::after{background:radial-gradient(circle,rgba(255,255,255,.75),transparent 70%)}
 .hero .bar{background:rgba(16,16,17,.12)}
@@ -2094,61 +2094,61 @@ body{background-image:radial-gradient(900px 460px at 50% -10%,rgba(85,209,225,.3
 .login .login-ban{background:none;color:var(--ink)}
 @media(min-width:900px){.login-aside{color:#101011;background:linear-gradient(135deg,#c6eef4,#7bd5eb)}}
 
-/* chế độ tối */
+
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1417;--card:#141e22;--ink:#eef5f9;--mut:#9fb1b9;--line:#243339;--seg:#1b282d;--pri:#55d1e1;--pri2:#7bd5eb;--tint:rgba(85,209,225,.14);--on-pri:#101011;--pri-off:#2c4a52}
   :root:not([data-theme=light]) body{background-image:radial-gradient(900px 460px at 50% -10%,rgba(34,172,210,.18),transparent 70%)}
   :root:not([data-theme=light]) :is(.btn.primary,.tabbar .tab-add){background:#a6e9f5;border-color:#a6e9f5;color:#101011}}
 :root[data-theme=dark]{--bg:#0d1417;--card:#141e22;--ink:#eef5f9;--mut:#9fb1b9;--line:#243339;--seg:#1b282d;--pri:#55d1e1;--pri2:#7bd5eb;--tint:rgba(85,209,225,.14);--on-pri:#101011;--pri-off:#2c4a52}
 :root[data-theme=dark] :is(.btn.primary,.tabbar .tab-add){background:#a6e9f5;border-color:#a6e9f5;color:#101011}
 
-/* ===== Hiệu ứng kiểu Arc UI (tự viết, chỉ CSS). Xóa từ đây đến cuối file để tắt ===== */
+
 :root{--spring:cubic-bezier(.34,1.45,.64,1)}
 
-/* nút: nhấn lún */
+
 .btn,.icon-btn{transition:background .2s,border-color .2s,color .2s,transform .25s var(--spring)}
 .btn:active,.icon-btn:active{transform:scale(.95);transition-duration:.08s}
 
-/* công tắc: núm kéo giãn khi nhấn */
+
 .switch i,.switch i::after{transition:background .25s,transform .35s var(--spring),width .2s var(--ease),left .35s var(--spring)}
 .switch:active i::after{scale:1.15 1}
 
-/* thanh chọn và thanh tab */
+
 .seg{padding:4px;border-radius:99px;background:var(--seg)}
 .seg button{border-radius:99px;transition:background .25s,color .2s,box-shadow .25s,transform .25s var(--spring)}
 .seg button:active{transform:scale(.95)}
 .tabbar button i{transition:transform .35s var(--spring)}
 .tabbar button.on i{transform:translateY(-2px) scale(1.08)}
 
-/* ô nhập: vòng sáng mềm */
+
 input:focus,textarea:focus,select:focus{box-shadow:0 0 0 4px rgba(var(--pri-rgb),.18)}
 
-/* hộp thoại và thông báo trượt vào */
+
 dialog.sheet[open]{animation:arc-in .4s var(--spring)}
 #toast>*{animation:arc-in .4s var(--spring)}
 @keyframes arc-in{from{opacity:0;translate:0 24px;scale:.97}}
 
-/* thẻ: viền sáng khi rê chuột */
+
 @media(hover:hover){.card{transition:border-color .25s,box-shadow .25s}.card:hover{border-color:rgba(var(--pri-rgb),.4)}}
 
 @media(prefers-reduced-motion:reduce){dialog.sheet[open],#toast>*{animation:none}.btn,.icon-btn,.switch i::after,.seg button,.tabbar button i{transition:none}}
 
-/* ===== Mượt hơn: cảm ứng ===== */
-/* chạm phản hồi ngay, cuộn trong hộp thoại không kéo theo trang */
+
+
 button,a,label,select,input{touch-action:manipulation}
 .scroll-x{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .sh-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 dialog::backdrop{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 
-/* ===== Vuốt trên ca và màn hình trống. Đi cùng core.js mới ===== */
+
 #view .it[data-id]{touch-action:pan-y}
 .it[data-swipe=chk]{box-shadow:inset 5px 0 0 var(--ok),0 8px 24px -12px var(--ok)}
 .it[data-swipe=edit]{box-shadow:inset -5px 0 0 var(--pri),0 8px 24px -12px var(--pri)}
 .empty{display:grid;justify-items:center;gap:12px;padding:36px 20px;border:1.5px dashed var(--line);border-radius:var(--r)}
 .empty::before{content:'';width:56px;height:56px;border-radius:18px;background:var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322acd2' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M8 3v4M16 3v4M3 10h18M12 13v5M9.500 15.500h5'/%3E%3C/svg%3E") center/30px no-repeat}
 
-/* ===== Thẻ ca kiểu mới. Xóa từ đây đến cuối file để tắt ===== */
+
 #view .it[data-id]{border-radius:20px;border:1px solid var(--line);background:var(--card);box-shadow:var(--sh)}
-/* cột giờ thành ô màu theo loại trực */
+
 .it .it-time{align-self:start;display:grid;justify-items:center;gap:2px;min-width:62px;padding:9px 6px;border-radius:14px;background:hsl(var(--th,195) 70% 94%);color:hsl(var(--th,195) 60% 24%)}
 .it .it-time span{color:inherit;opacity:.75}
 .it .it-side{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:10px}
@@ -2162,7 +2162,7 @@ dialog::backdrop{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .it .it-time{background:hsl(var(--th,195) 35% 18%);color:hsl(var(--th,195) 75% 84%)}}
 :root[data-theme=dark] .it .it-time{background:hsl(var(--th,195) 35% 18%);color:hsl(var(--th,195) 75% 84%)}
 
-/* ===== Tab Lịch: tông pastel tím (cảm hứng Ready). Xóa từ đây đến cuối file để tắt ===== */
+
 .cal,.cv-d{--cal:#7a3c89;--cal-soft:rgba(148,96,168,.13)}
 .cal{padding:8px;border-radius:28px;background:linear-gradient(180deg,var(--cal-soft),transparent 120px),var(--card);box-shadow:0 22px 44px -28px rgba(116,44,135,.45);overflow:hidden}
 .cal-grid{gap:4px;background:transparent}
@@ -2179,10 +2179,10 @@ dialog::backdrop{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.cal,.cv-d){--cal:#d3a9e0;--cal-soft:rgba(185,135,204,.16)}}
 :root[data-theme=dark] :is(.cal,.cv-d){--cal:#d3a9e0;--cal-soft:rgba(185,135,204,.16)}
 
-/* sửa lỗi của bước trước: danh sách dạng bảng trên màn hình rộng không tách thành thẻ */
+
 @media(min-width:1024px){#view .day-items .it[data-id]{border-width:0 0 1px;border-radius:0;box-shadow:none;translate:none}}
 
-/* ===== Tab Lịch: bảng tách số liệu và tông tím cho lưới lịch thật (.cv-*) ===== */
+
 .cv-brs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:14px}
 .cv-br{padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow-x:auto}
 .cv-br h3{font-size:calc(14px*var(--fs,1));margin-bottom:6px}
@@ -2194,7 +2194,7 @@ dialog::backdrop{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #view .cv-cell.today{box-shadow:inset 0 0 0 1.5px #9460a8}
 #view .cv-cell.sel{box-shadow:inset 0 0 0 2.5px #742c87,0 10px 20px -12px #742c87}
 
-/* ===== Khung chi tiết ca, đi cùng app.js mới ===== */
+
 .pn{position:fixed;top:12px;right:12px;bottom:12px;z-index:45;width:340px;display:flex;flex-direction:column;gap:12px;padding:18px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--pop);
   translate:calc(100% + 24px) 0;opacity:0;visibility:hidden;transition:translate .42s cubic-bezier(.32,.72,0,1),opacity .25s,visibility 0s .42s}
 .pn.on{translate:0;opacity:1;visibility:visible;transition:translate .42s cubic-bezier(.32,.72,0,1),opacity .25s}
@@ -2213,13 +2213,13 @@ body{transition:padding-right .42s cubic-bezier(.32,.72,0,1)}
 @media(min-width:1500px){body.pn-on{padding-right:364px}}
 @media(prefers-reduced-motion:reduce){.pn,.pn.on,body{transition:none}.pn.swap>*,.pn.swap dl>div{animation:none}}
 
-/* ===== Nền tab trượt ===== */
+
 .tab-pill{position:absolute;left:0;top:0;z-index:0;border-radius:14px;background:var(--tint);pointer-events:none;transition:translate .42s cubic-bezier(.32,.72,0,1),width .42s cubic-bezier(.32,.72,0,1)}
 .tabbar>button:not(.tab-add){position:relative;z-index:1}
 .tabbar>button.on:not(.tab-add){background:transparent}
 .tabbar>button.on::before{content:none}
 @media(prefers-reduced-motion:reduce){.tab-pill{transition:none}}
-/* Lịch tuần theo trục giờ */
+
 .cv-board.tg{display:block;min-width:0;padding:0;overflow:hidden}
 .tg-scroll{overflow-x:auto}
 .tg-in{min-width:640px}
@@ -2272,13 +2272,13 @@ body{transition:padding-right .42s cubic-bezier(.32,.72,0,1)}
 @media(max-width:800px){.view>.tps.gc{grid-template-columns:minmax(0,1fr)}.gc-side{border-right:0;border-bottom:1px solid var(--line)}.gc-mh,.gc-mini{display:none}.gc-fs{display:flex;flex-wrap:wrap;gap:12px}}
 .cm{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;max-width:100%;overflow:hidden;padding:3px 3px 3px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
 .cm-t{font-size:calc(13px*var(--fs,1));font-weight:600;white-space:nowrap}
-/* Sửa lỗi điện thoại: nhãn tháng bị nút ‹ đè (màn hẹp) */
+
 .pf-card .pf-period { flex-wrap: wrap; }
 .pf-card .pf-period .pm { flex: 1 0 max-content; min-width: max-content; }
-/* Sửa lỗi điện thoại: hai mũi tên đổi tuần bị tách hai dòng */
+
 @media (max-width: 600px) { .gc-bar h2 { flex: 1 0 100%; } }
 
-/* ===== Hiệu ứng: nút, nhóm nút, xem nhanh thẻ ===== */
+
 .btn.block:active{transform:scale(.985)}
 .btn.icon-only:active,.icon-btn:active{transform:scale(.94)}
 .btn[aria-busy=true]::before{content:"";width:14px;height:14px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fx-spin .7s linear infinite}
@@ -2295,7 +2295,7 @@ dialog.fx-look>div{margin:0;padding:0}
 dialog.fx-look>button{display:block;margin:0 0 8px auto}
 @media (prefers-reduced-motion:reduce){.seg>.fx-hi{transition:none}.btn[aria-busy=true]::before{animation-duration:2s}}
 
-/* Menu chuột phải, hộp xác nhận, sao chép, bộ chọn ngày */
+
 .fx-menu{position:fixed;z-index:1000;width:208px;padding:5px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px -12px rgba(0,0,0,.35);animation:fx-pop .16s ease-out}
 .fx-menu button{display:block;width:100%;padding:8px 12px;text-align:left;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;cursor:pointer}
 .fx-menu button:hover,.fx-menu button:focus-visible{background:var(--seg);outline:0}
@@ -2306,7 +2306,7 @@ button[data-fx-done]::after{content:"✓";margin-left:6px;font-weight:800;animat
 @keyframes fx-pop{from{opacity:0;scale:.96}}
 @media (prefers-reduced-motion:reduce){.fx-menu,.pk-pop,button[data-fx-done]::after{animation:none}}
 
-/* Bảng trượt, đếm ký tự, đổi biểu tượng, mở rộng, ô tìm kiếm */
+
 @media (max-width:640px){dialog.sheet .sh-head{touch-action:none}}
 .fx-count{display:block;text-align:right;font-size:12px;color:var(--mut);font-style:normal}
 .fx-count[data-near]{color:var(--warn)}
@@ -2318,7 +2318,7 @@ details[open]::details-content{height:auto}
 .search:focus-within{box-shadow:0 0 0 3px rgba(var(--pri-rgb),.18)}
 @media (prefers-reduced-motion:reduce){details::details-content,.search{transition:none}.pw-eye svg,.icon-btn svg{animation:none}}
 
-/* Độ mạnh mật khẩu, lỗi nhập, tiêu đề thống kê, phím tắt */
+
 .fx-pw{display:block;margin-top:6px;font-size:12px;font-style:normal;color:var(--mut)}
 .fx-pw>i{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:4px}
 .fx-pw b{height:5px;border-radius:5px;background:var(--seg);transition:background .25s}
@@ -2332,7 +2332,7 @@ kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border:1px solid var(--
 @keyframes fx-rise{from{opacity:0;translate:0 6px}}
 @media (prefers-reduced-motion:reduce){.login-error,.st h2{animation:none!important}}
 
-/* Trang Lịch trên máy tính: chỉ còn một thanh trượt ở lưới giờ */
+
 @media (min-width:1024px) and (min-height:600px){
   #app:has(.tps.gc) .pg-by{display:none}
   #app:has(.tps.gc) .view{margin-bottom:0!important;padding-bottom:0!important}
@@ -2340,7 +2340,7 @@ kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border:1px solid var(--
   .gc .tg-scroll{min-height:0}
 }
 
-/* Trang Chức năng nhanh */
+
 .ql-tiles{grid-column:1/-1;column-span:all;flex:1 1 100%;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .ql-tile{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:inherit;text-decoration:none;overflow-wrap:anywhere}
 .ql-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--tint);color:var(--pri);font-size:24px;font-weight:700}
@@ -2348,7 +2348,7 @@ kbd{display:inline-block;min-width:1.7em;padding:1px 6px;border:1px solid var(--
 body:not(.adm) .tabbar{grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat(5,minmax(0,1fr))!important}
 #view:has(>.ql-tiles){display:block!important;box-sizing:border-box;width:100%!important;max-width:1100px!important;margin-inline:auto!important}
 
-/* Điện thoại: ô gọn 3 cột, thanh dưới bớt tab Lớp (đã có ô "Lớp của tôi") */
+
 @media(max-width:599px){
   .ql-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .ql-tile{align-items:center;text-align:center;gap:8px;padding:12px 6px;border-radius:16px;font-size:12px;line-height:1.3}
@@ -2357,6 +2357,8 @@ body:not(.adm) .tabbar{grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat
   body:not(.adm) .tabbar{grid-template-columns:repeat(2,minmax(0,1fr)) 54px repeat(4,minmax(0,1fr))!important}
   body:has(.ql-tiles) .by{padding-bottom:70px}
 }
-/* Lịch trên điện thoại: cột giờ đứng yên khi cuộn ngang, phần đầu gọn lại (thêm ca dùng nút + ở thanh dưới) */
+
 .gc .tg-hours,.gc .tg-head>span{position:sticky;left:0;z-index:1;background:var(--card)}
 @media(max-width:800px){.gc-side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px}.gc-side>.btn,.gc-side>.gc-t{display:none}.gc-sum{display:flex;gap:8px;align-items:baseline;margin:0 0 0 auto;padding:0;border:0}.gc-sum b{font-size:calc(14px*var(--fs,1))}}
+#view tr.pn-cur td{background:var(--tint)}
+body.pn-on #view .rw.opened:not(.pn-cur) td{background:var(--card)}

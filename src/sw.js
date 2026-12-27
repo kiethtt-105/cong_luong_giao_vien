@@ -1,4 +1,4 @@
-const C = 'gv-shell-v172';
+const C = 'gv-shell-v174';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const FILES = ['/', '/index.html', '/cal.html', '/up.html', '/profile.html', '/recon.html', '/login.html', '/settings.html', '/lop.html', '/quick.html', '/countdown.html', '/admin/', '/shared/app.css', '/fonts/lexend-latin-wght-normal.woff2', '/fonts/lexend-vietnamese-wght-normal.woff2', '/shared/ui.js', '/shared/core.js', '/app/app.js', '/app/lop.js', '/app/login.js', '/app/settings.js', '/admin/insights.js', '/admin/emoji.js', '/img/logo.svg', '/manifest.json', '/favicon.png', '/favicon.ico', '/img/icons/icon-192.png', '/img/icons/icon-512.png', '/img/icons/apple-touch-icon.png', '/img/icons/maskable-512.png'];
 self.addEventListener('install', e => {
@@ -47,7 +47,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   if (FONT_HOSTS.includes(u.hostname)) return e.respondWith(caches.open(C).then(c => swr(e, c)));
-  if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  if (u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/_vercel/')) return;
   if (u.pathname.startsWith('/img/') || u.pathname.startsWith('/fonts/') || u.pathname.startsWith('/favicon')) return e.respondWith(caches.open(C).then(c => swr(e, c)));
   e.respondWith(caches.open(C).then(c => (DEV ? fresh(e, c) : shell(e, c))));
 });

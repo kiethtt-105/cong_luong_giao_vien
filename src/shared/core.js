@@ -21,7 +21,6 @@ const stripPii = d => {
 const readCache = () => {
   try {
     const d = JSON.parse(lsGet(CACHE_KEY) || 'null');
-    // Chỉ xóa cache quá hạn khi đang online và không còn ca chờ gửi: offline thì dữ liệu cũ vẫn tốt hơn là màn hình trống
     if (d && d.savedAt && Date.now() - d.savedAt > CACHE_TTL && navigator.onLine && !readQueue().length) { lsDel(CACHE_KEY); return null; }
     return d;
   } catch { return null; }
@@ -29,7 +28,6 @@ const readCache = () => {
 const writeCache = d => {
   try { return lsSet(CACHE_KEY, JSON.stringify(stripPii(d))); } catch { return false; }
 };
-// Xin trình duyệt giữ dữ liệu lâu dài (tránh bị tự dọn khi thiếu bộ nhớ / lâu không mở)
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
 const patchCache = p => { const d = readCache(); if (d) writeCache({ ...d, ...p }); };
 const readQueue = () => { try { const q = JSON.parse(lsGet(QUEUE_KEY) || '[]'); return Array.isArray(q) ? q : []; } catch { return []; } };
@@ -303,7 +301,6 @@ const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) =
 const byDateAsc = (a, b) => a.date.localeCompare(b.date) || (a.start || '').localeCompare(b.start || '');
 const byDateDesc = (a, b) => b.date.localeCompare(a.date) || (a.start || '').localeCompare(b.start || '');
 const safeUrl = u => (/^https?:\/\//i.test(u || '') ? u : '');
-// ID ca (office hour) nằm trong link LMS dạng ...?tab=0&id=%22<24 ký tự>%22. Nhận cả link, đoạn mail hoặc riêng ID
 const lmsId = s => {
   let t = String(s || '');
   try { t = decodeURIComponent(t); } catch { t = t.replace(/%22/g, '"'); }
@@ -897,7 +894,6 @@ document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ico(el.dat
   }).observe(t, { attributes: true, attributeFilter: ['class'] });
 })();
 
-// Mục "Lớp" trên thanh menu, chèn một chỗ cho mọi trang
 (() => {
   const set = document.querySelector('#tabbar [data-tab="set"]');
   if (!set) return;
@@ -917,7 +913,6 @@ const PAGE = { home: 'index.html', cal: 'cal.html', profile: 'profile.html', rec
 const navTo = url => { try { sessionStorage.setItem('gv_nav', '1'); } catch {} location.href = url; };
 const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };
 
-// Form đang sửa dở: hỏi lại trước khi đóng bằng nút X, Hủy, phím Esc hoặc bấm ra ngoài
 (function () {
   const FORMS = ['dlg', 'rowDlg', 'shDlg'], CLOSERS = '#fClose, #rowX, #shX, #shNo';
   const snaps = new WeakMap();
@@ -927,7 +922,6 @@ const navDone = () => { try { sessionStorage.removeItem('gv_nav'); } catch {} };
   ]);
   const formOf = t => { const d = t && t.closest && t.closest('dialog'); return d && d.open && FORMS.includes(d.id) ? d : null; };
   const changed = d => snaps.has(d) && snaps.get(d) !== read(d);
-  // Chụp giá trị ngay trước thao tác đầu tiên trong form
   const remember = e => { const d = formOf(e.target); if (d && !snaps.has(d)) snaps.set(d, read(d)); };
   window.addEventListener('pointerdown', remember, true);
   window.addEventListener('keydown', remember, true);
@@ -1016,7 +1010,7 @@ document.addEventListener('click', e => {
     + '<button type="button" class="icon-btn fb-top" id="fbFab" title="Góp ý" aria-label="Góp ý và đánh giá" aria-expanded="false">' + ico('chat') + '</button>';
   app.appendChild(w);
   const pop = w.querySelector('#fbPop'), fab = w.querySelector('#fbFab');
-  app.querySelector('.appbar').appendChild(fab); // nút nằm trên thanh trên, dockTools chuyển vị trí theo bề rộng
+  app.querySelector('.appbar').appendChild(fab);
   function paint() {
     const stars = [1, 2, 3, 4, 5].map(n => '<button type="button" class="fb-star' + (st.stars >= n ? ' on' : '') + '" data-fb="star" data-n="' + n + '" aria-label="' + n + ' sao" aria-pressed="' + (st.stars >= n) + '"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC.star + '</svg></button>').join('');
     pop.innerHTML = '<div class="fb-head"><b>Góp ý và đánh giá</b><button type="button" class="icon-btn" data-fb="close" aria-label="Đóng">' + ico('close') + '</button></div>'
@@ -1078,9 +1072,7 @@ document.addEventListener('click', e => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !document.querySelector('dialog[open]')) show(false); });
   document.addEventListener('pointerdown', e => { if (st.open && !w.contains(e.target) && !fab.contains(e.target) && !e.target.closest('#toast')) show(false); });
 })();
-/* ===== Hiệu ứng thêm: vuốt trên ca, số tiền chạy. Xóa từ đây đến cuối file để tắt ===== */
 (() => {
-  // Vuốt phải: check / bỏ check. Vuốt trái: mở ca để sửa. Không xóa gì bằng cử chỉ.
   let s = null, swiped = 0;
   const reset = () => {
     if (!s) return;
@@ -1102,7 +1094,7 @@ document.addEventListener('click', e => {
       if (Math.abs(dy) > 10) { s = null; return; }
       if (Math.abs(dx) < 12) return;
       s.on = true;
-      if (typeof lpT !== 'undefined') clearTimeout(lpT); // đang vuốt thì không kích hoạt nhấn giữ
+      if (typeof lpT !== 'undefined') clearTimeout(lpT);
       s.el.style.transition = 'none';
     }
     s.dx = Math.max(-96, Math.min(96, dx));
@@ -1119,12 +1111,10 @@ document.addEventListener('click', e => {
     if (Math.abs(dx) >= 70 && navigator.vibrate) navigator.vibrate(12);
   });
   document.addEventListener('pointercancel', reset);
-  // Chặn cú chạm thật phát sinh ngay sau khi vuốt
   document.addEventListener('click', e => {
     if (e.isTrusted && Date.now() - swiped < 350) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 
-  // Số tổng lương chạy từ giá trị cũ tới giá trị mới (bỏ qua khi đang ẩn lương)
   const view = document.getElementById('view');
   if (!view || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   let last = null, raf = 0;
@@ -1148,7 +1138,6 @@ document.addEventListener('click', e => {
     raf = requestAnimationFrame(step);
   }).observe(view, { childList: true, subtree: true });
 })();
-// Xác nhận tại chỗ: nút biến thành câu hỏi + Hủy/Đồng ý (chuyển thể từ component ConfirmMorph)
 function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   if (btn.hidden) return;
   const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -1184,7 +1173,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     if (main) main.focus({ preventScroll: true }); else box.focus({ preventScroll: true });
   };
   const run = async () => {
-    // Bấm quá sát lúc mở là dư âm của cú bấm đầu, không tính là đồng ý
     if (busy || performance.now() - askedAt < 280) return;
     busy = true;
     clearTimeout(timer);
@@ -1205,7 +1193,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   document.addEventListener('pointerdown', outside, true);
   arm();
 }
-/* ===== Hiệu ứng dùng chung: nút (đổi nhãn, đang tải), nhóm nút (nền trượt), xem nhanh thẻ ===== */
 (() => {
   if (window.__gvFx) return;
   window.__gvFx = true;
@@ -1232,7 +1219,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
       hi = document.createElement('span');
       hi.className = 'fx-hi';
       hi.setAttribute('aria-hidden', 'true');
-      // nhóm bị vẽ lại: bắt đầu từ vị trí cũ để nền vẫn trượt
       Object.assign(hi.style, lastHi.get(key) || to);
       s.prepend(hi);
       s.classList.add('fx');
@@ -1242,7 +1228,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     lastHi.set(key, to);
   }
 
-  // Chỉ thẻ thuần hiển thị mới xem nhanh được, vì bản phóng to là bản sao không có sự kiện
   function zoomable(c) {
     const ok = !c.closest('dialog') && c.querySelector('h2, h3') && !c.querySelector('button, input, select, textarea, a');
     c.classList.toggle('fx-zoom', !!ok);
@@ -1302,7 +1287,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   queue();
 })();
 
-/* ===== Menu chuột phải cho ca dạy, xác nhận chống bấm nhầm, phản hồi sao chép ===== */
 (() => {
   if (window.__gvFx2) return;
   window.__gvFx2 = true;
@@ -1317,7 +1301,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   addEventListener('scroll', closeMenu, true);
   addEventListener('resize', closeMenu);
 
-  // Chỉ dùng cho chuột: trên điện thoại giữ nguyên thao tác nhấn giữ sẵn có
   document.addEventListener('contextmenu', e => {
     const row = e.target.closest?.('#view [data-id]');
     if (!row || !mouse || e.target.closest('input, textarea, a') || row.dataset.act === 'rcFix' || row.dataset.act === 'rcChk') return;
@@ -1372,7 +1355,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
       const to = dlg.getBoundingClientRect();
       dlg.animate([{ translate: `${from.x + from.width / 2 - to.x - to.width / 2}px ${from.y + from.height / 2 - to.y - to.height / 2}px`, scale: .3, opacity: 0 }, { translate: '0 0', scale: 1, opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.3,1.1,.4,1)' });
     }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
-    // Cú bấm ngay khi hộp vừa hiện là phần đuôi của cú bấm trước, bỏ qua
     document.addEventListener('click', e => {
       if (e.target.closest?.('#confirmOk') && performance.now() - asked < 280) e.stopImmediatePropagation();
     }, true);
@@ -1389,7 +1371,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   }
 })();
 
-/* ===== Kéo xuống để đóng bảng trượt (điện thoại), đếm ký tự ===== */
 (() => {
   if (window.__gvFx3) return;
   window.__gvFx3 = true;
@@ -1411,7 +1392,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     drag = null;
     const shut = e.type === 'pointerup' && (move > d.offsetHeight / 3 || (move > 40 && move / (e.timeStamp - at) > .5));
     d.style.translate = '';
-    // Đóng qua nút đóng sẵn có để giữ nguyên xử lý của app
     if (shut) close.click();
     else if (move) d.animate([{ translate: '0 ' + move + 'px' }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
   };
@@ -1434,11 +1414,9 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   document.addEventListener('focusin', count);
 })();
 
-/* ===== Gợi ý độ mạnh mật khẩu mới, giữ nút +/- để tăng giảm liên tục ===== */
 (() => {
   if (window.__gvFx4) return;
   window.__gvFx4 = true;
-  // Chỉ gợi ý, không chặn: điều kiện bắt buộc vẫn do form và máy chủ kiểm tra
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.autocomplete !== 'new-password' || /2|confirm/i.test(t.id)) return;
@@ -1460,7 +1438,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     box.dataset.l = level;
     box.lastChild.textContent = word;
   });
-  // Chuyển giữa Đăng nhập và Đăng ký thì bỏ thanh cũ
   document.addEventListener('click', e => {
     if (e.target.closest?.('#authTabs')) document.querySelectorAll('.fx-pw').forEach(x => x.remove());
   });
@@ -1485,13 +1462,11 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, stop));
   document.addEventListener('pointerout', e => { if (e.target.closest?.('.stepper button')) stop(); });
   addEventListener('blur', stop);
-  // Đã lặp rồi thì bỏ cú click khi nhả tay, tránh cộng thêm một lần
   document.addEventListener('click', e => {
     if (e.isTrusted && repeated && e.target.closest?.('.stepper button')) { repeated = false; e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
 })();
 
-/* ===== Lịch: chiều cao lưới giờ vừa đúng màn hình để trang không trượt thêm ===== */
 (() => {
   if (window.__gvFit) return;
   window.__gvFit = true;
@@ -1504,7 +1479,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     const root = document.documentElement;
     let height = innerHeight - (box.getBoundingClientRect().top + scrollY) - 14;
     box.style.maxHeight = Math.max(240, height) + 'px';
-    // Trừ nốt phần lề còn thừa bên dưới (nếu có)
     const over = root.scrollHeight - root.clientHeight;
     if (over > 0) box.style.maxHeight = Math.max(240, height - over) + 'px';
   };
@@ -1514,7 +1488,6 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   queue();
 })();
 
-/* ===== Mọi cửa sổ bật lên phóng to từ chỗ vừa bấm, giống thẻ xem nhanh ===== */
 (() => {
   if (window.__gvGrow) return;
   let from = null, at = 0;
@@ -1530,10 +1503,9 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   const frames = (a, b) => [{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`, opacity: .4 }, { transformOrigin: '0 0', transform: 'none', opacity: 1 }];
   window.__gvGrow = el => {
     if (calm() || !el.animate) return;
-    el.getAnimations().forEach(a => a.cancel()); // bỏ hiệu ứng mở cũ để không chồng nhau
+    el.getAnimations().forEach(a => a.cancel());
     const to = el.getBoundingClientRect();
     if (!to.width || !to.height) return;
-    // Mở bằng phím tắt hoặc tự bật: phóng nhẹ từ giữa
     const src = from && Date.now() - at < 1500 ? from : { left: to.left + to.width * .05, top: to.top + to.height * .05, width: to.width * .9, height: to.height * .9 };
     el.animate(frames(src, to), time);
   };
@@ -1545,4 +1517,17 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
     show.call(this);
     if (!was && !this.classList.contains('fx-look')) window.__gvGrow(this);
   };
+})();
+
+(() => {
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
+  const clean = ev => ({ ...ev, url: ev.url.split(/[?#]/)[0] });
+  [['va', 'vaq', 'insights'], ['si', 'siq', 'speed-insights']].forEach(([fn, q, dir]) => {
+    window[fn] = window[fn] || function () { (window[q] = window[q] || []).push(arguments); };
+    window[fn]('beforeSend', clean);
+    const s = document.createElement('script');
+    s.defer = true;
+    s.src = '/_vercel/' + dir + '/script.js';
+    document.head.appendChild(s);
+  });
 })();

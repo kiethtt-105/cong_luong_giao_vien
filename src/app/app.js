@@ -1,4 +1,4 @@
-Busy(1); // thanh tải trên cùng: bật từ lúc nạp script đến khi boot xong
+Busy(1);
 let bootBusy = true;
 const bootRelease = () => { if (bootBusy) { bootBusy = false; Busy(-1); } };
 setTimeout(bootRelease, 12000);
@@ -109,7 +109,6 @@ async function unlockProfile() {
   renderAll();
 }
 const needClass = t => !!ruleOf(t).needClass;
-// Ca FIXED được nhập mã lớp nhưng không bắt buộc
 const hasClass = t => needClass(t) || String(t || '').trim().toUpperCase() === 'FIXED';
 
 let rows = [], ranks = [], BUS = [], shifts = [], TYPES = [];
@@ -139,13 +138,11 @@ const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', min
 const MASK = '••••••';
 const mny = n => (showSal ? money(n) : MASK);
 
-// Ghi cache gom lại (debounce): trước đây mỗi lần sửa/đồng bộ đều JSON.stringify toàn bộ sổ vào localStorage (đồng bộ, chặn giao diện).
-// Giờ gom nhiều lần gọi trong 400ms thành 1 lần, và ghi ngay khi ẩn tab / thoát trang để không mất dữ liệu.
 let cacheT = 0, cacheWarn = false;
 function saveCacheNow() {
   clearTimeout(cacheT);
   cacheT = 0;
-  if (!lsGet('gv_uid')) return; // đã đăng xuất / wipe thì không ghi lại
+  if (!lsGet('gv_uid')) return;
   const ok = writeCache({ uid: UID, rows, ranks, rankVers, cfg, BUS, LINKS, shifts, ruleRows: RULE_ROWS, sig: lastSig, keys: KEYS, savedAt: Date.now() });
   if (!ok && !cacheWarn) { cacheWarn = true; toast('Bộ nhớ trình duyệt đầy hoặc bị chặn: dữ liệu offline có thể không được lưu', { kind: 'err', ms: 7000 }); }
   else if (ok) cacheWarn = false;
@@ -316,7 +313,7 @@ const isMakeupFull = r => (Number(r.students) || 0) > PAY.MAKEUP.moreThan;
 const pctOf = r => (r.type === 'MAKEUP' ? (isMakeupFull(r) ? PAY.MAKEUP.fullPct : PAY.MAKEUP.partialPct) : (r.pct === '' || r.pct == null ? '' : r.pct));
 
 const EVENT_PAY = 300000;
-const isEvent = r => /^EN?VENT$/i.test(String(r.type).trim()); // danh mục đang ghi là ENVENT
+const isEvent = r => /^EN?VENT$/i.test(String(r.type).trim());
 function calcSalary(r) {
   const hours = stOf(r.start, r.end);
   const students = Number(r.students) || 0;
@@ -390,7 +387,7 @@ async function pull() {
     flushShifts();
     if (sig === lastSig && !queue.length) { setSync('ok'); return true; }
     if (!queue.length) {
-      lastSig = sig; // chỉ ghi nhận khi thật sự áp dụng, nếu không lần tải sau sẽ bỏ qua dữ liệu mới
+      lastSig = sig;
       const keep = rows.filter(r => conf.has(r.id) || rej[r.id]);
       rows = (d.rows || []).filter(r => !hiding.has(r.id));
       putLocal(keep);
@@ -418,7 +415,6 @@ async function pull() {
 }
 
 let loading = null;
-// F5 thì luôn đọc lại từ máy chủ; chuyển trang trong vòng 30 giây mới dùng bản lưu
 let reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
 function loadAll(force = false) {
   if (reloaded) { force = true; reloaded = false; }
@@ -466,7 +462,6 @@ function commitRows(list, msg) {
   rcRefresh();
   renderAll();
   if (msg) { Sfx.play('save'); toast(msg); }
-  // Đẩy lên máy chủ dưới nền: lỗi mạng tự thử lại, máy chủ từ chối thì runFlush báo và gắn nhãn đỏ trên ca
   flush().catch(() => {});
 }
 
@@ -655,7 +650,6 @@ const baseRows = () => monthRows().filter(r => r.date <= today());
 const sumSal = l => l.reduce((s, r) => s + (r.salary || 0), 0);
 const sumSt = l => l.reduce((s, r) => s + stOf(r.start, r.end), 0);
 
-// Tìm không dấu: "nguyen duc" khớp "Nguyễn Đức"
 const foldS = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const qWords = () => foldS(flt.q).split(/\s+/).filter(Boolean);
 const coHay = x => foldS([x.candidate, x.course, x.consultant, x.note, x.link, x.title, x.crm, x.status, x.stuClass, x.lesson].join(' '));
@@ -817,7 +811,6 @@ const ohOf = r => r.classCode || (String(r.type).toUpperCase() === 'FIXED' ? 'Tr
 const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('.', ',');
 const byTps = (a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCompare(a.start || '');
 
-// Link “Class / OH” của ca có thẻ Lớp: chuyển sang trang Lớp ngay trong tab này (Ctrl/⌘ + bấm vẫn mở tab mới)
 function lopA(r, cls = '') {
   const code = Lop.codeOf(r);
   if (code === null) return '';
@@ -841,7 +834,7 @@ function tRow(r) {
     + `<td class="c ic-c"><span class="pick-box" role="checkbox" aria-checked="${sel.has(r.id)}" aria-label="Chọn ca">${ico('check')}</span></td>`
     + `<td class="tm">${esc(r.start) || '—'} ${fmtFull(r.date)}${rsHtml(r.id)}</td>`
     + `<td>${kindVi(r)}</td><td>${esc(roleOf(r))}</td>`
-    + `<td>${esc(ohOf(r))} ${lopA(r)}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}${coHits(r) ? `<small class="rw-note"><b>${esc(coHits(r))}</b></small>` : ''}</td>`
+    + `<td>${esc(ohOf(r))}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">LMS ↗</a>` : ''} ${lopA(r)}${coStat(r) ? `<small class="rw-note">${esc(coStat(r))}</small>` : ''}${r.note ? `<small class="rw-note">${esc(r.note)}</small>` : ''}${coHits(r) ? `<small class="rw-note"><b>${esc(coHits(r))}</b></small>` : ''}</td>`
     + `<td>${esc(r.bu) || '—'}</td><td class="c">${r.cancel ? 0 : Number(r.students) || 0}</td><td class="c">${congOf(r)}</td>`
     + `<td class="sal">${mny(r.salary)}${warn}</td>`
     + `<td class="c"><button type="button" class="st-pill ${r.check ? 'ok' : 'no'}" data-act="chk" aria-pressed="${r.check ? 'true' : 'false'}">${r.check ? 'Đã check' : 'Chưa check'}</button>${r.cancel ? ' <span class="tag cancel">Cancel</span>' : ''}</td></tr>`;
@@ -902,7 +895,6 @@ function showRowInfo(id) {
 }
 
 let upOpen = false;
-// Màn hình hẹp: Tổng quan dùng cùng thẻ ca gom theo ngày 
 const narrowMq = matchMedia('(max-width:700px)');
 narrowMq.addEventListener('change', () => { if (cur === 'home') renderAll(); });
 function listHtml(list) {
@@ -953,10 +945,9 @@ function fillList() {
   el.innerHTML = list.length ? listHtml(list) : (up.length ? '<div class="empty"><b>Chưa có ca đã diễn ra</b></div>' : emptyHtml());
 }
 
-// Bấm ô Hẹn giờ là bật cửa sổ nổi luôn. Trình duyệt không hỗ trợ thì mở cửa sổ nhỏ.
 function openSmall() {
   const w = window.open('/countdown.html?mini', 'gv_timer', 'popup,width=580,height=420,left=' + Math.max(0, screen.availWidth - 610) + ',top=80');
-  if (w) w.focus(); else location.href = 'countdown.html'; // bị chặn thì mở cả trang
+  if (w) w.focus(); else location.href = 'countdown.html';
 }
 async function openTimer() {
   if (!window.documentPictureInPicture) return openSmall();
@@ -968,7 +959,6 @@ async function openTimer() {
     w.document.body.append(f);
   } catch { openSmall(); }
 }
-// Ghi nhật ký mỗi lần mở một ô trong Chức năng nhanh
 document.addEventListener('click', e => {
   const t = e.target.closest('a.ql-tile b');
   const a = t ? t.parentElement : e.target.closest('a.ql-tile');
@@ -978,7 +968,6 @@ document.addEventListener('click', e => {
 
 document.addEventListener('click', e => {
   const a = e.target.closest('a.ql-tile[href="countdown.html"]');
-  // Điện thoại không có cửa sổ nổi: mở thẳng cả trang hẹn giờ
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(pointer: coarse)').matches) return;
   e.preventDefault();
   openTimer();
@@ -1279,7 +1268,6 @@ function cvNext() {
   const sub = [day, r.classCode, r.bu].filter(Boolean).join(' · ');
   return `<button type="button" class="cv-next" data-act="calDay" data-d="${r.date}" style="--th:${hue(r.type)}"><span class="cv-nx-k">${live ? 'Đang diễn ra' : 'Ca tiếp theo'}</span><b>${esc(r.start)}–${esc(r.end || '')} · ${esc(r.type)}</b><span>${esc(sub)}</span><em>${live ? 'Đang trực' : leftTxt(st(r) - now, r.date)}</em></button>`;
 }
-// Bảng tách theo cơ sở và loại trực (không tính ca cancel, gồm cả ca sắp tới)
 function calBreak(list) {
   if (!list.length) return '';
   const table = (title, key) => {
@@ -1292,7 +1280,6 @@ function calBreak(list) {
   return `<section class="cv-brs">${table('Theo cơ sở', 'bu')}${table('Theo loại trực', 'type')}</section>`;
 }
 
-// Chế độ Tuần: trục giờ bên trái, mỗi ngày một cột, ca cao theo thời lượng
 function cvTimeGrid(days, list, t) {
   const HH = 52;
   const ok = r => r.start && r.end && r.end > r.start;
@@ -1304,7 +1291,6 @@ function cvTimeGrid(days, list, t) {
   const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   const cols = days.map(d => {
     const day = list.filter(r => r.date === d && ok(r)).sort(byDateAsc), cf = clashIds(day);
-    // Ca chồng giờ được chia làn để không che nhau
     const lanes = [], lane = new Map();
     let group = [], end = '';
     const width = new Map();
@@ -1337,7 +1323,6 @@ function vCal() {
   const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, dim = new Date(y, m, 0).getDate();
   const cellsN = Math.ceil((lead + dim) / 7) * 7;
   const gridStart = addDays(month + '-01', -lead);
-  // Lịch nhỏ: chấm dưới ngày có ca
   const has = new Set(rows.map(r => r.date));
   const mini = Array.from({ length: cellsN }, (_, i) => {
     const d = addDays(gridStart, i);
@@ -1453,10 +1438,8 @@ function parseTps(text) {
   }).filter(Boolean);
 }
 
-// ---- Mail HR: bảng tab-separated, cột "Slot time" là chuỗi Date của JS (đã theo giờ VN, đọc thẳng chữ, không đổi múi giờ)
 const HR_MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const HR_SLOT = /([A-Za-z]{3})\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?/;
-// Cột Total của mail HR tính theo nghìn đồng (50 = 50.000đ); nếu đã là số đầy đủ (>= 10.000) thì giữ nguyên
 const hrMoney = v => { const n = numOf(v); return n > 0 && n < 10000 ? n * 1000 : n; };
 function parseHrMail(text) {
   const lines = text.split(/\r?\n/);
@@ -1485,7 +1468,6 @@ function parseHrMail(text) {
   }).filter(Boolean);
 }
 
-// Tự nhận dạng nguồn dữ liệu đã dán: 'hr' (mail HR) | 'tps' | ''
 let rcSrc = '';
 const rcNm = () => (rcSrc === 'hr' ? 'Mail HR' : 'TPS');
 function rcDetect(t) {
@@ -1512,14 +1494,13 @@ function compareTps(list) {
     used.add(m.id);
     h.end = m.end;
     const why = [], bad = {}, alt = {};
-    const flag = (k, msg, a) => { bad[k] = 1; alt[k] = a; why.push(msg); }; // msg có thể là hàm để format lúc render
+    const flag = (k, msg, a) => { bad[k] = 1; alt[k] = a; why.push(msg); };
     const stu = Number(m.cancel ? 0 : m.students) || 0;
     const c = Math.round(stOf(m.start, m.end) * 10) / 10;
     const nm = rcNm(), vs = (l, a, b) => l + ': ' + nm + ' ' + a + ', sổ ' + b;
     if (normS(m.type) !== normS(h.role)) flag('role', vs('Vai trò', h.role || 'trống', m.type), m.type);
     if (h.bu && normS(m.bu) !== normS(h.bu)) flag('bu', vs('Cơ sở', h.bu, m.bu || 'trống'), m.bu || 'trống');
     if (normS(h.role) !== 'fixed' && normS(h.lop) !== normS(m.classCode)) flag('lop', vs('Mã lớp', h.lop || 'trống', m.classCode || 'trống'), m.classCode || 'trống');
-    // Cancel = PH không đến (0 học viên, vẫn tính lương cancel) nên chỉ so số học viên, không coi Cancel là lệch
     if (h.students !== stu) flag('students', vs('Số học viên', h.students, stu + (m.cancel ? ' (Cancel)' : '')), stu);
     if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', vs('Công', String(h.cong).replace('.', ','), String(c).replace('.', ',')), String(c).replace('.', ','));
     if (h.salary && h.salary !== m.salary) flag('salary', () => vs('Lương', mny(h.salary), mny(m.salary)), m.salary);
@@ -1623,7 +1604,7 @@ const RC_BADGE = { ok: ['s-ok', 'Khớp'], diff: ['s-diff', 'Chưa khớp'], hr:
 function rcRowHtml(x) {
   const h = x.h, b = x.bad || {};
   const cur = x.m && findRow(x.m.id);
-  const hit = !!(x.s && x.s !== 'mine' && x.m); // ca đã ghép với dòng HR: cột nào không lệch thì có dấu ✓
+  const hit = !!(x.s && x.s !== 'mine' && x.m);
   const fix = k => (x.m ? `<button type="button" class="rc-fix" data-act="rcFix" data-id="${esc(x.m.id)}" data-k="${k}">Sửa theo ${rcNm()}</button>` : '');
   const cell = (k, label, v, cls = '') => {
     const bd = b[k], ok = hit && !bd;
@@ -1713,7 +1694,6 @@ function renderChrome() {
   const v = $('view');
 }
 
-// Màn hẹp: cuộn lịch Tuần tới ngày đang chọn (mặc định là hôm nay)
 function showSelDay() {
   const box = document.querySelector('#view .tg-scroll'), day = box?.querySelector('.tg-d.sel');
   if (!day) return;
@@ -1776,7 +1756,6 @@ function go(v, opts = {}) {
     document.title = PAGE_TITLE[v] || document.title;
   }
   const swap = () => { renderAll(); window.scrollTo(0, 0); };
-  // Vẽ ngay rồi chỉ chạy transform/opacity: không chụp ảnh màn hình nên không khựng, máy yếu vẫn chạy
   swap();
   if (was !== v && !matchMedia('(prefers-reduced-motion:reduce)').matches) slideIn(SPA_TABS.indexOf(v) < SPA_TABS.indexOf(was) ? -1 : 1);
 }
@@ -1948,9 +1927,7 @@ const coId = v => {
 };
 const coUrl = id => (!id ? '' : /^https?:\/\//i.test(id) ? id : CO_BASE + id);
 const coBlank = () => ({ candidate: '', course: '', status: 'WAITING', link: '', note: '', consultant: '', lms: false, done: false, stuClass: '', lesson: '' });
-// Học bù: form ca (Tổng quan) và thẻ Lớp dùng chung các ô này
 function isMk(t) { return String(t || '').trim().toUpperCase() === 'MAKEUP'; }
-// Gợi ý họ tên, mã lớp từ học viên đã nhập ở các ca Makeup
 const mkPast = () => rows.filter(r => isMk(r.type)).sort((a, b) => b.date.localeCompare(a.date)).flatMap(r => r.checkouts || []).filter(Boolean);
 function mkSuggest() {
   const past = mkPast();
@@ -1960,7 +1937,6 @@ function mkSuggest() {
     el.innerHTML = [...new Set(past.map(x => x[k]).filter(Boolean))].map(v => `<option value="${esc(v)}"></option>`).join('');
   });
 }
-// Chọn lại học viên cũ: tự điền mã lớp nếu ô đó còn trống
 document.addEventListener('change', e => {
   if (e.target.dataset?.co !== 'candidate') return;
   const cls = e.target.closest('.co-row')?.querySelector('[data-co="stuClass"]');
@@ -2049,9 +2025,7 @@ function syncOpen() {
   if (u) $('fOpen').href = u;
   if (document.activeElement !== $('fShiftId')) $('fShiftId').value = lmsId(u);
 }
-// Ô “ID” ngay dưới Link LMS. Tạo bằng JS để không phải sửa từng file .html
 $('fLink').closest('.f').insertAdjacentHTML('afterend', '<label class="f"><span>ID</span><input type="text" id="fShiftId" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Tự lấy từ link LMS, hoặc nhập tay" /></label>');
-// Nhập tay ID (hoặc dán cả link) thì dựng lại link LMS; ID chính là phần nằm trong link nên không cần lưu riêng
 $('fShiftId').addEventListener('input', async () => {
   const raw = $('fShiftId').value.trim(), id = lmsId(raw), link = $('fLink').value.trim();
   if (id) {
@@ -2129,7 +2103,6 @@ function mailClean(raw) {
 function parseMail(raw) {
   const t = mailClean(raw);
   const L = CONFIG.MAIL.labels;
-  // "Nhãn: giá trị" | "Nhãn<tab>giá trị" | nhãn một dòng, giá trị ở dòng kế tiếp
   const field = names => {
     const same = t.match(new RegExp('(?:^|\\n)[ \\t]*(?:' + names + ')[ \\t]*(?:[:：]|\\t)[ \\t]*([^\\n]*)', 'i'));
     if (same && same[1].trim()) return same[1].trim();
@@ -2155,8 +2128,8 @@ function parseMail(raw) {
   };
   const when = field(L.time);
   let dd = readDate(when), tm = readTime(dd.s);
-  if (!dd.v) dd = readDate(t);            // ngày nằm ở dòng khác
-  if (!tm.start) tm = readTime(readDate(t).s); // giờ nằm ở dòng khác
+  if (!dd.v) dd = readDate(t);
+  if (!tm.start) tm = readTime(readDate(t).s);
   const linkRaw = field(L.link);
   const pick = s => ((String(s).match(/https?:\/\/[^\s<>"')]+/) || [''])[0]).replace(/[.,;:]+$/, '');
   const link = pick(linkRaw) || pick((t.match(/https?:\/\/lms\.mindx\.edu\.vn[^\s<>"')]*/i) || [''])[0]) || pick(t);
@@ -2844,7 +2817,6 @@ $('fLink').addEventListener('input', syncOpen);
 $('fOpen').addEventListener('click', () => { if (editId) markOpened(editId); });
 $('fStudents').addEventListener('input', renderCo);
 $('fEvent').addEventListener('input', updateSalaryPreview);
-// Done cần link checkout và bỏ tick LMS; tick lại LMS thì bỏ Done
 function coTick(e) {
   const t = e.target, row = t.closest('.co-row');
   if (!row || !row.querySelector('.co-done')) return;
@@ -2908,7 +2880,6 @@ $('fDel').onclick = () => {
   if (!r) return;
   morphConfirm($('fDel'), { prompt: 'Xóa ca này?', onConfirm: () => { $('dlg').close(); deleteRows([r]); } });
 };
-// Đóng form khi đang hỏi thì trả nút Xóa về như cũ
 $('dlg').addEventListener('close', () => { const c = $('dlg').querySelector('.cm'); if (c) { c.previousElementSibling.hidden = false; c.remove(); } });
 $('dupForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -3155,7 +3126,6 @@ document.addEventListener('click', e => {
   if (b.dataset.mail === 'open') mailDialog();
   else { mailSt = undefined; renderAll(); }
 });
-/* ===== Khung chi tiết ca bên phải (màn hình rộng). Xóa từ đây đến cuối file để tắt ===== */
 (() => {
   const wide = matchMedia('(min-width:1024px)'), original = showRowInfo;
   const pn = document.createElement('aside');
@@ -3205,7 +3175,6 @@ document.addEventListener('click', e => {
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && id && !document.querySelector('dialog[open]')) close(); });
   wide.addEventListener('change', close);
-  // Danh sách vẽ lại (check, sửa, xóa, đổi tháng): cập nhật khung, hoặc đóng nếu ca không còn hiển thị
   let queued = false;
   new MutationObserver(() => {
     if (!id || queued) return;
@@ -3217,7 +3186,6 @@ document.addEventListener('click', e => {
   }).observe($('view'), { childList: true, subtree: true });
 })();
 
-/* ===== Nền tab trượt theo tab đang chọn. Xóa từ đây đến cuối file để tắt ===== */
 (() => {
   const bar = $('tabbar'), pill = document.createElement('span');
   pill.className = 'tab-pill';
