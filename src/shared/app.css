@@ -2380,3 +2380,5 @@ dialog.sheet:not(.small)[open]::backdrop{opacity:1}
 dialog.sheet:not(.small) .sh-head,.pn>header{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .pn{transition:translate .22s cubic-bezier(.4,0,.2,1),opacity .22s,visibility 0s .22s}
 @media(prefers-reduced-motion:reduce){dialog.sheet:not(.small),dialog.sheet:not(.small)[open],dialog.sheet:not(.small)::backdrop,.pn,.pn.on{transition:none}}
+
+.tps-tbl .rw-note,.it-note,.qv-note{white-space:pre-line}
