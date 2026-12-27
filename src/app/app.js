@@ -1966,21 +1966,17 @@ function mkFields(v) {
   const txt = (k, lb, max, ph, list = '') => `<label class="co-fl"><span>${lb}</span><input type="text" data-co="${k}" list="${list}" maxlength="${max}" autocomplete="off" placeholder="${ph}" value="${esc(v[k] || '')}" /></label>`;
   return txt('candidate', 'Họ tên học viên', 100, '', 'mkNames') + `<div class="row2">${txt('stuClass', 'Lớp (mã lớp học viên)', 40, '', 'mkClasses')}${txt('lesson', 'Buổi bù', 60, 'Ví dụ: Buổi 5')}</div>`;
 }
-let coVals = [], coShift = '';
-const coShiftOf = list => (list.find(x => x && x.link) || {}).link || '';
+let coVals = [];
 const coShown = () => isMk(formType) || (formType === 'FIXED' && !$('fCancelled').checked);
 const coCount = () => (coShown() ? Math.min(MAX_STUDENTS, Math.max(0, Number($('fStudents').value) || 0)) : 0);
 function coRead() {
-  const inp = document.querySelector('#coShiftBox .co-id');
-  if (inp && !$('coShiftBox').hidden) coShift = coUrl(coId(inp.value));
   document.querySelectorAll('#coList .co-row').forEach((row, i) => {
     const k = n => row.querySelector('[data-co="' + n + '"]');
     if (k('stuClass')) { coVals[i] = { ...coVals[i], candidate: k('candidate').value.trim(), stuClass: k('stuClass').value.trim(), lesson: k('lesson').value.trim() }; return; }
     const g = c => row.querySelector('.' + c).value.trim();
-    coVals[i] = { ...coVals[i], candidate: g('co-cand'), course: g('co-course'), status: g('co-st') || 'WAITING', link: coShift, note: g('co-note'), consultant: g('co-tv'), lms: row.querySelector('.co-lms').checked, done: row.querySelector('.co-done').checked };
+    coVals[i] = { ...coVals[i], candidate: g('co-cand'), course: g('co-course'), status: g('co-st') || 'WAITING', link: coUrl(coId(g('co-id'))), note: g('co-note'), consultant: g('co-tv'), lms: row.querySelector('.co-lms').checked, done: row.querySelector('.co-done').checked };
   });
 }
-$('coList').insertAdjacentHTML('beforebegin', '<label class="co-fl" id="coShiftBox" hidden><span>ID checkout</span><div class="lnk-row"><input type="text" class="co-id" inputmode="numeric" autocomplete="off" /><a class="btn sm co-open" target="_blank" rel="noopener" hidden>Mở ↗</a></div></label>');
 function renderCo() {
   coRead();
   const box = $('coBox');
@@ -1989,12 +1985,6 @@ function renderCo() {
   const mk = isMk(formType);
   box.hidden = !fixed && !mk;
   box.querySelector('h3').textContent = mk ? 'Học viên học bù' : 'Checkout, CRM & TPS';
-  const sb = $('coShiftBox'), sid = coId(coShift), sa = sb.querySelector('.co-open');
-  sb.hidden = mk;
-  sb.querySelector('.co-id').value = sid;
-  sa.hidden = !sid;
-  if (sid) sa.href = coUrl(sid);
-  else sa.removeAttribute('href');
   if (!n) {
     $('coList').innerHTML = '';
     box.hidden = true;
@@ -2009,11 +1999,13 @@ function renderCo() {
       h += `<div class="co-row"><b class="co-n">HV ${i + 1}</b><div class="co-f">${mkFields(v)}<button type="button" class="btn sm danger co-del" style="justify-self:end" data-i="${i}">✕ Xoá HV này</button></div></div>`;
       continue;
     }
+    const id = coId(v.link);
     const opts = CO_ST.map(x => `<option value="${x}"${x === v.status ? ' selected' : ''}>${x}</option>`).join('');
     h += `<div class="co-row"><b class="co-n">HV ${i + 1}</b><div class="co-f">`
       + `<div class="row3">${txt('co-cand', 'Candidate', v.candidate)}${txt('co-course', 'Course', v.course, 'ROB4B')}`
       + `<label class="co-fl"><span>Status</span><select class="co-st st-${v.status.toLowerCase()}">${opts}</select></label></div>`
       + `<label class="co-fl"><span>Tư vấn (sale)</span><input type="text" class="co-tv" autocomplete="off" value="${esc(v.consultant)}" /></label>`
+      + `<label class="co-fl"><span>ID checkout</span><div class="lnk-row"><input type="text" class="co-id" inputmode="numeric" autocomplete="off" value="${esc(id)}" /><a class="btn sm co-open" target="_blank" rel="noopener"${id ? ` href="${esc(coUrl(id))}"` : ' hidden'}>Mở ↗</a></div></label>`
       + `<div style="display:flex;gap:20px;padding:4px 0"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="co-lms" style="width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)"${v.lms ? ' checked' : ''} />LMS</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="co-done" style="width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;box-shadow:none;accent-color:var(--pri)"${v.done ? ' checked' : ''} />Done</label></div>`
       + `<label class="co-fl"><span>Ghi chú học viên</span><textarea class="co-note" rows="2" placeholder="Chỉ cho học viên này">${esc(v.note)}</textarea></label><button type="button" class="btn sm danger co-del" style="justify-self:end" data-i="${i}" aria-label="Xoá học viên ${i + 1}">✕ Xoá HV này</button>`
       + `</div></div>`;
@@ -2022,7 +2014,7 @@ function renderCo() {
   if (lost) h += `<p class="co-warn">${lost} HV đã nhập thông tin sẽ bị bỏ khi lưu. Tăng lại số HV, rồi dùng ✕ để xoá đúng người.</p>`;
   $('coList').innerHTML = h;
 }
-const coFilled = v => !!v && (['candidate', 'course', 'note', 'title', 'crm', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
+const coFilled = v => !!v && (['candidate', 'course', 'link', 'note', 'title', 'crm', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => v[k]) || (v.status && v.status !== 'WAITING'));
 async function coDel(i) {
   coRead();
   if (coFilled(coVals[i]) && !(await showConfirm('Xoá thông tin HV ' + (i + 1) + (coVals[i].candidate ? ' (' + coVals[i].candidate + ')' : '') + '?', 'Xoá học viên', 'Xoá'))) return;
@@ -2038,11 +2030,10 @@ function coOut() {
   const hidden = !coShown();
   const n = hidden ? coVals.length : coCount();
   if (!n) return [];
-  const mk = isMk(formType);
   const out = [];
   for (let i = 0; i < n; i++) {
     const v = { ...coBlank(), ...(coVals[i] || {}) };
-    out.push({ title: v.title || '', createdAt: v.createdAt || '', candidate: v.candidate, course: v.course, status: CO_ST.includes(v.status) ? v.status : 'WAITING', link: mk ? v.link : coShift, note: v.note, crm: v.crm || '', tps: v.tpsOwn || (mk ? v.link : coShift), consultant: v.consultant || '', lms: !(v.done && (mk ? v.link : coShift)) && !!v.lms, done: !!(v.done && (mk ? v.link : coShift)), stuClass: v.stuClass || '', lesson: v.lesson || '' });
+    out.push({ title: v.title || '', createdAt: v.createdAt || '', candidate: v.candidate, course: v.course, status: CO_ST.includes(v.status) ? v.status : 'WAITING', link: v.link, note: v.note, crm: v.crm || '', tps: v.tpsOwn || v.link, consultant: v.consultant || '', lms: !v.done && !!v.lms, done: !!(v.done && v.link), stuClass: v.stuClass || '', lesson: v.lesson || '' });
   }
   while (out.length && !['title', 'createdAt', 'candidate', 'course', 'link', 'note', 'crm', 'tps', 'consultant', 'lms', 'done', 'stuClass', 'lesson'].some(k => out[out.length - 1][k]) && out[out.length - 1].status === 'WAITING') out.pop();
   return out;
@@ -2281,8 +2272,6 @@ function openForm(id = null, preset = null, isDup = false) {
   $('fCheck').checked = !!(id && r.check);
   $('chkWrap').hidden = !id;
   coVals = (r.checkouts || []).map((x, i) => ({ ...coBlank(), title: x.title || '', createdAt: x.createdAt || '', crm: x.crm || '', tpsOwn: x.tps && x.link && x.tps !== x.link ? x.tps : '', candidate: x.candidate || '', course: x.course || '', status: CO_ST.includes(x.status) ? x.status : 'WAITING', link: coUrl(coId(x.link || (i === 0 ? x.tps : '') || '')), note: x.note || '', consultant: x.consultant || '', lms: !!x.lms, done: !!x.done, stuClass: x.stuClass || '', lesson: x.lesson || '' }));
-  coShift = coShiftOf(coVals);
-  $('coShiftBox').querySelector('.co-id').value = coId(coShift);
   $('fEvent').value = isEvent(r) && r.salary > 0 ? r.salary : '';
   $('coList').innerHTML = '';
   $('fDel').hidden = !id;
@@ -2851,26 +2840,23 @@ $('fEvent').addEventListener('input', updateSalaryPreview);
 function coTick(e) {
   const t = e.target, row = t.closest('.co-row');
   if (!row || !row.querySelector('.co-done')) return;
-  const lms = row.querySelector('.co-lms'), done = row.querySelector('.co-done'), hasId = !!coId($('coShiftBox').querySelector('.co-id').value);
+  const lms = row.querySelector('.co-lms'), done = row.querySelector('.co-done'), hasId = !!coId(row.querySelector('.co-id').value.trim());
   if (t === done && done.checked) {
     if (hasId) lms.checked = false;
     else { done.checked = false; toast('Nhập ID checkout trước khi tick Done'); }
   } else if (t === lms && lms.checked) done.checked = false;
+  else if (t.classList.contains('co-id') && !hasId) done.checked = false;
 }
 $('coList').addEventListener('input', coTick);
 $('coList').addEventListener('change', coTick);
 $('coList').addEventListener('click', e => { const b = e.target.closest('.co-del'); if (b) coDel(Number(b.dataset.i)); });
 $('fCancelled').addEventListener('change', renderCo);
-$('coShiftBox').addEventListener('input', e => {
-  const id = coId(e.target.value), a = $('coShiftBox').querySelector('.co-open');
+$('coList').addEventListener('input', e => {
+  if (!e.target.classList.contains('co-id')) return;
+  const id = coId(e.target.value), a = e.target.parentElement.querySelector('.co-open');
   if (e.target.value !== id) e.target.value = id;
-  coShift = coUrl(id);
   a.hidden = !id;
   if (id) a.href = coUrl(id);
-  else {
-    a.removeAttribute('href');
-    document.querySelectorAll('#coList .co-done').forEach(x => { x.checked = false; });
-  }
 });
 $('coList').addEventListener('change', e => { if (e.target.classList.contains('co-st')) e.target.className = 'co-st st-' + e.target.value.toLowerCase(); });
 $('fMinus').onclick = () => stepStudents(-1);

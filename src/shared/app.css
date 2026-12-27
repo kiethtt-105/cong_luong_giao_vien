@@ -2379,3 +2379,4 @@ dialog.sheet:not(.small) .sh-head,.pn>header{cursor:grab;touch-action:none;user-
 
 .tps-tbl .rw-note,.it-note,.qv-note{white-space:pre-line}
 dialog.fx-look .sh-body>*{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+#dlg #fNote,#dlg .co-note{field-sizing:content;min-height:90px;resize:none}
