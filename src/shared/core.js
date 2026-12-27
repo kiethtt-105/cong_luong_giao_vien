@@ -1376,24 +1376,32 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   window.__gvFx3 = true;
   let drag = null;
   document.addEventListener('pointerdown', e => {
-    const head = e.target.closest?.('dialog.sheet .sh-head');
-    if (!head || e.pointerType !== 'touch' || innerWidth > 640 || e.target.closest('button, a, input, select')) return;
-    const d = head.closest('dialog'), close = d.querySelector('.sh-head [id$="Close"]');
-    if (close) drag = { d, close, y: e.clientY, at: e.timeStamp, move: 0 };
+    const head = e.target.closest?.('dialog.sheet:not(.small) .sh-head, .pn>header');
+    if (!head || e.button !== 0 || e.target.closest('button, a, input, select, textarea')) return;
+    const d = head.closest('dialog, .pn'), close = d.querySelector('.sh-head [id$="Close"], [data-pn="close"]');
+    const x = innerWidth >= 640;
+    if (close) drag = { d, close, x, from: x ? e.clientX : e.clientY, last: x ? e.clientX : e.clientY, at: e.timeStamp, speed: 0, move: 0 };
   });
   document.addEventListener('pointermove', e => {
     if (!drag) return;
-    drag.move = Math.max(0, e.clientY - drag.y);
-    drag.d.style.translate = '0 ' + drag.move + 'px';
+    const now = drag.x ? e.clientX : e.clientY;
+    drag.speed = (now - drag.last) / Math.max(1, e.timeStamp - drag.at);
+    drag.last = now;
+    drag.at = e.timeStamp;
+    const raw = now - drag.from;
+    drag.move = raw >= 0 ? raw : -Math.sqrt(-raw);
+    drag.d.style.transition = 'none';
+    drag.d.style.translate = drag.x ? drag.move + 'px 0' : '0 ' + drag.move + 'px';
   });
   const release = e => {
     if (!drag) return;
-    const { d, close, move, at } = drag;
+    const { d, close, x, move, speed, at } = drag;
     drag = null;
-    const shut = e.type === 'pointerup' && (move > d.offsetHeight / 3 || (move > 40 && move / (e.timeStamp - at) > .5));
-    d.style.translate = '';
+    const size = x ? d.offsetWidth : d.offsetHeight;
+    const shut = e.type === 'pointerup' && (move > size / 3 || (move > 20 && speed > .5 && e.timeStamp - at < 100));
+    d.style.transition = '';
     if (shut) close.click();
-    else if (move) d.animate([{ translate: '0 ' + move + 'px' }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
+    d.style.translate = '';
   };
   document.addEventListener('pointerup', release);
   document.addEventListener('pointercancel', release);
@@ -1515,7 +1523,7 @@ function morphConfirm(btn, { prompt, confirmLabel = 'Xóa', onConfirm }) {
   p.showModal = function () {
     const was = this.open;
     show.call(this);
-    if (!was && !this.classList.contains('fx-look')) window.__gvGrow(this);
+    if (!was && !this.classList.contains('fx-look') && !this.matches('.sheet:not(.small)')) window.__gvGrow(this);
   };
 })();
 

@@ -2367,3 +2367,16 @@ body.pn-on #view .rw.opened:not(.pn-cur) td{background:var(--card)}
 .tabbar button{z-index:1}
 .tabbar button.on:not(.tab-add){background:transparent!important;box-shadow:none!important}
 @media(prefers-reduced-motion:reduce){.tabbar .tab-pill.ready{transition:none}}
+dialog.sheet:not(.small){translate:0 100%;transition:translate .22s cubic-bezier(.4,0,.2,1),overlay .22s allow-discrete,display .22s allow-discrete}
+dialog.sheet:not(.small)[open]{animation:none;translate:0 0;transition:translate .46s cubic-bezier(.32,.72,0,1),overlay .46s allow-discrete,display .46s allow-discrete}
+@starting-style{dialog.sheet:not(.small)[open]{translate:0 100%}}
+@media(min-width:640px){
+dialog.sheet:not(.small){margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:24px 0 0 24px;translate:100% 0}
+@starting-style{dialog.sheet:not(.small)[open]{translate:100% 0}}
+}
+dialog.sheet:not(.small)::backdrop{opacity:0;transition:opacity .22s,overlay .22s allow-discrete,display .22s allow-discrete}
+dialog.sheet:not(.small)[open]::backdrop{opacity:1}
+@starting-style{dialog.sheet:not(.small)[open]::backdrop{opacity:0}}
+dialog.sheet:not(.small) .sh-head,.pn>header{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.pn{transition:translate .22s cubic-bezier(.4,0,.2,1),opacity .22s,visibility 0s .22s}
+@media(prefers-reduced-motion:reduce){dialog.sheet:not(.small),dialog.sheet:not(.small)[open],dialog.sheet:not(.small)::backdrop,.pn,.pn.on{transition:none}}

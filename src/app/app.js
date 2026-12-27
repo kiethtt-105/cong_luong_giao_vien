@@ -3170,7 +3170,11 @@ document.addEventListener('click', e => {
     const r = findRow(id);
     if (!r) return close();
     const next = `<header><h2>Thông tin ca</h2><button type="button" class="icon-btn" data-pn="close" aria-label="Đóng">${ico('close')}</button></header>${qvHtml(r)}`;
-    if (next !== html) pn.innerHTML = html = next;
+    if (next !== html) {
+      const swap = pn.classList.contains('on') && !matchMedia('(prefers-reduced-motion:reduce)').matches;
+      pn.innerHTML = html = next;
+      if (swap) pn.querySelector('.qv')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    }
     mark();
   }
 
@@ -3179,11 +3183,9 @@ document.addEventListener('click', e => {
     id = rowId;
     paint();
     if (!id) return;
-    const wasOpen = pn.classList.contains('on');
     pn.inert = false;
     pn.classList.add('on');
     document.body.classList.add('pn-on');
-    if (!wasOpen) window.__gvGrow?.(pn);
   };
   pn.addEventListener('click', e => {
     const b = e.target.closest('[data-pn],[data-qv]'), r = id && findRow(id);
