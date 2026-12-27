@@ -1588,7 +1588,7 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .menu-t{padding:12px 16px 6px;font-size:calc(11.5px*var(--fs,1));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .menu-t+button{border-top:0}
 
-.set-ov{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+.set-ov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
 .ov-t{display:grid;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh);color:inherit;text-align:left;text-decoration:none;font:inherit;cursor:pointer;min-width:0}
 .ov-t:hover{background:var(--tint)}
 .ov-t span{font-size:calc(11px*var(--fs,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
@@ -1624,17 +1624,17 @@ dialog.sheet .sh-body{overflow-x:hidden}
 .keys-it{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;border-bottom:1px solid var(--line);font-size:calc(14px*var(--fs,1))}
 .keys-it .kh,.kh.on{display:inline-grid;place-items:center;min-width:28px;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--seg);color:var(--ink);font-size:calc(12.5px*var(--fs,1));font-weight:600;line-height:1}
 .kb-btn{display:none}
-@media(min-width:1024px) and (hover:hover){
-  .tabbar button .kh{display:block;position:absolute;top:4px;right:5px;font-size:9.5px;font-weight:600;line-height:1;color:var(--mut);opacity:.6;pointer-events:none}
+@media(min-width:1024px){
+  .tabbar button .kh{display:block;position:absolute;top:2px;right:3px;font-size:9.5px;font-weight:600;line-height:1;color:var(--mut);opacity:.6;pointer-events:none}
   .tabbar button:hover .kh{opacity:1}
   .tabbar button.on .kh{color:var(--pri);opacity:.85}
-  .tabbar button.tab-add .kh{color:#fff;opacity:.8}
+  .tabbar button.tab-add .kh{position:static;margin-left:6px;color:inherit;opacity:.7}
   .appbar .kb-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--mut);font-size:calc(13px*var(--fs,1));font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
   .appbar .kb-btn:hover,.appbar .kb-btn:focus-visible{color:var(--pri);border-color:var(--pri);background:var(--tint)}
   .kb-btn .ic{width:18px;height:18px}
   .kb-btn .kh.on{min-width:20px;height:20px;padding:0 5px;border-radius:6px;font-size:11px}
 }
-@media(min-width:1024px) and (max-width:1399px){.kb-btn span,.kb-btn .kh.on{display:none}.appbar .kb-btn{width:36px;padding:0;justify-content:center}}
+@media(min-width:1024px) and (max-width:1399px){.kb-btn span{display:none}}
 
 .card .head .rk.ok{background:var(--ok-bg);color:var(--ok)}
 .card .head .rk.mut{background:var(--seg);color:var(--mut)}
@@ -1722,18 +1722,18 @@ dialog.busy i{width:20px;height:20px;border:3px solid var(--line);border-top-col
   .tabbar #sync[data-s=busy]{color:var(--warn)}
   .tabbar #sync[data-s=err]{background:var(--bad-bg)!important;border-color:var(--bad-line)!important;color:var(--bad)}
   .tabbar button.tab-add,.tabbar button.tab-add:hover:not(.on){margin:0 0 0 10px!important;flex:none}
-  .tabbar button.adm-btn{margin-left:8px!important}
+  .tabbar button.adm-btn{margin-left:8px!important;top:auto;right:auto;bottom:auto}
   .tabbar button.adm-btn .kh{display:inline-grid!important;place-items:center;min-width:20px;height:20px;padding:0 5px;border:1px solid currentColor;border-radius:6px;font-size:11px;line-height:1;opacity:.75;position:static!important}
 }
-@media(min-width:1024px) and (hover:hover){
+@media(min-width:1024px){
   .tabbar #kbBtn{order:9;display:inline-flex!important;flex:none;align-items:center;gap:8px;height:36px!important;margin-left:8px;padding:0 12px!important;border:1px solid var(--line);border-radius:10px!important;background:var(--card)!important;color:var(--mut);font-size:calc(13px*var(--fs,1))!important;font-weight:600!important}
   .tabbar #kbBtn:hover{color:var(--pri);border-color:var(--pri);background:var(--tint)!important}
   .tabbar #kbBtn .kh.on{position:static!important;display:inline-grid!important;min-width:20px;height:20px;padding:0 5px;border-radius:6px;font-size:11px;opacity:1}
 }
 
-@media(min-width:1024px) and (max-width:1399px){
-  .tabbar #kbBtn span,.tabbar #kbBtn .kh.on{display:none!important}
-  .tabbar #kbBtn{width:36px;padding:0!important;justify-content:center}
+@media(min-width:1024px) and (max-width:1599px){
+  .tabbar #kbBtn span{display:none!important}
+  .tabbar #kbBtn{width:auto!important;gap:6px;padding:0 8px!important}
   .tabbar #sync[data-s=ok] span{display:none!important}
   .tabbar #sync[data-s=ok]{padding:0 10px!important}
 }
@@ -1832,7 +1832,7 @@ html.is-busy::after{transition-delay:0s}
 
 .view>.tps:has(.rc-grid){grid-template-columns:minmax(0,1fr)}
 #rcOut{min-width:0;width:100%}
-.rc-eye{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;padding:8px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:inherit;font-size:calc(13px*var(--fs,1));font-weight:600;cursor:pointer}
+.rc-eye{position:static;display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;padding:8px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:inherit;font-size:calc(13px*var(--fs,1));font-weight:600;cursor:pointer}
 .rc-eye .ic{width:18px;height:18px}
 .rc-list{display:grid;gap:10px}
 .rc-empty{margin:0;padding:24px;text-align:center;color:var(--mut)}
@@ -2380,3 +2380,6 @@ dialog.sheet:not(.small) .sh-head,.pn>header{cursor:grab;touch-action:none;user-
 .tps-tbl .rw-note,.it-note,.qv-note{white-space:pre-line}
 dialog.fx-look .sh-body>*{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
 #dlg #fNote,#dlg .co-note{field-sizing:content;min-height:90px;resize:none}
+@media(min-width:1180px) and (max-width:1359px){
+  .tabbar:has(.adm-btn) button[data-tab]:not(.on) span{display:none!important}
+}
