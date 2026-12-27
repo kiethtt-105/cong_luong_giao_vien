@@ -714,19 +714,19 @@ const Pk = (() => {
   function place() {
     if (!pop || !cur) return;
     const r = cur.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    const below = window.innerHeight - r.bottom - 8, above = r.top - 8;
+    const host = pop.parentNode, o = fixedOrigin(host);
+    const v = o.left || o.top ? host.getBoundingClientRect() : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const below = v.bottom - r.bottom - 8, above = r.top - v.top - 8;
     let left = r.left, top;
     if (below >= h) top = r.bottom + 6;
     else if (above >= h) top = r.top - 6 - h;
     else {
-
-      top = Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - 8);
-      if (r.left - w - 8 >= 8) left = r.left - w - 8;
-      else if (r.right + 8 + w <= window.innerWidth - 8) left = r.right + 8;
+      top = r.top + r.height / 2 - h / 2;
+      if (r.left - w - 8 >= v.left + 8) left = r.left - w - 8;
+      else if (r.right + 8 + w <= v.right - 8) left = r.right + 8;
     }
-    const o = fixedOrigin(pop.parentNode);
-    pop.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) - o.left + 'px';
-    pop.style.top = Math.max(8, top) - o.top + 'px';
+    pop.style.left = Math.max(v.left + 8, Math.min(left, v.right - w - 8)) - o.left + 'px';
+    pop.style.top = Math.max(v.top + 8, Math.min(top, v.bottom - h - 8)) - o.top + 'px';
   }
   function commit(v) {
     const el = cur;
