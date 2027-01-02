@@ -1517,16 +1517,38 @@ function parseHrMail(text) {
   }).filter(Boolean);
 }
 
+// Copy cả trang timesheet trên LMS (Ctrl+A): chỉ bảng Office hour có dữ liệu dạng chữ.
+// Lịch Class trên trang là ô màu, không copy ra ngày được.
+const PAGE_ROW = /^\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s+([A-Za-z]+)\s(.*)$/;
+function parseLmsPage(text) {
+  const lines = text.split(/\r?\n/), out = [];
+  lines.forEach((line, i) => {
+    const m = line.match(PAGE_ROW);
+    if (!m) return;
+    const tail = m[9].match(/(?:^|\s)(\d+)\s*([A-Za-z]*)\s*$/);
+    // Trạng thái thường nằm ở dòng kế tiếp
+    const status = (tail && tail[2]) || (lines.slice(i + 1).find(x => x.trim()) || '').trim();
+    const start = hmS(m[4], m[5]), end = hmS(m[6], m[7]);
+    out.push({
+      date: m[3] + '-' + pad(m[2]) + '-' + pad(m[1]), start, end, ohOnly: true, kind: 'OFFICE_HOURS',
+      role: m[8], lop: '', bu: '', students: tail ? Number(tail[1]) : 0, cong: Math.round(stOf(start, end) * 10) / 10,
+      tps: /^confirmed$/i.test(status) ? 'checked' : 'unchecked', salary: 0, salTxt: ''
+    });
+  });
+  return out;
+}
+
 let rcSrc = '';
 const rcNm = () => (rcSrc === 'lms' ? 'LMS' : rcSrc === 'hr' ? 'Mail HR' : 'TPS');
 function rcDetect(t) {
+  if (t.split(/\r?\n/).some(l => PAGE_ROW.test(l))) return 'page';
   if (/slot\s*time|centre\s*shortname|teacher\s*email/i.test(t) || (/GMT[+-]\d{4}/.test(t) && HR_SLOT.test(t))) return 'hr';
   return t.split(/\r?\n/).some(l => TPS_HEAD.test(l)) ? 'tps' : '';
 }
 function rcRead() {
   const src = rcDetect(hrText);
-  rcTps = src === 'hr' ? parseHrMail(hrText) : src === 'tps' ? parseTps(hrText) : [];
-  rcSrc = rcTps.length ? (rcTps.some(h => h.noTime) ? 'lms' : src) : '';
+  rcTps = src === 'page' ? parseLmsPage(hrText) : src === 'hr' ? parseHrMail(hrText) : src === 'tps' ? parseTps(hrText) : [];
+  rcSrc = rcTps.length ? (src === 'page' || rcTps.some(h => h.noTime) ? 'lms' : src) : '';
   return rcTps;
 }
 const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
@@ -1568,13 +1590,13 @@ function compareTps(list) {
     if (h.noTime) h.start = h.end = '';
     const same = pool.filter(r => !used.has(r.id) && r.date === h.date && r.start === h.start);
     // Ca trực cố định / trải nghiệm không có mã lớp; LMS để trống mã lớp thì không so
-    const noClass = h.noTime ? !h.lop : ['fixed', 'trial'].includes(normS(h.role));
+    const noClass = h.noTime || h.ohOnly ? !h.lop : ['fixed', 'trial'].includes(normS(h.role));
     const roleOk = r => normS(r.type) === normS(h.role);
     const m = h.noTime ? byDay.get(i) : same.find(r => roleOk(r) && (noClass || normS(r.classCode) === normS(h.lop))) || same[0];
     if (!m) return out.push({ s: 'hr', h, bad: {}, alt: {}, why: [rcNm() + ' có, sổ chưa có ca này'] });
     used.add(m.id);
     if (h.noTime) h.start = m.start;
-    h.end = m.end;
+    h.end = (h.ohOnly && h.end) || m.end;
     const why = [], bad = {}, alt = {};
     const flag = (k, msg, a) => { bad[k] = 1; alt[k] = a; why.push(msg); };
     const stu = Number(m.cancel ? 0 : m.students) || 0;
@@ -1589,7 +1611,9 @@ function compareTps(list) {
     if (h.tps === 'unchecked') { bad.tps = 1; why.push(nm + ' đang Unchecked (HR chưa duyệt, sổ không cần sửa)'); }
     out.push({ s: why.length ? 'diff' : 'ok', h, m, bad, alt, why });
   });
-  pool.filter(r => !used.has(r.id) && r.date <= today()).forEach(m => out.push({
+  // Trang LMS chỉ đọc được Office hour: không báo "thừa" các ca Class / Event
+  const ohOnly = list.some(h => h.ohOnly);
+  pool.filter(r => !used.has(r.id) && r.date <= today() && (!ohOnly || kindOf(r) === 'OFFICE_HOURS')).forEach(m => out.push({
     s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào ' + (rcSrc === 'lms' ? 'khớp trong ngày này' : 'cùng ngày, cùng giờ bắt đầu') + '. Hỏi lại HR, hoặc sửa/xóa ca nếu nhập nhầm'],
     h: { date: m.date, start: m.start, end: m.end, kind: kindOf(m), role: roleOf(m), lop: m.classCode || String(m.note || '').trim().split(/\r?\n/)[0] || ohOf(m), bu: m.bu, students: m.cancel ? 0 : Number(m.students) || 0, cong: Math.round(stOf(m.start, m.end) * 10) / 10, tps: '', book: m.check ? 'checked' : 'unchecked', salary: m.salary, salTxt: '' }
   }));
@@ -2731,7 +2755,8 @@ const ACT = {
       const ids = rcOkIds();
       if (ids.length) setChecked(ids, true);
       const n = k => rcResult.filter(x => x.s === k).length;
-      toast(rcNm() + ': đã check ' + ids.length + ' ca · Chưa khớp ' + n('diff') + ' · Thiếu ở sổ ' + n('hr') + ' · Thừa ở sổ ' + n('mine'), { ms: 5000 });
+      toast(rcNm() + ': đã check ' + ids.length + ' ca · Chưa khớp ' + n('diff') + ' · Thiếu ở sổ ' + n('hr') + ' · Thừa ở sổ ' + n('mine')
+        + (rcTps.some(h => h.ohOnly) ? ' · Chưa đối soát ca Class (dán timesheet xuất từ LMS)' : ''), { ms: 6000 });
     }
     $('rcText').blur();
     renderAll();
