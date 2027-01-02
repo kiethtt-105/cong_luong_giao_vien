@@ -1482,6 +1482,12 @@ function parseTps(text) {
 const HR_MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const HR_SLOT = /([A-Za-z]{3})\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?/;
 const hrMoney = v => { const n = numOf(v); return n > 0 && n < 10000 ? n * 1000 : n; };
+// Timesheet xuất từ LMS: Slot time chỉ có ngày (26-12-2026), vai trò ghi theo tên đầy đủ
+const LMS_DATE = /^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})(?:\s+(\d{1,2}):(\d{2}))?/;
+const lmsRole = role => {
+  const n = normS(role);
+  return /assis|^ta$/.test(n) ? 'TA' : /^lec/.test(n) ? 'LEC' : /supply/.test(n) ? 'SUPPLY' : /judge/.test(n) ? 'JUDGE' : String(role || '').trim();
+};
 function parseHrMail(text) {
   const lines = text.split(/\r?\n/);
   const hi = lines.findIndex(l => /slot\s*time|centre\s*shortname/i.test(l));
@@ -1495,14 +1501,16 @@ function parseHrMail(text) {
   };
   return lines.slice(hi + 1).map(l => {
     const c = split(l), m = (c[ix.slot] || '').match(HR_SLOT) || l.match(HR_SLOT);
-    const mo = m && HR_MON[m[2].toLowerCase()];
+    const d = m ? null : (c[ix.slot] || '').match(LMS_DATE);
+    const mo = m ? HR_MON[m[2].toLowerCase()] : d && Number(d[2]);
     if (!mo) return null;
-    const role = c[ix.role] || '', st = String(c[ix.status] || '').trim().toLowerCase();
-    const kind = String(c[ix.kind] || '').toUpperCase();
+    const noTime = !!d && !d[4];
+    const role = lmsRole(c[ix.role]), st = String(c[ix.status] || '').trim().toLowerCase();
+    const kind = String(c[ix.kind] || '').toUpperCase().replace('ATTENDANCE_', '').replace(/^OFFICE_HOUR$/, 'OFFICE_HOURS');
     return {
-      date: m[4] + '-' + pad(mo) + '-' + pad(m[3]), start: hmS(m[5], m[6]), end: '',
+      date: m ? m[4] + '-' + pad(mo) + '-' + pad(m[3]) : d[3] + '-' + pad(mo) + '-' + pad(d[1]), start: m ? hmS(m[5], m[6]) : noTime ? '' : hmS(d[4], d[5]), end: '', noTime,
       kind: kind === 'CLASS' || kind === 'OFFICE_HOURS' ? kind : (['ta', 'lec', 'supply', 'judge'].includes(normS(role)) ? 'CLASS' : 'OFFICE_HOURS'),
-      role, lop: c[ix.lop] || (normS(role) === 'fixed' ? 'Trực cố định' : ''), bu: c[ix.bu] || '',
+      role, lop: c[ix.lop] || (normS(role) === 'fixed' && !noTime ? 'Trực cố định' : ''), bu: c[ix.bu] || '',
       students: Number(c[ix.stu]) || 0, cong: Number(String(c[ix.dur] || '').replace(',', '.')) || 0,
       tps: st === 'checked' ? 'checked' : st ? 'unchecked' : '', salary: hrMoney(c[ix.total]), salTxt: ''
     };
@@ -1510,7 +1518,7 @@ function parseHrMail(text) {
 }
 
 let rcSrc = '';
-const rcNm = () => (rcSrc === 'hr' ? 'Mail HR' : 'TPS');
+const rcNm = () => (rcSrc === 'lms' ? 'LMS' : rcSrc === 'hr' ? 'Mail HR' : 'TPS');
 function rcDetect(t) {
   if (/slot\s*time|centre\s*shortname|teacher\s*email/i.test(t) || (/GMT[+-]\d{4}/.test(t) && HR_SLOT.test(t))) return 'hr';
   return t.split(/\r?\n/).some(l => TPS_HEAD.test(l)) ? 'tps' : '';
@@ -1518,24 +1526,54 @@ function rcDetect(t) {
 function rcRead() {
   const src = rcDetect(hrText);
   rcTps = src === 'hr' ? parseHrMail(hrText) : src === 'tps' ? parseTps(hrText) : [];
-  rcSrc = rcTps.length ? src : '';
+  rcSrc = rcTps.length ? (rcTps.some(h => h.noTime) ? 'lms' : src) : '';
   return rcTps;
 }
 const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
 const rcMonths = () => [...new Set(rcResult.map(x => x.h.date.slice(0, 7)))].sort();
 
+// LMS ghi "HCM - Phan Văn Trị", sổ lưu mã cơ sở (tên trong catalog_bus: "672A28 Phan Văn Trị")
+function sameBu(text, code) {
+  const a = nBu(text).replace(/^[a-z]{2,4}\s*-\s*/, '');
+  if (!a || !code) return false;
+  const name = (BUS.find(b => b.bu === code) || {}).name;
+  return [code, name].map(nBu).some(n => n && (a === n || n.endsWith(' ' + a) || a.endsWith(' ' + n)));
+}
+
+// Dòng LMS không có giờ: ghép theo ngày, ưu tiên đúng vai trò, cơ sở, mã lớp, số HV, số giờ
+function pairByDay(list, pool) {
+  const pairs = [];
+  list.forEach((h, i) => {
+    if (!h.noTime) return;
+    pool.filter(r => r.date === h.date).forEach(r => {
+      const role = normS(r.type) === normS(h.role), bu = sameBu(h.bu, r.bu);
+      const stu = h.students === (r.cancel ? 0 : Number(r.students) || 0), dur = Math.abs(stOf(r.start, r.end) - h.cong) < 0.05;
+      // khác vai trò thì chỉ ghép khi mọi thứ còn lại đều trùng (nhập nhầm loại)
+      if (!role && !(bu && stu && dur)) return;
+      const cls = !!h.lop && normS(h.lop) === normS(r.classCode);
+      pairs.push({ i, r, score: role * 16 + bu * 8 + cls * 4 + stu * 2 + dur });
+    });
+  });
+  const out = new Map(), taken = new Set();
+  pairs.sort((a, b) => b.score - a.score).forEach(p => { if (!out.has(p.i) && !taken.has(p.r.id)) { out.set(p.i, p.r); taken.add(p.r.id); } });
+  return out;
+}
+
 function compareTps(list) {
   if (!list.length) return [];
   const dates = list.map(h => h.date).sort(), lo = dates[0].slice(0, 7) + '-01', hi = monthEnd(dates[dates.length - 1].slice(0, 7));
   const pool = rows.filter(r => r.date >= lo && r.date <= hi), used = new Set(), out = [];
-  list.forEach(h => {
+  const byDay = pairByDay(list, pool);
+  list.forEach((h, i) => {
+    if (h.noTime) h.start = h.end = '';
     const same = pool.filter(r => !used.has(r.id) && r.date === h.date && r.start === h.start);
-    // Ca trực cố định / trải nghiệm không có mã lớp
-    const noClass = ['fixed', 'trial'].includes(normS(h.role));
+    // Ca trực cố định / trải nghiệm không có mã lớp; LMS để trống mã lớp thì không so
+    const noClass = h.noTime ? !h.lop : ['fixed', 'trial'].includes(normS(h.role));
     const roleOk = r => normS(r.type) === normS(h.role);
-    const m = same.find(r => roleOk(r) && (noClass || normS(r.classCode) === normS(h.lop))) || same[0];
+    const m = h.noTime ? byDay.get(i) : same.find(r => roleOk(r) && (noClass || normS(r.classCode) === normS(h.lop))) || same[0];
     if (!m) return out.push({ s: 'hr', h, bad: {}, alt: {}, why: [rcNm() + ' có, sổ chưa có ca này'] });
     used.add(m.id);
+    if (h.noTime) h.start = m.start;
     h.end = m.end;
     const why = [], bad = {}, alt = {};
     const flag = (k, msg, a) => { bad[k] = 1; alt[k] = a; why.push(msg); };
@@ -1543,7 +1581,7 @@ function compareTps(list) {
     const c = Math.round(stOf(m.start, m.end) * 10) / 10;
     const nm = rcNm(), vs = (l, a, b) => l + ': ' + nm + ' ' + a + ', sổ ' + b;
     if (!roleOk(m)) flag('role', vs('Vai trò', h.role || 'trống', m.type), m.type);
-    if (h.bu && normS(m.bu) !== normS(h.bu)) flag('bu', vs('Cơ sở', h.bu, m.bu || 'trống'), m.bu || 'trống');
+    if (h.bu && !sameBu(h.bu, m.bu)) flag('bu', vs('Cơ sở', h.bu, m.bu || 'trống'), m.bu || 'trống');
     if (!noClass && normS(h.lop) !== normS(m.classCode)) flag('lop', vs('Mã lớp', h.lop || 'trống', m.classCode || 'trống'), m.classCode || 'trống');
     if (h.students !== stu) flag('students', vs('Số học viên', h.students, stu + (m.cancel ? ' (Cancel)' : '')), stu);
     if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', vs('Công', String(h.cong).replace('.', ','), String(c).replace('.', ',')), String(c).replace('.', ','));
@@ -1552,16 +1590,17 @@ function compareTps(list) {
     out.push({ s: why.length ? 'diff' : 'ok', h, m, bad, alt, why });
   });
   pool.filter(r => !used.has(r.id) && r.date <= today()).forEach(m => out.push({
-    s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào cùng ngày, cùng giờ bắt đầu. Hỏi lại HR, hoặc sửa/xóa ca nếu nhập nhầm'],
+    s: 'mine', m, bad: {}, alt: {}, why: ['Ca có trong sổ nhưng ' + rcNm() + ' không có dòng nào ' + (rcSrc === 'lms' ? 'khớp trong ngày này' : 'cùng ngày, cùng giờ bắt đầu') + '. Hỏi lại HR, hoặc sửa/xóa ca nếu nhập nhầm'],
     h: { date: m.date, start: m.start, end: m.end, kind: kindOf(m), role: roleOf(m), lop: m.classCode || String(m.note || '').trim().split(/\r?\n/)[0] || ohOf(m), bu: m.bu, students: m.cancel ? 0 : Number(m.students) || 0, cong: Math.round(stOf(m.start, m.end) * 10) / 10, tps: '', book: m.check ? 'checked' : 'unchecked', salary: m.salary, salTxt: '' }
   }));
   return out.sort((a, b) => b.h.date.localeCompare(a.h.date) || (b.h.start || '').localeCompare(a.h.start || ''));
 }
 
 let rcEdit = false;
-const rcTypeOf = role => { const n = normS(role); return n === 'fixed' ? 'FIXED' : n === 'makeup' ? 'MAKEUP' : String(role || '').trim().toUpperCase(); };
+// Trả đúng tên loại đang có trong app ("Supply", "Judge"...)
+const rcTypeOf = role => TYPES.find(t => typeKey(t) === typeKey(role)) || typeKey(role);
 const addMinS = (t, mins) => { const v = toMin(t) + mins; return v >= 1440 ? '' : hmS(Math.floor(v / 60), v % 60); };
-const rcBuOf = s => { const t = nBu(s); const hit = [...BUS.map(b => b.bu), ...rows.map(r => r.bu)].find(b => b && nBu(b) === t); return hit || matchBu(s) || String(s).trim(); };
+const rcBuOf = s => { const t = nBu(s); const hit = [...BUS.map(b => b.bu), ...rows.map(r => r.bu)].find(b => b && nBu(b) === t); return hit || (BUS.find(b => sameBu(s, b.bu)) || {}).bu || matchBu(s) || (rcSrc === 'lms' ? '' : String(s).trim()); };
 
 function rcPatch(x, cols) {
   const m = x.m && findRow(x.m.id);
@@ -1571,7 +1610,7 @@ function rcPatch(x, cols) {
     const t = rcTypeOf(h.role);
     if (isTrial(t) || allRanks().some(z => z.type === t)) { r.type = t; if (!isTrial(t)) r.cancel = false; }
   }
-  if (cols.includes('bu') && h.bu) r.bu = rcBuOf(h.bu);
+  if (cols.includes('bu') && h.bu) r.bu = rcBuOf(h.bu) || r.bu;
   if (cols.includes('lop') && !isTrial(r.type) && h.lop) r.classCode = h.lop;
   if (cols.includes('students')) { r.students = Math.min(MAX_STUDENTS, Math.max(0, h.students)); if (r.cancel && r.students > 0) r.cancel = false; }
   if (cols.includes('cong') && h.cong > 0 && r.start) { const e = addMinS(r.start, Math.round(h.cong * 60)); if (e) r.end = e; }
@@ -1624,10 +1663,10 @@ function rcCsv() {
       fixKeys(x).map(k => RC_LABEL[k] + ': ' + altOf(x, k, true)).join('; '), whyOf(x).join('; ').replace(/••••••/g, '')];
   });
   const t = rcMoney();
-  lines.push([]);
-  lines.push(['Tổng ' + rcNm(), '', '', '', '', '', '', '', '', t.tps, '', '', '', '', '']);
-  lines.push(['Tổng sổ', '', '', '', '', '', '', '', '', '', t.mine, '', '', '', '']);
-  lines.push(['Chênh lệch (' + rcNm() + ' - sổ)', '', '', '', '', '', '', '', '', '', '', t.d, '', '', '']);
+  if (rcSrc !== 'lms') lines.push([],
+    ['Tổng ' + rcNm(), '', '', '', '', '', '', '', '', t.tps, '', '', '', '', ''],
+    ['Tổng sổ', '', '', '', '', '', '', '', '', '', t.mine, '', '', '', ''],
+    ['Chênh lệch (' + rcNm() + ' - sổ)', '', '', '', '', '', '', '', '', '', '', t.d, '', '', '']);
   const csv = '\ufeff' + [head, ...lines].map(r => r.map(csvCell).join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
@@ -1693,7 +1732,7 @@ function fillRc() {
   let money$ = '';
   if (cmp && rcTps.length) {
     const t = rcMoney(), sg = t.d > 0 ? '+' : t.d < 0 ? '−' : '';
-    money$ = `<div class="rc-money"><div><span>Tổng ${rcNm()}</span><b>${mny(t.tps)}</b></div><div><span>Tổng sổ</span><b>${mny(t.mine)}</b></div><div class="${t.d ? 'bad' : 'ok'}"><span>Chênh lệch (${rcNm()} − sổ)</span><b>${t.d ? sg : ''}${mny(Math.abs(t.d))}</b></div>`
+    money$ = '<div class="rc-money">' + (rcSrc === 'lms' ? '' : `<div><span>Tổng ${rcNm()}</span><b>${mny(t.tps)}</b></div><div><span>Tổng sổ</span><b>${mny(t.mine)}</b></div><div class="${t.d ? 'bad' : 'ok'}"><span>Chênh lệch (${rcNm()} − sổ)</span><b>${t.d ? sg : ''}${mny(Math.abs(t.d))}</b></div>`)
       + (rcResult.some(x => x.m && fixKeys(x).length) ? '<button type="button" class="btn sm primary" data-act="rcFixAll">Sửa ' + rcResult.filter(x => x.m && fixKeys(x).length).length + ' ca lệch theo ' + rcNm() + '</button>' : '')
       + (rcResult.some(x => x.s && x.s !== 'ok') ? '<button type="button" class="btn sm" data-act="rcCsv">Xuất CSV dòng lệch</button>' : '') + '</div>';
   }
@@ -1712,7 +1751,7 @@ function vRecon() {
     + `<section class="card">`
     + '<div class="head"><h3>Đối soát lương</h3></div>'
     + (folded ? '' : rcGuide())
-    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu" placeholder="Dán bảng TPS hoặc mail HR vào đây (Ctrl+V)">${esc(hrText)}</textarea></label>`
+    + `<label class="f" ${folded ? 'hidden' : ''}><textarea id="rcText" class="rc-text" aria-label="Dán dữ liệu" placeholder="Dán bảng TPS, mail HR hoặc timesheet LMS vào đây (Ctrl+V)">${esc(hrText)}</textarea></label>`
     + (folded ? `<div class="rc-fold"><span>Đã đọc <b>${rcTps.length}</b> dòng từ ${rcNm()}</span><button type="button" class="btn sm" data-act="rcEdit">Xem/sửa văn bản</button><button type="button" class="btn sm" data-act="rcClear">Dán lại</button></div>` : '')
     + `<div class="rc-actions"><button type="button" class="btn lg" data-act="rcPaste">Dán từ clipboard</button><button type="button" class="btn primary lg" data-act="rcRun">So sánh &amp; check</button>${rcOkIds().length ? `<button type="button" class="btn lg" data-act="rcCheck">Check ${rcOkIds().length} ca khớp</button>` : ''}</div></section>`
     + '</div><div id="rcOut"></div></div>';
@@ -2687,7 +2726,7 @@ const ACT = {
     rcFilter = '';
     rcRead();
     rcResult = rcTps.length ? compareTps(rcTps) : [];
-    if (!rcTps.length) toast('Không nhận dạng được dữ liệu. Hãy dán bảng từ TPS hoặc mail HR, gồm cả dòng tiêu đề', { ms: 4500 });
+    if (!rcTps.length) toast('Không nhận dạng được dữ liệu. Hãy dán bảng từ TPS, mail HR hoặc timesheet LMS, gồm cả dòng tiêu đề', { ms: 4500 });
     else {
       const ids = rcOkIds();
       if (ids.length) setChecked(ids, true);
