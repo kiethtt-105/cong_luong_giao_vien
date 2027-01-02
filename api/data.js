@@ -52,7 +52,7 @@ const ACTIONS = {
       db.catalog(true),
       db.profileGet(uid)
     ]);
-    return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, links: cat.links, cfg: prof.config, rows, uid };
+    return { ranks: cat.ranks, rankVersions: cat.rankVersions, bus: cat.bus, shifts: cat.shifts, types: cat.types, payRules: cat.payRules, links: cat.links, cfg: prof.config, rows, uid };
   },
   catalog: () => db.catalog(true),
   // Lớp của tôi: mọi truy vấn đều lọc theo user_id của phiên đăng nhập
@@ -77,8 +77,8 @@ const ACTIONS = {
   linkClick: () => true,
   list: (b, uid) => db.sbList(uid, parseYear(b.year)),
   save: async (b, uid) => {
-    const rows = cleanRows(b.rows);
-    return db.sbSave(uid, rows, db.catalogSets(await db.catalog()));
+    const cat = await db.catalog();
+    return db.sbSave(uid, cleanRows(b.rows, cat.payRules), db.catalogSets(cat));
   },
   remove: (b, uid) => db.sbRemove(uid, cleanIds(b.ids)),
   // Lịch sử thao tác ca của chính mình (bảng shift_log do trigger trong database ghi)

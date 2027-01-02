@@ -423,13 +423,13 @@ function parseYear(v) {
   return /^\d{4}$/.test(y) ? y : '';
 }
 
-function cleanRow(r) {
+function cleanRow(r, canCancel) {
   if (!r || typeof r !== 'object') throw bad('Thiếu dữ liệu ca');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(str(r.date))) throw bad('Ngày không hợp lệ');
   if (!str(r.type)) throw bad('Thiếu loại trực');
   const start = str(r.start, 5);
   const end = str(r.end, 5);
-  const cancel = isFixedType(r.type) && (r.cancel === true || String(r.cancel).toLowerCase() === 'true');
+  const cancel = canCancel(r.type) && (r.cancel === true || String(r.cancel).toLowerCase() === 'true');
   return {
     id: str(r.id, 40),
     base: str(r.updatedAt || r.base, 40),
@@ -457,7 +457,10 @@ const asList = (v, what) => {
   return v;
 };
 
-const cleanRows = v => asList(v, 'dữ liệu ca').map(cleanRow);
+const cleanRows = (v, rules) => {
+  const canCancel = t => !rules || !rules.length || isTrialCfg(payAt(rules, t));
+  return asList(v, 'dữ liệu ca').map(r => cleanRow(r, canCancel));
+};
 
 const cleanIds = v => {
   const ids = [...new Set(asList(v, 'id ca').map(x => str(x, 40)).filter(Boolean))];
@@ -477,26 +480,38 @@ function cleanConfig(c) {
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HHMM_STRICT = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
-const DEFAULT_RULES = {
-  LEC: { needStudents: true, needClass: true }, TA: { needStudents: true, needClass: true },
-  FIXED: { needLink: true }, MAKEUP: { needLink: true, needStudents: true, needClass: true },
-  SUPPLY: { needLink: true, needStudents: true }, JUDGE: { needLink: true, needStudents: true }
-};
-
-const PAY = { FIXED: { base: 80000, perStudent: 30000, cap: 300000, cancel: 50000 }, MAKEUP: { moreThan: 3, fullPct: 100, partialPct: 75 } };
 const up = v => String(v == null ? '' : v).trim().toUpperCase();
 const newId = () => 'c' + crypto.randomBytes(6).toString('hex');
 
-const isFixedType = t => {
-  const x = up(String(t == null ? '' : t).normalize('NFC'));
-  return x === 'FIXED' || x === 'CỐ ĐỊNH';
-};
+// Công thức lương đọc từ bảng catalog_pay_rules (giống payOf / trialPay trong src/app/app.js)
+const typeKey = t => up(String(t == null ? '' : t).normalize('NFC'));
 
-function calcSalary(r, rate, hours) {
-  const t = up(r.type);
+// FIXED = trực cố định: giá cố định trong code (giống FIXED_PAY trong src/app/app.js)
+const FIXED_PAY = { mode: 'students', base: 80000, perStudent: 30000, cap: 300000, cancel: 50000 };
+
+function payAt(rules, type, date) {
+  if (['FIXED', 'CỐ ĐỊNH'].includes(typeKey(type))) return FIXED_PAY;
+  const list = (rules || []).filter(x => typeKey(x.type) === typeKey(type)).sort((a, b) => String(a.from).localeCompare(String(b.from)));
+  let hit = list[0];
+  for (const x of list) if (!date || x.from <= date) hit = x;
+  return hit ? hit.config : {};
+}
+
+const isTrialCfg = c => (c.mode === 'students' && Number.isFinite(Number(c.base))) || (c.mode === 'tiers' && !!c.tiers);
+
+function trialPay(c, students, cancel) {
+  if (cancel) return Number(c.cancel) || 0;
+  const n = Math.max(0, Math.floor(Number(students) || 0));
+  if (c.mode === 'tiers') return Object.keys(c.tiers).map(Number).sort((a, b) => a - b).reduce((v, k) => (n >= k ? Number(c.tiers[k]) || 0 : v), 0);
+  const v = (Number(c.base) || 0) + n * (Number(c.perStudent) || 0);
+  return Number(c.cap) > 0 ? Math.min(v, Number(c.cap)) : v;
+}
+
+function calcSalary(r, rules, rate, hours) {
+  const c = payAt(rules, r.type, r.date);
+  if (isTrialCfg(c)) return trialPay(c, r.students, r.cancel === true);
   const st = r.cancel === true ? 0 : Math.max(0, Math.floor(Number(r.students) || 0));
-  if (isFixedType(t)) return r.cancel === true ? PAY.FIXED.cancel : Math.min(PAY.FIXED.cap, PAY.FIXED.base + PAY.FIXED.perStudent * st);
-  const pct = t === 'MAKEUP' ? (st > PAY.MAKEUP.moreThan ? PAY.MAKEUP.fullPct : PAY.MAKEUP.partialPct) / 100 : 1;
+  const pct = c.mode === 'pct' ? (st > c.moreThan ? c.fullPct : c.partialPct) / 100 : 1;
   return Math.round((Number(rate) || 0) * (Number(hours) || 0) * pct);
 }
 
@@ -569,14 +584,18 @@ const toDb = (r, uid, id) => ({
 
 const dupKey = o => [up(o.user), String(o.date || ''), up(o.type), up(o.bu), up(o.shift), String(o.start || ''), String(o.end || ''), up(o.classCode), o.cancel ? 1 : 0].join('|');
 
-const rulesOf = types => (Array.isArray(types) && types.length ? Object.fromEntries(types.map(x => [up(x.type), x])) : DEFAULT_RULES);
+const rulesOf = types => Object.fromEntries((Array.isArray(types) ? types : []).map(x => [up(x.type), x]));
 
 function catalogSets(cat) {
   const types = {}, bus = {};
   ((cat && cat.ranks) || []).forEach(x => { types[up(x.type)] = true; });
   ((cat && cat.rankVersions) || []).forEach(v => v.ranks.forEach(x => { types[up(x.type)] = true; }));
+  const pay = (cat && cat.payRules) || [];
+  const hasTypes = Object.keys(types).length > 0;
+  types.FIXED = true;
+  pay.forEach(x => { types[up(x.type)] = true; });
   ((cat && cat.bus) || []).forEach(x => { bus[up(x.bu)] = true; });
-  return { types, bus, rules: rulesOf(cat && cat.types), hasTypes: Object.keys(types).length > 0, hasBus: Object.keys(bus).length > 0 };
+  return { types, bus, rules: rulesOf(cat && cat.types), hasTypes: hasTypes && pay.length > 0, hasBus: Object.keys(bus).length > 0 };
 }
 
 function problems(r, sets) {
@@ -584,7 +603,7 @@ function problems(r, sets) {
   const iso = String(r.date || '');
   const d = ISO_RE.test(iso) ? new Date(iso + 'T00:00:00Z') : null;
   if (!d || isNaN(d) || d.toISOString().slice(0, 10) !== iso) m.push('Ngày không hợp lệ');
-  if (sets && sets.hasTypes && up(r.type) && !isFixedType(r.type) && !sets.types[up(r.type)]) m.push('Loại trực không có trong danh mục lương');
+  if (sets && sets.hasTypes && up(r.type) && !sets.types[up(r.type)]) m.push('Loại trực không có trong danh mục lương');
   if ((r.start && !HHMM_STRICT.test(String(r.start))) || (r.end && !HHMM_STRICT.test(String(r.end)))) m.push('Giờ phải dạng HH:MM');
   if (r.checkouts != null && (!Array.isArray(r.checkouts) || r.checkouts.length > 50)) m.push('Danh sách link checkout không hợp lệ');
   if (r.start && r.end && String(r.start) >= String(r.end)) m.push('Giờ bắt đầu phải trước giờ kết thúc');
@@ -596,7 +615,7 @@ function problems(r, sets) {
 }
 
 function ruleMissing(r, rules, edit) {
-  const m = [], rl = (rules || DEFAULT_RULES)[up(r.type)] || {};
+  const m = [], rl = (rules || {})[up(r.type)] || {};
   if (rl.needClass && !String(r.classCode || '').trim()) m.push('Mã lớp');
   if (r.cancel !== true) {
     if (rl.needLink && !edit && !String(r.link || '').trim()) m.push('Link LMS');
@@ -787,20 +806,23 @@ let catBox = { at: 0, v: null };
 
 async function catalog(force) {
   if (!force && catBox.v && Date.now() - catBox.at < 60000) return catBox.v;
-  const [ranks, bus, shifts, types, vers, links] = await Promise.all([
+  const [ranks, bus, shifts, types, vers, links, pay] = await Promise.all([
     getAll('catalog_ranks?select=rank,type,rate,use_pct,flat&order=rank,type'),
     getAll('catalog_bus?select=bu,name,lane&order=sort,bu'),
     getAll('catalog_shifts?select=shift,time,hours&order=sort,shift'),
     getAll('catalog_types?select=*&order=sort,type'),
     getAll('catalog_rank_versions?select=effective_from,ranks,note,created_by,created_at&order=effective_from'),
     // Chưa chạy quick-links.sql thì thẻ liên kết để trống, app vẫn chạy
-    getAll('quick_links?select=label,url,icon&active=is.true&order=sort,id').catch(() => [])
+    getAll('quick_links?select=label,url,icon&active=is.true&order=sort,id').catch(() => []),
+    // Chưa chạy sql/pay-rules.sql thì để trống; lỗi khác phải báo, tránh tính sai lương
+    getAll('catalog_pay_rules?select=type,effective_from,config&order=type,effective_from').catch(e => { if (missing(e)) return []; throw e; })
   ]);
   const v = {
     ranks: ranks.map(rankOut),
     rankVersions: vers.map(v => ({ from: v.effective_from, note: v.note || '', by: v.created_by || '', createdAt: v.created_at || '', ranks: (Array.isArray(v.ranks) ? v.ranks : []).map(rankOut) })),
     bus: bus.map(x => ({ bu: x.bu, name: x.name || '', lane: x.lane || '' })),
     shifts: shifts.map(x => ({ shift: x.shift, time: x.time || '', hours: x.hours == null ? '' : Number(x.hours) })),
+    payRules: pay.map(x => ({ type: x.type, from: x.effective_from, config: x.config || {} })),
     links: links.map(x => ({ label: x.label || '', url: x.url || '', icon: x.icon || '' })),
     types: types.map(x => ({ type: x.type, needLink: x.need_link === true, needStudents: x.need_students === true, needClass: x.need_class === true, color: x.color || '' }))
   };
@@ -909,7 +931,7 @@ async function accSetPass(uid, hash) {
 const db = {
   sbq: sb, sbList, sbSave, sbRemove, sbTrash, sbRestore, sbPurge, catalogSets, catalog, catalogBust,
   catalogShiftAdd, profileGet, profileSave, accInfo, accGet, tryPassword, accCreate, accSetPass, failHit, failClear,
-  calcSalary, ranksAt
+  calcSalary, ranksAt, payAt, isTrialCfg
 };
 
 // Ghi thao tác của người dùng vào cùng bảng nhật ký với admin. Lỗi ghi log không được làm hỏng thao tác.
@@ -923,5 +945,5 @@ function userLog(req, uid, action, target, detail = {}) {
 module.exports = {
   userLog, str, HttpError, getEnv, session, sessions, limiter, regLimiter, route, readBody, sb, getAll,
   cfg, loadSettings, settingsReady, REQUIRE_BASE, hashPassword, checkPassword, logVisit, touchSeen,
-  parseYear, cleanRows, cleanIds, cleanConfig, bad, q, missing, PAY, isFixedType, db
+  parseYear, cleanRows, cleanIds, cleanConfig, bad, q, missing, db
 };

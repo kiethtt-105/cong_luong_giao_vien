@@ -81,6 +81,7 @@ const DB = {
   catalog_bus: TB('Danh mục · Cơ sở', ['bu'], 'bu:t name:t lane:t sort:n'),
   catalog_types: TB('Danh mục · Quy tắc loại trực', ['type'], 'type:t need_link:b need_students:b need_class:b color:t sort:n'),
   catalog_shifts: TB('Danh mục · Ca', ['shift'], 'shift:t time:t hours:n sort:n'),
+  catalog_pay_rules: TB('Danh mục · Công thức lương', ['type', 'effective_from'], 'type:t effective_from:a config:j'),
   quick_links: TB('Thẻ chức năng nhanh', ['id'], 'id:d label:t url:t icon:t sort:n active:b', { sort: 'sort' }),
   app_settings: TB('Cài đặt hệ thống', ['key'], 'key:t value:t updated_at:d'),
   mfa_totp: TB('2 lớp · TOTP', ['user_id'], 'user_id:t enabled:b last_step:d created_at:d confirmed_at:d', { add: false, edit: false, del: false }),

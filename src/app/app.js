@@ -4,12 +4,7 @@ const bootRelease = () => { if (bootBusy) { bootBusy = false; Busy(-1); } };
 setTimeout(bootRelease, 12000);
 window.addEventListener('pageshow', e => { if (e.persisted) document.documentElement.classList.remove('is-busy'); });
 const CONFIG = {
-  TYPE_HUES: { FIXED: 215, MAKEUP: 28 },
   HUE_POOL: [160, 330, 190, 48, 280, 8, 100, 255],
-  PAY: {
-    FIXED: { base: 80000, perStudent: 30000, cap: 300000, cancel: 50000 },
-    MAKEUP: { moreThan: 3, fullPct: 100, partialPct: 75 }
-  },
   MAIL: { labels: { bu: 'Địa điểm|Cơ sở|Location|Address', time: 'Thời gian|Thời điểm|Time|Lịch|Giờ', type: 'Loại|Hình thức|Type', link: 'Links?|Đường dẫn|URL|LMS' } },
   RECON: {
     aliases: {
@@ -25,23 +20,42 @@ const CONFIG = {
     salaryTolerance: 0
   }
 };
-const PAY = CONFIG.PAY;
-const hue = t => Lop.hueOf(t) ?? CONFIG.TYPE_HUES[t] ?? CONFIG.HUE_POOL[[...String(t || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) % CONFIG.HUE_POOL.length];
+const hue = t => Lop.hueOf(t) ?? CONFIG.HUE_POOL[[...String(t || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) % CONFIG.HUE_POOL.length];
 
 const SEED_FROM = '2000-01-01';
 const MAX_REPEAT = 120;
 const MAX_STUDENTS = 50;
-const DEFAULT_RULES = {
-  LEC: { needStudents: true, needClass: true }, TA: { needStudents: true, needClass: true },
-  FIXED: { needLink: true }, MAKEUP: { needLink: true, needStudents: true, needClass: true },
-  SUPPLY: { needLink: true, needStudents: true }, JUDGE: { needLink: true, needStudents: true }
-};
-let RULE_ROWS = [], RULES = null;
+let RULE_ROWS = [], RULES = {};
 const setRules = a => {
   RULE_ROWS = Array.isArray(a) ? a : [];
-  RULES = RULE_ROWS.length ? Object.fromEntries(RULE_ROWS.map(x => [String(x.type).trim().toUpperCase(), x])) : null;
+  RULES = Object.fromEntries(RULE_ROWS.map(x => [typeKey(x.type), x]));
 };
-const ruleOf = t => (RULES || DEFAULT_RULES)[String(t || '').trim().toUpperCase()] || {};
+const typeKey = t => String(t || '').normalize('NFC').trim().toUpperCase();
+const ruleOf = t => RULES[typeKey(t)] || {};
+
+// Công thức lương đọc từ bảng catalog_pay_rules: { type, from, config }
+let PAY_RULES = [];
+// FIXED = trực cố định: giá cố định trong code (giống FIXED_PAY trong api/_lib.js)
+const FIXED_PAY = { mode: 'students', label: 'Trực cố định', base: 80000, perStudent: 30000, cap: 300000, cancel: 50000 };
+const setPayRules = a => { PAY_RULES = (Array.isArray(a) ? a : []).filter(x => x && x.config).sort((x, y) => String(x.from).localeCompare(String(y.from))); };
+function payOf(type, date) {
+  if (typeKey(type) === 'FIXED') return FIXED_PAY;
+  const list = PAY_RULES.filter(x => typeKey(x.type) === typeKey(type));
+  let hit = list[0];
+  for (const x of list) if (!date || x.from <= date) hit = x;
+  return hit ? hit.config : {};
+}
+// "trial" trong tên hàm = loại tính trọn ca theo số HV (FIXED và TRIAL), có checkout và Cancel
+const isTrialCfg = c => (c.mode === 'students' && Number.isFinite(Number(c.base))) || (c.mode === 'tiers' && !!c.tiers);
+const isTrial = t => isTrialCfg(payOf(t));
+const trialTypes = () => [...new Set(['FIXED', ...PAY_RULES.filter(x => isTrialCfg(x.config)).map(x => typeKey(x.type))])];
+function trialPay(c, students, cancel) {
+  if (cancel) return Number(c.cancel) || 0;
+  const n = Number(students) || 0;
+  if (c.mode === 'tiers') return Object.keys(c.tiers).map(Number).sort((a, b) => a - b).reduce((v, k) => (n >= k ? Number(c.tiers[k]) || 0 : v), 0);
+  const v = (Number(c.base) || 0) + n * (Number(c.perStudent) || 0);
+  return Number(c.cap) > 0 ? Math.min(v, Number(c.cap)) : v;
+}
 const DOW_PILLS = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [0, 'CN']];
 const FIELDS = [
   ['maLms', 'Mã giáo viên (LMS)'],
@@ -143,7 +157,7 @@ function saveCacheNow() {
   clearTimeout(cacheT);
   cacheT = 0;
   if (!lsGet('gv_uid')) return;
-  const ok = writeCache({ uid: UID, rows, ranks, rankVers, cfg, BUS, LINKS, shifts, ruleRows: RULE_ROWS, sig: lastSig, keys: KEYS, savedAt: Date.now() });
+  const ok = writeCache({ uid: UID, rows, ranks, rankVers, cfg, BUS, LINKS, shifts, ruleRows: RULE_ROWS, payRules: PAY_RULES, sig: lastSig, keys: KEYS, savedAt: Date.now() });
   if (!ok && !cacheWarn) { cacheWarn = true; toast('Bộ nhớ trình duyệt đầy hoặc bị chặn: dữ liệu offline có thể không được lưu', { kind: 'err', ms: 7000 }); }
   else if (ok) cacheWarn = false;
 }
@@ -164,6 +178,7 @@ function loadCache() {
     LINKS = d.LINKS || [];
     shifts = withLocalShifts(d.shifts);
     setRules(d.ruleRows);
+    setPayRules(d.payRules);
     KEYS = d.keys || {};
     lastSig = '';
     lastPullAt = Number(lsGet(uk('gv_pulled'))) || 0;
@@ -309,39 +324,40 @@ function ping() {
   Api.session().catch(() => {});
 }
 
-const isMakeupFull = r => (Number(r.students) || 0) > PAY.MAKEUP.moreThan;
-const pctOf = r => (r.type === 'MAKEUP' ? (isMakeupFull(r) ? PAY.MAKEUP.fullPct : PAY.MAKEUP.partialPct) : (r.pct === '' || r.pct == null ? '' : r.pct));
+function pctOf(r) {
+  const c = payOf(r.type, r.date);
+  if (c.mode !== 'pct') return r.pct === '' || r.pct == null ? '' : r.pct;
+  return (Number(r.students) || 0) > c.moreThan ? c.fullPct : c.partialPct;
+}
 
-const EVENT_PAY = 300000;
-const isEvent = r => /^EN?VENT$/i.test(String(r.type).trim());
+const isEvent = r => payOf(r.type, r.date).mode === 'manual';
 function calcSalary(r) {
+  const c = payOf(r.type, r.date);
+  if (isTrialCfg(c)) return trialPay(c, r.students, r.cancel);
+  if (c.mode === 'manual') return Number(r.salary) > 0 ? Number(r.salary) : Number(c.default) || 0;
   const hours = stOf(r.start, r.end);
-  const students = Number(r.students) || 0;
-  if (r.type === 'FIXED') {
-    if (r.cancel) return PAY.FIXED.cancel;
-    return Math.min(PAY.FIXED.base + students * PAY.FIXED.perStudent, PAY.FIXED.cap);
-  }
-  if (isEvent(r)) return Number(r.salary) > 0 ? Number(r.salary) : EVENT_PAY;
   const k = ranksAt(r.date).find(x => x.rank === rankAt(r.date) && x.type === r.type);
   if (!k) return 0;
   if (k.flat) return k.rate;
-  if (r.type === 'MAKEUP') return Math.round(k.rate * hours * (pctOf(r) / 100));
+  if (c.mode === 'pct') return Math.round(k.rate * hours * (pctOf(r) / 100));
   if (k.usePct) return Math.round(k.rate * hours * ((r.pct === '' || r.pct == null ? 100 : Number(r.pct)) / 100));
   return Math.round(k.rate * hours);
 }
 
 function salaryFor(r, old) {
+  // Chưa tải được công thức (mất mạng, cache cũ): giữ nguyên lương đã lưu
+  if (!PAY_RULES.length && old && typeKey(r.type) !== 'FIXED') return old.salary;
   if (isEvent(r)) return calcSalary(r);
-  const same = old && old.salary > 0 && r.type !== 'FIXED' &&
+  const same = old && old.salary > 0 && !isTrial(r.type) &&
     ['date', 'type', 'start', 'end'].every(k => String(old[k] ?? '') === String(r[k] ?? '')) &&
     (Number(old.students) || 0) === (Number(r.students) || 0) && !!old.cancel === !!r.cancel;
   return same ? old.salary : calcSalary(r);
 }
 
 function repairSalaries() {
-  if (queue.length) return 0;
+  if (queue.length || !PAY_RULES.length) return 0;
   const stale = rows.filter(r => !rej[r.id] && !conf.has(r.id) &&
-    (r.type === 'FIXED' ? r.salary !== calcSalary(r) : !(r.salary > 0) && calcSalary(r) > 0));
+    (isTrial(r.type) ? r.salary !== calcSalary(r) : !(r.salary > 0) && calcSalary(r) > 0));
   stale.forEach(r => { r.salary = calcSalary(r); });
   chunk(stale, 100).forEach(c => enqueue({ k: 'save', rows: c.map(wire) }));
   if (stale.length) toast('Đã tính lại lương ' + stale.length + ' ca theo bảng đơn giá hiện hành', { ms: 5000 });
@@ -381,7 +397,7 @@ async function pull() {
       gotoLogin('expired');
       throw new Api.ApiError('Phiên thuộc tài khoản khác', 'SESSION_EXPIRED', 401);
     }
-    const sig = JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys, d.types, d.rankVersions, d.links]);
+    const sig = JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys, d.types, d.rankVersions, d.links, d.payRules]);
     lastPullAt = lastSyncAt = Date.now();
     lsSet(uk('gv_pulled'), String(lastPullAt));
     flushShifts();
@@ -401,6 +417,7 @@ async function pull() {
     LINKS = d.links || [];
     shifts = withLocalShifts(d.shifts);
     setRules(d.types);
+    setPayRules(d.payRules);
     KEYS = d.keys || {};
     const fixed = repairSalaries();
     saveCache();
@@ -675,7 +692,9 @@ function basicOk(r, skipSt) {
 }
 
 function syncTypes() {
-  TYPES = [...new Set([...allRanks().map(r => r.type), ...rows.map(r => r.type)].filter(Boolean))];
+  const seen = new Set();
+  TYPES = [...allRanks().map(r => r.type), ...rows.map(r => r.type), 'FIXED', ...PAY_RULES.map(r => r.type).filter(t => isTrial(t) || payOf(t).mode === 'manual')]
+    .filter(t => t && !seen.has(typeKey(t)) && seen.add(typeKey(t)));
 }
 
 let openedId = '';
@@ -690,7 +709,7 @@ function markOpened(id) {
 const coStat = r => {
   const n = Number(r.students) || 0, co = n ? (r.checkouts || []).slice(0, n) : [];
   const l = co.filter(x => x && (x.link || x.tps)).length, p = co.filter(x => x && x.status === 'PASSED').length;
-  return String(r.type).toUpperCase() === 'FIXED' && n && (l || p) ? [l ? 'Checkout ' + l + '/' + n : '', p ? 'Passed ' + p + '/' + n : ''].filter(Boolean).join(' · ') : '';
+  return isTrial(r.type) && n && (l || p) ? [l ? 'Checkout ' + l + '/' + n : '', p ? 'Passed ' + p + '/' + n : ''].filter(Boolean).join(' · ') : '';
 };
 
 function item(r) {
@@ -806,13 +825,13 @@ function fillNext() {
 
 const kindOf = r => (isEvent(r) ? 'EVENT' : ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).toUpperCase()) ? 'CLASS' : 'OFFICE_HOURS');
 const kindVi = r => ({ CLASS: 'Class', EVENT: 'Event' }[kindOf(r)] || 'Office hour');
-const roleOf = r => ({ FIXED: 'Fixed', MAKEUP: 'Makeup' }[String(r.type).toUpperCase()] || r.type);
-const ohOf = r => r.classCode || (String(r.type).toUpperCase() === 'FIXED' ? 'Trực trải nghiệm' : '—');
+const roleOf = r => (isTrial(r.type) || isMk(r.type) ? typeKey(r.type).charAt(0) + typeKey(r.type).slice(1).toLowerCase() : r.type);
+const ohOf = r => r.classCode || (isTrial(r.type) ? payOf(r.type).label || r.type : '—');
 const congOf = r => String(Math.round(stOf(r.start, r.end) * 10) / 10).replace('.', ',');
 const byTps = (a, b) => b.date.localeCompare(a.date) || (b.start || '').localeCompare(a.start || '');
 
 function lopA(r, cls = '') {
-  if (['FIXED', 'MAKEUP'].includes(String(r.type).toUpperCase())) return `<a class="${cls}" href="oh.html?id=${encodeURIComponent(r.id)}" data-oh-go="${esc(r.id)}">OH →</a>`;
+  if (isTrial(r.type) || isMk(r.type)) return `<a class="${cls}" href="oh.html?id=${encodeURIComponent(r.id)}" data-oh-go="${esc(r.id)}">OH →</a>`;
   const code = Lop.codeOf(r);
   if (code === null) return '';
   const label = 'Lớp →';
@@ -868,7 +887,7 @@ document.addEventListener('click', e => {
 function qvHtml(r) {
   const n = r.cancel ? 0 : Number(r.students) || 0, mk = isMk(r.type), url = safeUrl(r.link);
   const facts = [['Giờ', (r.start || '—') + (r.end ? ' – ' + r.end : '') + ' (' + congOf(r) + ' giờ)'], ['Cơ sở', r.bu || '—'], ['Mã lớp', r.classCode]].filter(x => x[1]);
-  const list = mk || String(r.type).toUpperCase() === 'FIXED' ? Array.from({ length: n }, (_, i) => (r.checkouts || [])[i] || {}) : [];
+  const list = mk || isTrial(r.type) ? Array.from({ length: n }, (_, i) => (r.checkouts || [])[i] || {}) : [];
   const people = list.map((x, i) => {
     const sub = mk ? [x.stuClass && 'Lớp ' + x.stuClass, x.lesson && 'Bù ' + x.lesson] : [x.course, x.consultant && 'TV ' + x.consultant];
     const pill = mk ? '' : `<em class="${x.status === 'PASSED' ? 'ok' : ''}">${esc(x.status || 'WAITING')}</em>`;
@@ -1401,6 +1420,14 @@ function vProfileBody() {
   const mine = shown ? ranksAt(t).filter(r => r.rank === shown) : [];
   const priceList = shown ? mine : ranksAt(t);
   const price = priceList.length ? `<table class="tbl"><thead><tr>${shown ? '' : '<th>Rank</th>'}<th>Phân loại</th><th class="n">Đơn giá</th><th class="c">%</th></tr></thead><tbody>${priceList.map(r => `<tr>${shown ? '' : '<td><b>' + esc(r.rank) + '</b></td>'}<td>${esc(r.type)}</td><td class="n">${money(r.rate)}${r.flat ? ' / ca' : '/giờ'}</td><td class="c">${r.usePct ? 'Có' : 'Không'}</td></tr>`).join('')}</tbody></table>` : '';
+  const trialRows = trialTypes().map(type => {
+    const c = payOf(type, t);
+    const how = c.mode === 'tiers'
+      ? Object.keys(c.tiers).map(Number).sort((a, b) => a - b).map(n => n + ' HV: ' + money(c.tiers[n])).join(' · ')
+      : money(c.base) + ' / ca + ' + money(c.perStudent) + ' / HV' + (c.cap > 0 ? ' · tối đa ' + money(c.cap) : '');
+    return `<tr><td>${esc(c.label || type)}</td><td>${how}</td><td class="n">${money(Number(c.cancel) || 0)}</td></tr>`;
+  }).join('');
+  const trial = trialRows ? `<div class="card"><div class="head"><h3>Đơn giá trực cố định &amp; trải nghiệm</h3></div><div class="scroll-x"><table class="tbl"><thead><tr><th>Phân loại</th><th>Cách tính (không nhân giờ)</th><th class="n">Cancel</th></tr></thead><tbody>${trialRows}</tbody></table></div></div>` : '';
   const open = pfOpen(), hidden = false;
   const eye = `<button type="button" class="icon-btn" data-act="pfEye" aria-pressed="${!hidden}" aria-label="${hidden ? 'Xem thông tin' : 'Ẩn thông tin'}">${ico(hidden ? 'eyeOff' : 'eye')}</button>`;
   const edit = open ? (pfFresh() && !pfUntil ? '' : '<button type="button" class="btn sm" data-act="lockCfg">Khóa lại</button>') : '<button type="button" class="btn sm primary" data-act="unlockCfg">Sửa (cần mật khẩu)</button>';
@@ -1408,7 +1435,8 @@ function vProfileBody() {
     + `<div class="card"><div class="head"><h3>Rank</h3><span class="tag" style="--th:0">${esc(now || 'Chưa chọn')}</span></div>`
     + `<div class="row2"><label class="f"><span>Rank mới</span><select id="rkSel"><option value="">Chọn</option>${rankOpts}</select></label><label class="f"><span>Hiệu lực từ</span><input type="text" data-pk="date" id="rkFrom" value="${rkFromPick || t}" /></label></div>`
     + `<button type="button" class="btn primary block" data-act="applyRank">Áp dụng</button>${hist ? `<div class="scroll-x" style="margin-top:14px">${hist}</div>` : ''}</div>`
-    + `<div class="card"><div class="head"><h3>${shown ? 'Đơn giá · Rank ' + esc(shown) + (rkPick && rkPick !== now ? ' (xem trước)' : '') : 'Bảng đơn giá các rank'}</h3><button type="button" class="btn sm" data-act="rkReload">Tải lại</button></div>${price ? `<div class="scroll-x">${price}</div>` : '<p class="hint">Chưa có bảng đơn giá.</p>'}</div>`;
+    + `<div class="card"><div class="head"><h3>${shown ? 'Đơn giá · Rank ' + esc(shown) + (rkPick && rkPick !== now ? ' (xem trước)' : '') : 'Bảng đơn giá các rank'}</h3><button type="button" class="btn sm" data-act="rkReload">Tải lại</button></div>${price ? `<div class="scroll-x">${price}</div>` : '<p class="hint">Chưa có bảng đơn giá.</p>'}</div>`
+    + trial;
 }
 
 const RC = CONFIG.RECON;
@@ -1474,7 +1502,7 @@ function parseHrMail(text) {
     return {
       date: m[4] + '-' + pad(mo) + '-' + pad(m[3]), start: hmS(m[5], m[6]), end: '',
       kind: kind === 'CLASS' || kind === 'OFFICE_HOURS' ? kind : (['ta', 'lec', 'supply', 'judge'].includes(normS(role)) ? 'CLASS' : 'OFFICE_HOURS'),
-      role, lop: c[ix.lop] || (normS(role) === 'fixed' ? 'Trực trải nghiệm' : ''), bu: c[ix.bu] || '',
+      role, lop: c[ix.lop] || (normS(role) === 'fixed' ? 'Trực cố định' : ''), bu: c[ix.bu] || '',
       students: Number(c[ix.stu]) || 0, cong: Number(String(c[ix.dur] || '').replace(',', '.')) || 0,
       tps: st === 'checked' ? 'checked' : st ? 'unchecked' : '', salary: hrMoney(c[ix.total]), salTxt: ''
     };
@@ -1502,7 +1530,10 @@ function compareTps(list) {
   const pool = rows.filter(r => r.date >= lo && r.date <= hi), used = new Set(), out = [];
   list.forEach(h => {
     const same = pool.filter(r => !used.has(r.id) && r.date === h.date && r.start === h.start);
-    const m = same.find(r => normS(r.type) === normS(h.role) && (normS(h.role) === 'fixed' || normS(r.classCode) === normS(h.lop))) || same[0];
+    // Ca trực cố định / trải nghiệm không có mã lớp
+    const noClass = ['fixed', 'trial'].includes(normS(h.role));
+    const roleOk = r => normS(r.type) === normS(h.role);
+    const m = same.find(r => roleOk(r) && (noClass || normS(r.classCode) === normS(h.lop))) || same[0];
     if (!m) return out.push({ s: 'hr', h, bad: {}, alt: {}, why: [rcNm() + ' có, sổ chưa có ca này'] });
     used.add(m.id);
     h.end = m.end;
@@ -1511,9 +1542,9 @@ function compareTps(list) {
     const stu = Number(m.cancel ? 0 : m.students) || 0;
     const c = Math.round(stOf(m.start, m.end) * 10) / 10;
     const nm = rcNm(), vs = (l, a, b) => l + ': ' + nm + ' ' + a + ', sổ ' + b;
-    if (normS(m.type) !== normS(h.role)) flag('role', vs('Vai trò', h.role || 'trống', m.type), m.type);
+    if (!roleOk(m)) flag('role', vs('Vai trò', h.role || 'trống', m.type), m.type);
     if (h.bu && normS(m.bu) !== normS(h.bu)) flag('bu', vs('Cơ sở', h.bu, m.bu || 'trống'), m.bu || 'trống');
-    if (normS(h.role) !== 'fixed' && normS(h.lop) !== normS(m.classCode)) flag('lop', vs('Mã lớp', h.lop || 'trống', m.classCode || 'trống'), m.classCode || 'trống');
+    if (!noClass && normS(h.lop) !== normS(m.classCode)) flag('lop', vs('Mã lớp', h.lop || 'trống', m.classCode || 'trống'), m.classCode || 'trống');
     if (h.students !== stu) flag('students', vs('Số học viên', h.students, stu + (m.cancel ? ' (Cancel)' : '')), stu);
     if (h.cong && Math.abs(c - h.cong) > 0.05) flag('cong', vs('Công', String(h.cong).replace('.', ','), String(c).replace('.', ',')), String(c).replace('.', ','));
     if (h.salary && h.salary !== m.salary) flag('salary', () => vs('Lương', mny(h.salary), mny(m.salary)), m.salary);
@@ -1538,22 +1569,22 @@ function rcPatch(x, cols) {
   const h = x.h, r = { ...m };
   if (cols.includes('role')) {
     const t = rcTypeOf(h.role);
-    if (t === 'FIXED' || allRanks().some(z => z.type === t)) { r.type = t; if (t !== 'FIXED') r.cancel = false; }
+    if (isTrial(t) || allRanks().some(z => z.type === t)) { r.type = t; if (!isTrial(t)) r.cancel = false; }
   }
   if (cols.includes('bu') && h.bu) r.bu = rcBuOf(h.bu);
-  if (cols.includes('lop') && r.type !== 'FIXED' && h.lop) r.classCode = h.lop;
+  if (cols.includes('lop') && !isTrial(r.type) && h.lop) r.classCode = h.lop;
   if (cols.includes('students')) { r.students = Math.min(MAX_STUDENTS, Math.max(0, h.students)); if (r.cancel && r.students > 0) r.cancel = false; }
   if (cols.includes('cong') && h.cong > 0 && r.start) { const e = addMinS(r.start, Math.round(h.cong * 60)); if (e) r.end = e; }
   r.pct = pctOf(r);
   r.salary = salaryFor(r, m);
-  if (cols.includes('salary') && h.salary && r.type !== 'FIXED') r.salary = h.salary;
+  if (cols.includes('salary') && h.salary && !isTrial(r.type)) r.salary = h.salary;
   const keys = ['type', 'bu', 'classCode', 'students', 'cancel', 'end', 'salary'];
   return keys.some(k => String(r[k] ?? '') !== String(m[k] ?? '')) ? r : null;
 }
 
 function rcApply(items) {
   const list = items.map(it => rcPatch(it.x, it.cols)).filter(Boolean);
-  if (!list.length) { toast('Không có gì để sửa (lương ca Fixed tự tính theo công thức)', { kind: 'info' }); return; }
+  if (!list.length) { toast('Không có gì để sửa (lương ca Fixed / Trial tự tính theo công thức)', { kind: 'info' }); return; }
   commitRows(list, 'Đã sửa ' + list.length + ' ca theo ' + rcNm());
   rcResult = compareTps(rcTps);
   const okIds = new Set(rcOkIds());
@@ -1927,14 +1958,14 @@ function setType(t) {
 }
 function toggleTypeFields() {
   $('classWrap').hidden = !hasClass(formType);
-  $('cancelWrap').style.display = formType === 'FIXED' ? 'inline-flex' : 'none';
-  if (formType !== 'FIXED') $('fCancelled').checked = false;
+  $('cancelWrap').style.display = isTrial(formType) ? 'inline-flex' : 'none';
+  if (PAY_RULES.length && !isTrial(formType)) $('fCancelled').checked = false;
   syncStepper();
   renderCo();
   updateSalaryPreview();
 }
 function syncStepper() {
-  const off = $('fCancelled').checked && formType === 'FIXED';
+  const off = $('fCancelled').checked && isTrial(formType);
   ['fStudents', 'fMinus', 'fPlus'].forEach(id => { $(id).disabled = off; });
 }
 function stepStudents(d) {
@@ -1981,7 +2012,7 @@ function mkFields(v) {
   return txt('candidate', 'Họ tên học viên', 100, '', 'mkNames') + `<div class="row2">${txt('stuClass', 'Lớp (mã lớp học viên)', 40, '', 'mkClasses')}${txt('lesson', 'Buổi bù', 60, 'Ví dụ: Buổi 5')}</div>`;
 }
 let coVals = [];
-const coShown = () => isMk(formType) || (formType === 'FIXED' && !$('fCancelled').checked);
+const coShown = () => isMk(formType) || (isTrial(formType) && !$('fCancelled').checked);
 const coCount = () => (coShown() ? Math.min(MAX_STUDENTS, Math.max(0, Number($('fStudents').value) || 0)) : 0);
 function coRead() {
   document.querySelectorAll('#coList .co-row').forEach((row, i) => {
@@ -1995,7 +2026,7 @@ function renderCo() {
   coRead();
   const box = $('coBox');
   const n = coCount();
-  const fixed = formType === 'FIXED';
+  const fixed = isTrial(formType);
   const mk = isMk(formType);
   box.hidden = !fixed && !mk;
   box.querySelector('h3').textContent = mk ? 'Học viên học bù' : 'Checkout, CRM & TPS';
@@ -2077,7 +2108,7 @@ $('fShiftId').addEventListener('change', () => {
 });
 function readForm() {
   const type = formType;
-  const cancel = type === 'FIXED' && $('fCancelled').checked;
+  const cancel = (!PAY_RULES.length || isTrial(type)) && $('fCancelled').checked;
   const old = editId ? findRow(editId) : null;
   const r = {
     id: editId || '',
@@ -2107,6 +2138,7 @@ function updateSalaryPreview() {
   const v = salaryFor(r, editId ? findRow(editId) : null);
   $('fSal').textContent = v ? mny(v) : '—';
   $('fEvent').hidden = !isEvent(r);
+  $('fEvent').placeholder = payOf(r.type, r.date).default || '';
   $('fSt').textContent = 'ST: ' + fmtSt(stOf(r.start, r.end)) + ' giờ';
   const badTime = r.start && r.end && r.end <= r.start;
   const clash = r.date && r.start && r.end ? rows.find(x => x.id !== editId && x.date === r.date && !x.cancel && x.start && x.end && x.start < r.end && r.start < x.end) : null;
@@ -2637,6 +2669,7 @@ const ACT = {
       LINKS = d.links || [];
       shifts = withLocalShifts(d.shifts);
       setRules(d.types);
+      setPayRules(d.payRules);
       syncTypes();
       const fixed = repairSalaries();
       saveCache();
@@ -2679,9 +2712,9 @@ const ACT = {
     const t = rcTypeOf(h.role), p = { date: h.date, start: h.start };
     if (h.end) p.end = h.end;
     else if (h.cong > 0 && h.start) { const e = addMinS(h.start, Math.round(h.cong * 60)); if (e) p.end = e; }
-    if (t === 'FIXED' || allRanks().some(z => z.type === t)) p.type = t;
+    if (isTrial(t) || allRanks().some(z => z.type === t)) p.type = t;
     if (h.bu) p.bu = rcBuOf(h.bu);
-    if (t !== 'FIXED' && h.lop) p.classCode = h.lop;
+    if (!isTrial(t) && h.lop) p.classCode = h.lop;
     if (h.students) p.students = Math.min(MAX_STUDENTS, Math.max(0, h.students));
     openForm(null, p);
   },

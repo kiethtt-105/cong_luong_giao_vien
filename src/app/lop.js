@@ -8,10 +8,9 @@ const isClass = r => ['TA', 'LEC', 'SUPPLY', 'JUDGE'].includes(String(r.type).to
 // Thẻ Lớp: chỉ ca TA/LEC/SUPPLY/JUDGE. Các ca Office Hour nằm ở thẻ OH (oh.js).
 const isEv = r => /^EN?VENT$/i.test(String(r.type).trim());
 const codeOf = r => String(r.classCode || '').trim();
-const DEF_COLOR = { TA: '#2563eb', LEC: '#7c3aed', SUPPLY: '#ea580c', MAKEUP: '#0d9488', JUDGE: '#db2777', FIXED: '#16a34a' };
 const colorOf = t => {
   const c = String(ruleOf(t).color || '');
-  return /^#[0-9a-f]{6}$/i.test(c) ? c : DEF_COLOR[String(t).trim().toUpperCase()] || '#64748b';
+  return /^#[0-9a-f]{6}$/i.test(c) ? c : '#64748b';
 };
 const idOf = code => 'c' + [...norm(code)].reduce((a, ch) => (a * BigInt(131) + BigInt(ch.codePointAt(0))) % (BigInt(2) ** BigInt(160)), BigInt(7)).toString(36).slice(0, 39);
 

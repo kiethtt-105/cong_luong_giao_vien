@@ -1,5 +1,5 @@
 // Thẻ OH: danh sách học viên nằm ngay trong ca trực (rows[].checkouts), sửa ở đây là sửa luôn ca đó.
-// FIXED: checkout / CRM / TPS. MAKEUP: nhập tay tên, lớp, buổi bù và điểm danh.
+// FIXED (trực cố định) và TRIAL (trải nghiệm): checkout / CRM / TPS. MAKEUP: nhập tay tên, lớp, buổi bù và điểm danh.
 const OH = (() => {
 const ST_NAME = { WAITING: 'Chờ', PASSED: 'Passed', FAIL: 'Fail', CANCELED: 'Hủy' };
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -40,7 +40,7 @@ const params = new URLSearchParams(location.search);
 curId = params.get('id') || '';
 
 const typeOf = r => String(r.type).trim().toUpperCase();
-const isOh = r => typeOf(r) === 'FIXED' || typeOf(r) === 'MAKEUP';
+const isOh = r => isTrial(r.type) || typeOf(r) === 'MAKEUP';
 // Bản đang hiển thị = ca trong sổ + phần vừa gõ chưa kịp gửi
 const view = r => (pending.has(r.id) ? { ...r, ...pending.get(r.id) } : r);
 const blank = () => ({ ...coBlank(), title: '', createdAt: '', crm: '', tps: '', present: false });
@@ -59,9 +59,9 @@ function sideItems(all) {
   const ordered = [...all.filter(r => r.date === t), ...all.filter(r => r.date > t), ...all.filter(r => r.date < t).reverse()];
   return ordered.map(r => {
     const mk = typeOf(r) === 'MAKEUP', yr = r.date.slice(0, 4) === t.slice(0, 4) ? '' : '/' + r.date.slice(2, 4);
-    return { attrs: `data-ohb="choose" data-v="${esc(r.id)}"`, title: `${wd(r.date)} ${dm(r.date)}${yr} · ${r.start || ''}`, sub: [mk ? 'Makeup' : 'Fixed', r.bu, r.classCode].filter(Boolean).join(' · '),
+    return { attrs: `data-ohb="choose" data-v="${esc(r.id)}"`, title: `${wd(r.date)} ${dm(r.date)}${yr} · ${r.start || ''}`, sub: [roleOf(r), r.bu, r.classCode].filter(Boolean).join(' · '),
       tag: r.cancel ? 'Cancel' : (Number(r.students) || 0) + ' HV', color: mk ? 'var(--warn)' : 'var(--info)', group: r.date === t ? 'Hôm nay' : r.date > t ? 'Sắp tới' : 'Đã qua',
-      q: [dm(r.date), fmtFull(r.date), r.bu, r.classCode, mk ? 'makeup' : 'fixed', ...(r.cancel ? [] : people(r).map(v => [v.candidate, v.course, v.stuClass].join(' ')))].join(' '), on: r.id === curId };
+      q: [dm(r.date), fmtFull(r.date), r.bu, r.classCode, roleOf(r), ...(r.cancel ? [] : people(r).map(v => [v.candidate, v.course, v.stuClass].join(' ')))].join(' '), on: r.id === curId };
   });
 }
 function nearest(all) {
@@ -139,7 +139,7 @@ function draw() {
   const all = list();
   let cur = all.find(r => r.id === curId);
   if (!cur) { cur = nearest(all); curId = cur ? cur.id : ''; }
-  const top = `<div class="seg2">${[['ALL', 'Tất cả'], ['FIXED', 'Fixed'], ['MAKEUP', 'Makeup']].map(([k, n]) => `<button type="button" data-ohb="kind" data-v="${k}" class="${kind === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  const top = `<div class="seg2">${[['ALL', 'Tất cả'], ...trialTypes().map(t => [t, roleOf({ type: t })]), ['MAKEUP', 'Makeup']].map(([k, n]) => `<button type="button" data-ohb="kind" data-v="${k}" class="${kind === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   const side = Stage.side({ top, items: sideItems(all), query, placeholder: 'Tìm học viên, lớp, ngày…' });
   let x = '';
   if (!cur) {
@@ -147,7 +147,7 @@ function draw() {
   } else {
     const at = all.indexOf(cur), mk = typeOf(cur) === 'MAKEUP', hv = cur.cancel ? [] : people(cur), [num, lb] = tally(cur, hv), url = safeUrl(cur.link);
     x += `<div class="row" data-hide-show><button type="button" class="btn sm swap" data-ohb="pick">☰ Đổi ca (${all.length})</button></div>
-    <div class="box head" style="--c:var(${mk ? '--warn' : '--info'})"><div><h2>${mk ? 'OH Makeup' : 'OH Fixed'} · ${wd(cur.date)} ${dm(cur.date)}</h2><p>${esc([timeOf(cur), cur.bu, cur.classCode].filter(Boolean).join(' · '))}</p></div>
+    <div class="box head" style="--c:var(${mk ? '--warn' : '--info'})"><div><h2>OH ${esc(roleOf(cur))} · ${wd(cur.date)} ${dm(cur.date)}</h2><p>${esc([timeOf(cur), cur.bu, cur.classCode].filter(Boolean).join(' · '))}</p></div>
       ${cur.cancel ? '' : `<div class="big"><b data-tally>${num}</b><span>${lb}</span></div>`}</div>
     <div class="row"><button type="button" class="btn sm" data-ohb="show">${Stage.on() ? 'Thoát chiếu' : '🖥 Chiếu cho học viên'}</button>${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Mở LMS ↗</a>` : ''}<button type="button" class="btn sm end" data-ohb="edit" data-hide-show>Sửa ca</button></div>`;
     if (cur.cancel) x += '<div class="box empty">Ca này đã Cancel nên không có học viên.</div>';

@@ -189,7 +189,7 @@ async function loadData() {
   if (c && (!c.uid || c.uid === UID)) { applyData(c); return; }
   const d = await Api.bootstrap('');
   if (d.uid && d.uid !== UID) { gotoLogin('expired'); return; }
-  writeCache({ uid: UID, rows: d.rows || [], ranks: d.ranks || [], rankVers: d.rankVersions || [], ruleRows: d.types || [], cfg: d.cfg || {}, BUS: d.bus || [], shifts: d.shifts || [], sig: JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys]), keys: d.keys || {}, savedAt: Date.now() });
+  writeCache({ uid: UID, rows: d.rows || [], ranks: d.ranks || [], rankVers: d.rankVersions || [], ruleRows: d.types || [], payRules: d.payRules || [], cfg: d.cfg || {}, BUS: d.bus || [], shifts: d.shifts || [], sig: JSON.stringify([d.rows, d.ranks, d.cfg, d.bus, d.shifts, d.keys]), keys: d.keys || {}, savedAt: Date.now() });
   applyData({ rows: d.rows, ranks: d.ranks, cfg: d.cfg, keys: d.keys });
   savedAt = Date.now();
 }

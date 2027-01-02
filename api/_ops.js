@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const zlib = require('zlib');
-const { HttpError, getAll, sb: rest, cfg, settingsReady, bad, q, missing, PAY, isFixedType, db } = require('./_lib');
+const { HttpError, getAll, sb: rest, cfg, settingsReady, bad, q, missing, db } = require('./_lib');
 const M = require('./_mfa');
 
 const iso = days => new Date(Date.now() - days * 864e5).toISOString();
@@ -49,6 +49,7 @@ const SPEC = [
   { t: 'catalog_types', pk: ['type'] },
   { t: 'catalog_shifts', pk: ['shift'] },
   { t: 'catalog_rank_versions', pk: ['effective_from'] },
+  { t: 'catalog_pay_rules', pk: ['type', 'effective_from'] },
   { t: 'app_settings', pk: ['key'] },
   { t: 'shifts', pk: ['id'] }
 ];
@@ -252,14 +253,15 @@ function rankOf(config, date) {
   return r;
 }
 function expected(r, config, cat) {
-  if (isFixedType(r.type)) return db.calcSalary(r);
-  if (/^EN?VENT$/i.test(String(r.type).trim())) return null;
+  const pay = db.payAt(cat.payRules, r.type, r.date);
+  if (db.isTrialCfg(pay)) return db.calcSalary(r, cat.payRules);
+  if (pay.mode === 'manual') return null;
   const rank = rankOf(config, r.date);
   const k = db.ranksAt(cat, r.date).find(x => x.rank === rank && x.type === r.type);
   if (k && k.flat) return k.rate;
   const hours = hoursOf(r);
   if (!k || !hours) return null;
-  if (r.type === 'MAKEUP') return db.calcSalary(r, k.rate, hours);
+  if (pay.mode === 'pct') return db.calcSalary(r, cat.payRules, k.rate, hours);
   if (k.usePct) return Math.round(k.rate * hours * ((r.pct === '' || r.pct == null ? 100 : Number(r.pct)) / 100));
   return Math.round(k.rate * hours);
 }
@@ -342,7 +344,7 @@ async function anomalies(b) {
 }
 
 const TABLES = ['accounts', 'profiles', 'shifts', 'catalog_ranks', 'catalog_bus', 'catalog_types', 'catalog_shifts', 'catalog_rank_versions',
-  'app_settings', 'mfa_totp', 'mfa_credentials', 'mfa_recovery', 'login_fail', 'mfa_fail', 'user_sessions', 'admin_log', 'visit_log', 'shift_log'];
+  'catalog_pay_rules', 'app_settings', 'mfa_totp', 'mfa_credentials', 'mfa_recovery', 'login_fail', 'mfa_fail', 'user_sessions', 'admin_log', 'visit_log', 'shift_log'];
 
 async function health() {
   const checks = [];
